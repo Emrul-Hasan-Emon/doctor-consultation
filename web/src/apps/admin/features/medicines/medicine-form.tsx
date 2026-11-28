@@ -4,13 +4,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { useToast } from "@/components/ui/toast";
-import { FormError } from "@/components/forms/form-error";
-import { api } from "@/lib/api";
-import type { Medicine } from "@/lib/types";
+import { Button } from "@/shared/ui/button";
+import { Field } from "@/shared/ui/field";
+import { Input } from "@/shared/ui/input";
+import { useToast } from "@/shared/ui/toast";
+import { FormError } from "@/shared/forms/form-error";
+import { api } from "@/apps/admin/lib/api";
+import type { Medicine } from "@/apps/admin/lib/types";
 
 const schema = z.object({
   manufacturer: z.string().trim().min(1, "Manufacturer is required"),

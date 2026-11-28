@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { api, errorMessage } from "@/lib/api";
-import type { MedicineImportResult } from "@/lib/types";
+import { Button } from "@/shared/ui/button";
+import { api, errorMessage } from "@/apps/admin/lib/api";
+import type { MedicineImportResult } from "@/apps/admin/lib/types";
 import {
   chunk,
   medicineTemplateCsv,
