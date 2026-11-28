@@ -80,7 +80,21 @@ Source of truth for the backend admin routes and the admin web portal. Swagger a
 - `GET /slots?turnId=&date=` -> `{ turnId, date, slots: { slotNumber, startTime, endTime, status: FREE|BOOKED|PAST, appointment: { id, status, patientName, patientMobile } | null }[] }`.
 - `GET /:id` -> `AppointmentListItem & { patientDetails, durationMinutes, doctor/patient/chamber full refs, chamberTurn: { id, startTime, endTime }, cancelledAt, cancelReason, cancelledByType, completedAt, statusLog: { fromStatus, toStatus, actorType, actorId, reason, createdAt }[] }`.
 - `POST /` book on behalf: `{ patientId, doctorId, chamberId, turnId, date, slotNumber? }` (first free slot if omitted). Rules: active patient linked (active link) to the doctor; chamber belongs to the doctor and is active; day open, not a doctor off date, not in the past (today: slot must start later than now), within `advanceBookingDays`; turn active and on that weekday; slot within capacity; patient has no other live appointment in the same turn and date (409); slot free (409 "Slot already booked", also when the DB unique index fires). Snapshots slot times, duration and fee. Status log written. All in one transaction.
-- `POST /:id/cancel { reason? }` (SCHEDULED only). `PATCH /:id/status { status: COMPLETED|NO_SHOW }` (from SCHEDULED only). Both write a status log with the admin as actor.
+- `POST /:id/cancel { reason? }` (SCHEDULED only). `PATCH /:id/status { status: COMPLETED|NO_SHOW }` (from SCHEDULED only; 409 if COMPLETED before the appointment date, or NO_SHOW before the slot starts, Asia/Dhaka). Both write a status log with the admin as actor.
 
 ## Not in this contract (later phases)
 Doctor, doctor-staff and patient actor routes, prescription, patient OTP login.
+
+## Changes: geo, degrees, hospital, doctor
+These replace the older location, hospital and doctor shapes above. Swagger (`/api/docs`) has the full DTOs.
+
+- Geo `/api/admin/geo/{division|district|area|sub-area}`: list (`search`, `isActive`, parent ids), `GET /options`, `GET /:id`, `POST`, `PATCH /:id`, `DELETE /:id` (409 while used). Body `{ name, nameBN, isActive, divisionId|districtId|areaId }`: send the direct parent only. `/api/admin/location` is gone.
+- Degree `/api/admin/degree`: same as speciality without `prescriptionType`; delete is refused while a doctor has it.
+- Hospital: `{ name, nameBN, imagePath, imageUrl, address, addressBN, description, descriptionBN, isActive, divisionId, districtId, areaId, subAreaId }`; `DELETE /:id`; `POST|DELETE /:id/logo`. `status`, `alias`, `phone`, `email`, `banner`, `icon` were removed.
+- Doctor: `specialityIds` (first is primary), `degreeIds`, `hospitalIds`, `status` (PENDING|APPROVED|REJECTED|SUSPENDED), `isActive`, `present*` and `permanent*` address fields; list filters `specialityId`, `degreeId`, `hospitalId`, `status`; `POST|DELETE /:id/profile-pic` and `/:id/signature`.
+- Image upload: multipart field `file`, JPG, PNG or WebP, at most 2 MB.
+
+## Changes: online consultation and chamber fees
+- `chamberType` also accepts `ONLINE` (one per doctor). It has no hospital, division, district or address, and cannot be changed to or from a physical type.
+- Fees are per chamber: `fee` and `followupFee` (default to the doctor's). Schedule turns no longer have `fee`; availability and daily-schedule turns report the chamber fee, and bookings charge it. `followupFee` is stored only: follow-up visits are not detected until prescriptions exist.
+- A doctor's active turns may not overlap across chambers or online on the same weekday (409 naming the clash). Checked on schedule save, create and reactivation.
