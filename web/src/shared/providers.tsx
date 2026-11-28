@@ -2,7 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { ApiError } from "@/lib/api";
+import { ApiError } from "@/shared/lib/api";
 import { ToastProvider } from "./ui/toast";
 
 export function Providers({ children }: { children: ReactNode }) {
