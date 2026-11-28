@@ -72,6 +72,23 @@ export class UpdateChamberDto {
   @MaxLength(5000)
   descriptionBN?: string | null;
 
+  @ApiPropertyOptional({
+    minimum: 0,
+    description: 'Defaults to the doctor fee',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(1_000_000)
+  fee?: number;
+
+  @ApiPropertyOptional({ minimum: 0 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(1_000_000)
+  followupFee?: number;
+
   @ApiPropertyOptional({ minimum: 1, maximum: 365 })
   @IsOptional()
   @IsInt()

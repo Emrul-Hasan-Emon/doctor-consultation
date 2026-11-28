@@ -34,20 +34,40 @@ export class CreateChamberDto {
   @Min(1)
   hospitalId?: number;
 
-  @ApiProperty()
+  @ApiPropertyOptional({ description: 'Required unless ONLINE' })
+  @IsOptional()
   @IsInt()
   @Min(1)
-  divisionId: number;
+  divisionId?: number;
 
-  @ApiProperty()
+  @ApiPropertyOptional({ description: 'Required unless ONLINE' })
+  @IsOptional()
   @IsInt()
   @Min(1)
-  districtId: number;
+  districtId?: number;
 
-  @ApiProperty()
+  @ApiPropertyOptional({ description: 'Required unless ONLINE' })
+  @IsOptional()
   @IsString()
   @MaxLength(1000)
-  address: string;
+  address?: string;
+
+  @ApiPropertyOptional({
+    minimum: 0,
+    description: 'Defaults to the doctor fee',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(1_000_000)
+  fee?: number;
+
+  @ApiPropertyOptional({ minimum: 0 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(1_000_000)
+  followupFee?: number;
 
   @ApiPropertyOptional()
   @IsOptional()

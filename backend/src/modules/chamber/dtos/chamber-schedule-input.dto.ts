@@ -35,12 +35,6 @@ export class ChamberTurnInputDto {
   @Max(1000)
   maxPatients: number;
 
-  @ApiProperty({ minimum: 0 })
-  @IsInt()
-  @Min(0)
-  @Max(1_000_000)
-  fee: number;
-
   @ApiPropertyOptional({
     description: "Defaults to the doctor's consultationDurationMinutes",
   })
