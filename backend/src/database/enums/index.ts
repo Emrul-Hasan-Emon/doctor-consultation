@@ -4,6 +4,7 @@ export * from './appointment-category.enum';
 export * from './appointment-status.enum';
 export * from './chamber-type.enum';
 export * from './diagnosis-status.enum';
+export * from './doctor-status.enum';
 export * from './menstrual-cycle.enum';
 export * from './otp-purpose.enum';
 export * from './prescription-item-kind.enum';
