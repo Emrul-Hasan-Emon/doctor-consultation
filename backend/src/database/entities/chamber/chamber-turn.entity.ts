@@ -1,12 +1,11 @@
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import type { Relation } from 'typeorm';
-import { AppBaseEntity } from './base/app-base.entity';
+import { AppBaseEntity } from '../base/app-base.entity';
 import { ChamberDay } from './chamber-day.entity';
 
 @Entity('chamber_turn')
 @Check('CHK_turn_time', '"endTime" > "startTime"')
 @Check('CHK_turn_capacity', '"maxPatients" > 0')
-@Check('CHK_turn_fee', '"fee" >= 0')
 @Check('CHK_turn_slot', '"slotDurationMinutes" > 0')
 export class ChamberTurn extends AppBaseEntity {
   @Index()
@@ -29,9 +28,6 @@ export class ChamberTurn extends AppBaseEntity {
 
   @Column({ type: 'int' })
   maxPatients: number;
-
-  @Column({ type: 'int' })
-  fee: number;
 
   @Column({ type: 'int', default: 0 })
   sortOrder: number;
