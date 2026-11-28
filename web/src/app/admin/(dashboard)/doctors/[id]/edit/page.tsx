@@ -1,4 +1,4 @@
-import { DoctorEditView } from "@/features/doctors/doctor-form";
+import { DoctorEditView } from "@/apps/admin/features/doctors/doctor-form";
 
 export const metadata = { title: "Edit doctor" };
 
