@@ -1,6 +1,6 @@
-import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
+import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import type { Relation } from 'typeorm';
-import { AppBaseEntity } from './base/app-base.entity';
+import { AppBaseEntity } from '../base/app-base.entity';
 import { Division } from './division.entity';
 
 @Entity('district')
@@ -12,8 +12,9 @@ export class District extends AppBaseEntity {
   nameBN: string | null;
 
   @Column({ default: true })
-  status: boolean;
+  isActive: boolean;
 
+  @Index()
   @Column()
   divisionId: number;
 

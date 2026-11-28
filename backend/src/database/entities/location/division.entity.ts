@@ -1,6 +1,6 @@
 import { Column, Entity, OneToMany } from 'typeorm';
 import type { Relation } from 'typeorm';
-import { AppBaseEntity } from './base/app-base.entity';
+import { AppBaseEntity } from '../base/app-base.entity';
 import { District } from './district.entity';
 
 @Entity('division')
@@ -12,7 +12,7 @@ export class Division extends AppBaseEntity {
   nameBN: string | null;
 
   @Column({ default: true })
-  status: boolean;
+  isActive: boolean;
 
   @OneToMany(() => District, (district) => district.division)
   districts: Relation<District[]>;
