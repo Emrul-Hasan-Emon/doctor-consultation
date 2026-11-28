@@ -5,13 +5,13 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
-import { Modal } from "@/components/ui/modal";
-import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { useToast } from "@/components/ui/toast";
-import { FormError } from "@/components/forms/form-error";
-import { api } from "@/lib/api";
+import { Modal } from "@/shared/ui/modal";
+import { Field } from "@/shared/ui/field";
+import { Input } from "@/shared/ui/input";
+import { Button } from "@/shared/ui/button";
+import { useToast } from "@/shared/ui/toast";
+import { FormError } from "@/shared/forms/form-error";
+import { api } from "@/apps/admin/lib/api";
 
 const schema = z.object({
   password: z.string().min(8, "Password must be at least 8 characters"),
