@@ -1,11 +1,31 @@
+import type { ServerResponse } from 'node:http';
+import { resolve } from 'node:path';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
-import { DbExceptionFilter } from './common/filters/db-exception.filter';
+import { DbExceptionFilter } from './modules/shared/filters/db-exception.filter';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  // Take the client IP from X-Forwarded-For, but only from proxies listed here
+  // (the web server, a reverse proxy). Rate limits are counted per client IP.
+  app.set('trust proxy', process.env.TRUST_PROXY || 'loopback');
+
+  // Public uploads when they are kept on local disk. `private/` is not served
+  // here: it needs a signed link (see FilesController).
+  if (process.env.STORAGE_DRIVER !== 's3') {
+    app.useStaticAssets(
+      resolve(process.env.UPLOAD_DIR || 'uploads', 'public'),
+      {
+        prefix: '/uploads/public/',
+        setHeaders: (res: ServerResponse) =>
+          res.setHeader('X-Content-Type-Options', 'nosniff'),
+      },
+    );
+  }
 
   app.useGlobalPipes(
     new ValidationPipe({
