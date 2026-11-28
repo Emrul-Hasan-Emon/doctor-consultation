@@ -5,10 +5,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { EntityManager, In } from 'typeorm';
-import { AuditService } from '../../../common/audit/audit.service';
-import { paginated, Paginated } from '../../../common/dto/paginated';
-import { AuthActor } from '../../../common/types/auth-actor';
-import { escapeLike } from '../../../common/utils/like';
+import { AuditService } from '../../shared/audit/audit.service';
+import { paginated, Paginated } from '../../shared/dto/paginated';
+import { AuthActor } from '../../auth/types/auth-actor';
+import { escapeLike } from '../../shared/utils/like';
 import { DatabaseService } from '../../../database/database.service';
 import { Medicine } from '../../../database/entities';
 import {

@@ -9,7 +9,7 @@ import {
   IsString,
   MaxLength,
 } from 'class-validator';
-import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
+import { PaginationQueryDto } from '../../shared/dto/pagination-query.dto';
 
 export class CreateMedicineDto {
   @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(255) manufacturer: string;
