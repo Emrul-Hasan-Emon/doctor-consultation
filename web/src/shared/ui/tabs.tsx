@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { cn } from "@/lib/cn";
+import { cn } from "@/shared/lib/cn";
 
 export interface TabItem {
   key: string;
@@ -19,7 +19,10 @@ export function Tabs({
   onChange: (key: string) => void;
 }) {
   return (
-    <div role="tablist" className="mb-4 flex gap-1 border-b border-zinc-200">
+    <div
+      role="tablist"
+      className="mb-5 flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg border border-zinc-200 bg-white p-1 shadow-xs"
+    >
       {items.map((t) => (
         <button
           key={t.key}
@@ -27,15 +30,15 @@ export function Tabs({
           aria-selected={active === t.key}
           onClick={() => onChange(t.key)}
           className={cn(
-            "-mb-px border-b-2 px-4 py-2 text-sm font-medium",
+            "cursor-pointer whitespace-nowrap rounded-md px-4 py-1.5 text-[13px] font-semibold transition-colors",
             active === t.key
-              ? "border-teal-600 text-teal-700"
-              : "border-transparent text-zinc-500 hover:text-zinc-800",
+              ? "bg-ink-800 text-white shadow-sm"
+              : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800",
           )}
         >
           {t.label}
           {t.count !== undefined && (
-            <span className="ml-1.5 rounded-full bg-zinc-100 px-1.5 text-xs text-zinc-600">
+            <span className="ml-2 rounded-full bg-zinc-500/15 px-1.5 text-[11px]">
               {t.count}
             </span>
           )}
