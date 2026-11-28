@@ -10,8 +10,8 @@ Status: done. Verified in Chrome against the real backend and database.
 ## Done
 
 ### How
-- **Session:** login posts to a Next route handler that sets two httpOnly cookies. All API calls go through one same-origin proxy (`/api/backend/...`) that adds the bearer token, refreshes an expired token once (parallel requests share one refresh, because refresh tokens rotate) and retries. The browser never holds a token. `proxy.ts` redirects to login when no session cookie exists.
-- **Stack:** Next.js 16 (cache components, so client hooks that read the URL sit under `Suspense`), TanStack Query, react-hook-form + zod, Tailwind. Shared kit in `src/components/ui` and `src/components/forms`; feature code in `src/features/<feature>`; route files stay thin.
+- **Session:** login posts to a Next route handler that sets two httpOnly cookies. All API calls go through one same-origin proxy (`/admin/api/backend/...`) that adds the bearer token, refreshes an expired token once (parallel requests share one refresh, because refresh tokens rotate) and retries. The browser never holds a token. `proxy.ts` redirects to login when no session cookie exists.
+- **Stack:** Next.js 16 (cache components, so client hooks that read the URL sit under `Suspense`), TanStack Query, react-hook-form + zod, Tailwind. Shared kit in `src/shared`; feature code in `src/apps/admin/features/<feature>`; route files stay thin (layout and rules: `web/src/README.md`).
 - **Pages:** dashboard; doctors (list, create, edit, details with overview, patients, staff, chambers and schedule tabs, off-dates, reset password, activate); doctor staff; patients (list, create, edit, details with paginated doctors and manage-doctors); hospitals; specialities; chambers with the weekly turn editor; daily schedule with a slot modal; appointments (list, booking wizard, details, cancel, status); medicines with CSV import.
 - Filters live in the URL. Server 409 and 400 messages are shown as returned. English and Bangla fields sit side by side.
 
