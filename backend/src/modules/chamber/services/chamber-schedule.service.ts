@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { EntityManager, In, MoreThanOrEqual } from 'typeorm';
-import { todayDhaka } from '../../../common/utils/date';
+import { todayDhaka } from '../../shared/utils/date';
 import { DatabaseService } from '../../../database/database.service';
 import {
   Appointment,
@@ -29,13 +29,19 @@ import {
   planScheduleChange,
   TurnUsage,
 } from '../utils/schedule-plan';
+import { findClashes, WeeklyTurn } from '../utils/overlap';
+import { toRef } from '../../shared/dto/ref.dto';
 
 export interface ChamberInfo {
   chamberType: ChamberType;
   hospitalId: number | null;
-  divisionId: number;
-  districtId: number;
+  divisionId: number | null;
+  districtId: number | null;
+  address: string | null;
 }
+
+/** First key of the per-doctor advisory lock (any fixed number). */
+const SCHEDULE_LOCK = 7301;
 
 /** Chamber validation and schedule replacement, shared by every actor. */
 @Injectable()
@@ -73,13 +79,20 @@ export class ChamberScheduleService {
           .getRepository(Hospital)
           .findOneBy({ id: info.hospitalId });
         if (!hospital) throw new NotFoundException('Hospital not found');
-        if (!hospital.status) {
+        if (!hospital.isActive) {
           throw new BadRequestException('Hospital is not active');
         }
       }
     } else if (info.hospitalId !== null) {
       throw new BadRequestException(
         'hospitalId is not allowed for a SELF chamber',
+      );
+    }
+    // An online chamber has no place to check.
+    if (info.chamberType === ChamberType.ONLINE) return;
+    if (!info.divisionId || !info.districtId || !info.address?.trim()) {
+      throw new BadRequestException(
+        'Division, district and address are required',
       );
     }
     const district = await manager
@@ -92,12 +105,50 @@ export class ChamberScheduleService {
   }
 
   async lockChamber(manager: EntityManager, id: number): Promise<Chamber> {
+    const found = await manager.getRepository(Chamber).findOneBy({ id });
+    if (!found) throw new NotFoundException('Chamber not found');
+    await this.lockDoctorSchedule(manager, found.doctorId);
     const chamber = await manager.getRepository(Chamber).findOne({
       where: { id },
       lock: { mode: 'pessimistic_write' },
     });
     if (!chamber) throw new NotFoundException('Chamber not found');
     return chamber;
+  }
+
+  /**
+   * One schedule change per doctor at a time, so two chambers saved together
+   * cannot both pass the overlap check. An advisory lock, so bookings (which
+   * lock rows) are unaffected.
+   */
+  async lockDoctorSchedule(
+    manager: EntityManager,
+    doctorId: number,
+  ): Promise<void> {
+    await manager.query('SELECT pg_advisory_xact_lock($1, $2)', [
+      SCHEDULE_LOCK,
+      doctorId,
+    ]);
+  }
+
+  /** A doctor is in one place at a time: chambers and online alike. */
+  async assertNoOverlap(
+    manager: EntityManager,
+    chamberId: number,
+    doctorId: number,
+  ): Promise<void> {
+    const rows: WeeklyTurn[] = await manager.query(
+      `SELECT c."id" AS "chamberId", c."chamberType", c."name" AS "chamberName",
+              d."weekday", t."startTime", t."endTime"
+         FROM "chamber" c
+         JOIN "chamber_day" d ON d."chamberId" = c."id"
+         JOIN "chamber_turn" t ON t."chamberDayId" = d."id"
+        WHERE c."doctorId" = $1 AND c."isActive" AND c."deletedAt" IS NULL
+          AND NOT d."isOff" AND t."isActive"`,
+      [doctorId],
+    );
+    const clashes = findClashes(rows, chamberId);
+    if (clashes.length) throw new ConflictException(clashes.join('; '));
   }
 
   countFutureScheduled(
@@ -149,7 +200,6 @@ export class ChamberScheduleService {
       endTime: t.endTime,
       slotDurationMinutes: t.slotDurationMinutes,
       maxPatients: t.maxPatients,
-      fee: t.fee,
       isActive: t.isActive,
     }));
 
@@ -200,7 +250,6 @@ export class ChamberScheduleService {
         endTime: u.turn.endTime,
         slotDurationMinutes: u.turn.slotDurationMinutes,
         maxPatients: u.turn.maxPatients,
-        fee: u.turn.fee,
         isActive: u.turn.isActive,
         sortOrder: u.sortOrder,
       });
@@ -215,11 +264,13 @@ export class ChamberScheduleService {
           endTime: c.turn.endTime,
           slotDurationMinutes: c.turn.slotDurationMinutes,
           maxPatients: c.turn.maxPatients,
-          fee: c.turn.fee,
           isActive: c.turn.isActive,
           sortOrder: c.sortOrder,
         }),
       );
+    }
+    if (chamber.isActive) {
+      await this.assertNoOverlap(manager, chamberId, chamber.doctorId);
     }
   }
 
@@ -312,7 +363,6 @@ export class ChamberScheduleService {
                   startTime: t.startTime,
                   endTime: t.endTime,
                   maxPatients: t.maxPatients,
-                  fee: t.fee,
                   slotDurationMinutes: t.slotDurationMinutes,
                   isActive: t.isActive,
                   sortOrder: t.sortOrder,
@@ -342,18 +392,12 @@ export class ChamberScheduleService {
           : null,
         divisionId: c.divisionId,
         districtId: c.districtId,
-        division: {
-          id: c.division.id,
-          name: c.division.name,
-          nameBN: c.division.nameBN,
-        },
-        district: {
-          id: c.district.id,
-          name: c.district.name,
-          nameBN: c.district.nameBN,
-        },
+        division: c.division ? toRef(c.division) : null,
+        district: c.district ? toRef(c.district) : null,
         address: c.address,
         addressBN: c.addressBN,
+        fee: c.fee,
+        followupFee: c.followupFee,
         description: c.description,
         descriptionBN: c.descriptionBN,
         advanceBookingDays: c.advanceBookingDays,
