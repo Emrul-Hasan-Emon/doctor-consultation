@@ -3,20 +3,25 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Card } from "@/components/ui/card";
-import { DataTable, type Column } from "@/components/ui/data-table";
-import { PageHeader } from "@/components/ui/page-header";
-import { ActiveBadge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Pagination } from "@/components/ui/pagination";
-import { SearchInput } from "@/components/ui/search-input";
-import { Select } from "@/components/ui/input";
-import { AsyncSelect } from "@/components/forms/async-select";
-import { useDistricts, useDivisions } from "@/components/forms/select-options";
-import { api, errorMessage } from "@/lib/api";
-import { bilingual } from "@/lib/format";
-import { useListParams } from "@/lib/use-list-params";
-import type { Paginated, Patient } from "@/lib/types";
+import { Plus } from "lucide-react";
+import { Card } from "@/shared/ui/card";
+import { DataTable, type Column } from "@/shared/ui/data-table";
+import { PageHeader } from "@/shared/ui/page-header";
+import { ActiveBadge } from "@/shared/ui/badge";
+import { Button } from "@/shared/ui/button";
+import { Pagination } from "@/shared/ui/pagination";
+import { SearchInput } from "@/shared/ui/search-input";
+import { Select } from "@/shared/ui/input";
+import { AsyncSelect } from "@/shared/forms/async-select";
+import {
+  useDistricts,
+  useDivisions,
+} from "@/apps/admin/components/select-options";
+import { Person } from "@/shared/ui/avatar";
+import { api, errorMessage } from "@/apps/admin/lib/api";
+
+import { useListParams } from "@/shared/lib/use-list-params";
+import type { Paginated, Patient } from "@/apps/admin/lib/types";
 import { fetchDoctorOptions } from "./doctor-options";
 
 type Row = Omit<Patient, "doctors"> & { doctors?: Patient["doctors"] };
@@ -25,11 +30,8 @@ const columns: Column<Row>[] = [
   {
     header: "Name",
     cell: (p) => (
-      <Link
-        href={`/admin/patients/${p.id}`}
-        className="font-medium text-teal-700 hover:underline"
-      >
-        {bilingual(p.name, p.nameBN)}
+      <Link href={`/admin/patients/${p.id}`}>
+        <Person name={p.name} sub={p.nameBN} />
       </Link>
     ),
   },
@@ -90,7 +92,10 @@ export function PatientsView() {
         description="Manage patients and their doctors"
         actions={
           <Link href="/admin/patients/new">
-            <Button>Add patient</Button>
+            <Button>
+              <Plus className="size-4" aria-hidden />
+              Add patient
+            </Button>
           </Link>
         }
       />

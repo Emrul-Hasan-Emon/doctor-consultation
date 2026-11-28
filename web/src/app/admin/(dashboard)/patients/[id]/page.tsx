@@ -1,4 +1,4 @@
-import { PatientDetailView } from "@/features/patients/patient-detail-view";
+import { PatientDetailView } from "@/apps/admin/features/patients/patient-detail-view";
 
 export const metadata = { title: "Patient" };
 

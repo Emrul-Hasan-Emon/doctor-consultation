@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { PatientsView } from "@/features/patients/patients-view";
+import { PatientsView } from "@/apps/admin/features/patients/patients-view";
 
 export const metadata = { title: "Patients" };
 

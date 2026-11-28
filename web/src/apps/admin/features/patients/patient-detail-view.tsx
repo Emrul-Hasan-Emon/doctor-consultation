@@ -4,22 +4,26 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { DataTable, type Column } from "@/components/ui/data-table";
-import { DescriptionList } from "@/components/ui/description-list";
-import { PageHeader } from "@/components/ui/page-header";
-import { ActiveBadge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { ConfirmDialog, Modal } from "@/components/ui/modal";
-import { Pagination } from "@/components/ui/pagination";
-import { Spinner } from "@/components/ui/spinner";
-import { ErrorState } from "@/components/ui/empty-state";
-import { useToast } from "@/components/ui/toast";
-import { AsyncMultiSelect, type Option } from "@/components/forms/async-select";
-import { FormError } from "@/components/forms/form-error";
-import { api, errorMessage } from "@/lib/api";
-import { bilingual, formatDate, formatDateTime } from "@/lib/format";
-import type { Paginated, Patient, PatientDoctorLink } from "@/lib/types";
+import { Card, CardBody, CardHeader } from "@/shared/ui/card";
+import { DataTable, type Column } from "@/shared/ui/data-table";
+import { DescriptionList } from "@/shared/ui/description-list";
+import { PageHeader } from "@/shared/ui/page-header";
+import { ActiveBadge } from "@/shared/ui/badge";
+import { Button } from "@/shared/ui/button";
+import { ConfirmDialog, Modal } from "@/shared/ui/modal";
+import { Pagination } from "@/shared/ui/pagination";
+import { Spinner } from "@/shared/ui/spinner";
+import { ErrorState } from "@/shared/ui/empty-state";
+import { useToast } from "@/shared/ui/toast";
+import { AsyncMultiSelect, type Option } from "@/shared/forms/async-select";
+import { FormError } from "@/shared/forms/form-error";
+import { api, errorMessage } from "@/apps/admin/lib/api";
+import { bilingual, formatDate, formatDateTime } from "@/shared/lib/format";
+import type {
+  Paginated,
+  Patient,
+  PatientDoctorLink,
+} from "@/apps/admin/lib/types";
 import { fetchDoctorOptions } from "./doctor-options";
 
 function ManageDoctorsModal({
