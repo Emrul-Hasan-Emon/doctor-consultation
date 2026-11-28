@@ -3,30 +3,27 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Card } from "@/components/ui/card";
-import { DataTable, type Column } from "@/components/ui/data-table";
-import { PageHeader } from "@/components/ui/page-header";
-import { Pagination } from "@/components/ui/pagination";
-import { SearchInput } from "@/components/ui/search-input";
-import { ActiveBadge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/input";
-import { AsyncSelect } from "@/components/forms/async-select";
-import { api, errorMessage } from "@/lib/api";
-import { bilingual } from "@/lib/format";
-import { useListParams } from "@/lib/use-list-params";
-import type { DoctorStaff, Paginated } from "@/lib/types";
+import { Plus } from "lucide-react";
+import { Card } from "@/shared/ui/card";
+import { DataTable, type Column } from "@/shared/ui/data-table";
+import { PageHeader } from "@/shared/ui/page-header";
+import { Pagination } from "@/shared/ui/pagination";
+import { SearchInput } from "@/shared/ui/search-input";
+import { ActiveBadge } from "@/shared/ui/badge";
+import { Button } from "@/shared/ui/button";
+import { Select } from "@/shared/ui/input";
+import { AsyncSelect } from "@/shared/forms/async-select";
+import { Person } from "@/shared/ui/avatar";
+import { api, errorMessage } from "@/apps/admin/lib/api";
+import { bilingual } from "@/shared/lib/format";
+import { useListParams } from "@/shared/lib/use-list-params";
+import type { DoctorStaff, Paginated } from "@/apps/admin/lib/types";
 import { fetchDoctorOptions } from "./doctor-options";
 
 const columns: Column<DoctorStaff>[] = [
   {
     header: "Name",
-    cell: (s) => (
-      <div>
-        <p className="font-medium text-zinc-900">{s.name}</p>
-        {s.nameBN && <p className="text-xs text-zinc-500">{s.nameBN}</p>}
-      </div>
-    ),
+    cell: (s) => <Person name={s.name} sub={s.nameBN} />,
   },
   { header: "Doctor", cell: (s) => bilingual(s.doctor.name, s.doctor.nameBN) },
   { header: "Mobile", cell: (s) => s.mobile },
@@ -57,7 +54,10 @@ export function StaffListView() {
         description="Staff accounts working for doctors"
         actions={
           <Link href="/admin/staff/new">
-            <Button>Add staff</Button>
+            <Button>
+              <Plus className="size-4" aria-hidden />
+              Add staff
+            </Button>
           </Link>
         }
       />

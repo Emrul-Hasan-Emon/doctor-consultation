@@ -1,4 +1,4 @@
-import { StaffEditView } from "@/features/doctor-staff/staff-form";
+import { StaffEditView } from "@/apps/admin/features/doctor-staff/staff-form";
 
 export const metadata = { title: "Edit staff" };
 

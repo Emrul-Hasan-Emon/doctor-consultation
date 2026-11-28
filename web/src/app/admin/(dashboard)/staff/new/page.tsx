@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { StaffCreateView } from "@/features/doctor-staff/staff-form";
+import { StaffCreateView } from "@/apps/admin/features/doctor-staff/staff-form";
 
 export const metadata = { title: "Add staff" };
 
