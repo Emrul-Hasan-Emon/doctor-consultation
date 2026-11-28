@@ -2,6 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import { TypeOrmModuleOptions } from '@nestjs/typeorm';
 import { DataSourceOptions } from 'typeorm';
 import { ALL_ENTITIES } from './entities/all-entities';
+import { AuditFieldsSubscriber } from './subscribers/audit-fields.subscriber';
 
 type Env = { get(key: string): string | undefined };
 
@@ -16,6 +17,7 @@ export function buildDataSourceOptions(env: Env): DataSourceOptions {
     database: env.get('DB_NAME') ?? 'doctor_consultation',
     ssl: env.get('DB_SSL') === 'true' ? { rejectUnauthorized: false } : false,
     entities: ALL_ENTITIES,
+    subscribers: [AuditFieldsSubscriber],
     migrations: [__dirname + '/migrations/*{.ts,.js}'],
     // Never auto-sync. Schema changes go through migrations only.
     synchronize: false,
