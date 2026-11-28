@@ -10,7 +10,7 @@ import {
   nowMinutesDhaka,
   todayDhaka,
   weekdayOf,
-} from '../../../common/utils/date';
+} from '../../shared/utils/date';
 import { DatabaseService } from '../../../database/database.service';
 import { ChamberTurn } from '../../../database/entities';
 import { AppointmentStatus } from '../../../database/enums';
@@ -27,6 +27,7 @@ import {
   AvailabilityTurnDto,
   SlotsDto,
 } from '../dtos/appointment-response.dto';
+import { isBookable } from '../../doctor/utils/doctor-status';
 import { buildSlotViews, resolveClosedReason } from '../utils/availability';
 
 const MAX_RANGE_DAYS = 31;
@@ -34,14 +35,13 @@ const MAX_RANGE_DAYS = 31;
 export function turnToInput(
   t: Pick<
     ChamberTurn,
-    'startTime' | 'endTime' | 'maxPatients' | 'fee' | 'slotDurationMinutes'
+    'startTime' | 'endTime' | 'maxPatients' | 'slotDurationMinutes'
   >,
 ): TurnInput {
   return {
     startTime: t.startTime,
     endTime: t.endTime,
     maxPatients: t.maxPatients,
-    fee: t.fee,
     slotDurationMinutes: t.slotDurationMinutes,
   };
 }
@@ -132,7 +132,7 @@ export class AppointmentAvailabilityService {
         today,
         advanceBookingDays: chamber.advanceBookingDays,
         chamberActive: chamber.isActive,
-        doctorOff: offSet.has(date) || !doctor.isActive,
+        doctorOff: offSet.has(date) || !isBookable(doctor),
         dayIsOff: day?.isOff ?? false,
         activeTurnCount: day?.isOff ? 0 : activeTurns.length,
       });
@@ -145,7 +145,7 @@ export class AppointmentAvailabilityService {
               turnId: t.id,
               startTime: normTime(t.startTime),
               endTime: normTime(t.endTime),
-              fee: t.fee,
+              fee: chamber.fee,
               slotDurationMinutes: t.slotDurationMinutes,
               capacity,
               booked: count,
@@ -190,7 +190,7 @@ export class AppointmentAvailabilityService {
 
     const [doctor, off, appointments] = await Promise.all([
       this.db.doctorRepository.findOne({
-        select: { id: true, isActive: true },
+        select: { id: true, isActive: true, status: true },
         where: { id: chamber.doctorId },
       }),
       this.db.doctorOffDateRepository.exists({
@@ -217,7 +217,7 @@ export class AppointmentAvailabilityService {
       today,
       advanceBookingDays: chamber.advanceBookingDays,
       chamberActive: chamber.isActive,
-      doctorOff: off || !doctor?.isActive,
+      doctorOff: off || !doctor || !isBookable(doctor),
       dayIsOff: day.isOff,
       activeTurnCount: turn.isActive ? 1 : 0,
     });
