@@ -1,5 +1,5 @@
 import { Column, Entity } from 'typeorm';
-import { DiagnosisChildBase } from './base/diagnosis-child.base';
+import { DiagnosisChildBase } from '../base/diagnosis-child.base';
 
 @Entity('vitals')
 export class Vitals extends DiagnosisChildBase {

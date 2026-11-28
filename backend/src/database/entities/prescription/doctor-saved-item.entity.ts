@@ -1,8 +1,8 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import type { Relation } from 'typeorm';
-import { AppBaseEntity } from './base/app-base.entity';
-import { PrescriptionItemKind } from '../enums';
-import { Doctor } from './doctor.entity';
+import { AppBaseEntity } from '../base/app-base.entity';
+import { PrescriptionItemKind } from '../../enums';
+import { Doctor } from '../doctor/doctor.entity';
 
 /**
  * A doctor's reusable complaint, diagnosis, lab test or advice text.
