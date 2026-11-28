@@ -1,9 +1,14 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common';
+import { toRef } from '../../shared/dto/ref.dto';
 import { Brackets } from 'typeorm';
-import { AuditService } from '../../../common/audit/audit.service';
-import { paginated, Paginated } from '../../../common/dto/paginated';
-import type { AuthActor } from '../../../common/types/auth-actor';
-import { escapeLike } from '../../../common/utils/like';
+import { AuditService } from '../../shared/audit/audit.service';
+import { paginated, Paginated } from '../../shared/dto/paginated';
+import type { AuthActor } from '../../auth/types/auth-actor';
+import { escapeLike } from '../../shared/utils/like';
 import { DatabaseService } from '../../../database/database.service';
 import { Chamber, ChamberTurn } from '../../../database/entities';
 import { ChamberType } from '../../../database/enums';
@@ -30,8 +35,8 @@ export class AdminChamberService {
       .createQueryBuilder('c')
       .innerJoinAndSelect('c.doctor', 'd')
       .leftJoinAndSelect('c.hospital', 'h')
-      .innerJoinAndSelect('c.division', 'dv')
-      .innerJoinAndSelect('c.district', 'ds');
+      .leftJoinAndSelect('c.division', 'dv')
+      .leftJoinAndSelect('c.district', 'ds');
     if (query.doctorId) qb.andWhere('c.doctorId = :doctorId', query);
     if (query.hospitalId) qb.andWhere('c.hospitalId = :hospitalId', query);
     if (query.chamberType) qb.andWhere('c.chamberType = :chamberType', query);
@@ -93,17 +98,11 @@ export class AdminChamberService {
             nameBN: c.hospital.nameBN,
           }
         : null,
-      division: {
-        id: c.division.id,
-        name: c.division.name,
-        nameBN: c.division.nameBN,
-      },
-      district: {
-        id: c.district.id,
-        name: c.district.name,
-        nameBN: c.district.nameBN,
-      },
+      division: c.division ? toRef(c.division) : null,
+      district: c.district ? toRef(c.district) : null,
       address: c.address,
+      fee: c.fee,
+      followupFee: c.followupFee,
       isActive: c.isActive,
       openDays: (openDays.get(c.id) ?? []).sort((a, b) => a - b),
     }));
@@ -119,25 +118,41 @@ export class AdminChamberService {
     dto: CreateChamberDto,
   ): Promise<ChamberResourceDto> {
     const id = await this.db.transaction(async (manager) => {
-      await this.schedule.getActiveDoctor(manager, dto.doctorId);
+      const doctor = await this.schedule.getActiveDoctor(manager, dto.doctorId);
+      await this.schedule.lockDoctorSchedule(manager, doctor.id);
+      const online = dto.chamberType === ChamberType.ONLINE;
+      const place = {
+        divisionId: online ? null : (dto.divisionId ?? null),
+        districtId: online ? null : (dto.districtId ?? null),
+        address: online ? null : dto.address?.trim() || null,
+      };
       await this.schedule.assertChamberInfo(manager, {
         chamberType: dto.chamberType,
         hospitalId: dto.hospitalId ?? null,
-        divisionId: dto.divisionId,
-        districtId: dto.districtId,
+        ...place,
       });
+      if (
+        online &&
+        (await manager
+          .getRepository(Chamber)
+          .existsBy({ doctorId: doctor.id, chamberType: ChamberType.ONLINE }))
+      ) {
+        throw new ConflictException(
+          'This doctor already has online consultation',
+        );
+      }
       const repo = manager.getRepository(Chamber);
       const chamber = await repo.save(
         repo.create({
           doctorId: dto.doctorId,
-          name: dto.name ?? null,
+          name: dto.name ?? (online ? 'Online consultation' : null),
           nameBN: dto.nameBN ?? null,
           chamberType: dto.chamberType,
           hospitalId: dto.hospitalId ?? null,
-          divisionId: dto.divisionId,
-          districtId: dto.districtId,
-          address: dto.address,
-          addressBN: dto.addressBN ?? null,
+          ...place,
+          addressBN: online ? null : (dto.addressBN ?? null),
+          fee: dto.fee ?? doctor.fee,
+          followupFee: dto.followupFee ?? doctor.followupFee,
           description: dto.description ?? null,
           descriptionBN: dto.descriptionBN ?? null,
           advanceBookingDays: dto.advanceBookingDays ?? 30,
@@ -171,21 +186,41 @@ export class AdminChamberService {
     await this.db.transaction(async (manager) => {
       const chamber = await this.schedule.lockChamber(manager, id);
       const chamberType = dto.chamberType ?? chamber.chamberType;
+      const online = chamberType === ChamberType.ONLINE;
+      if (online !== (chamber.chamberType === ChamberType.ONLINE)) {
+        throw new BadRequestException(
+          'A chamber cannot be changed to or from online',
+        );
+      }
+      if (dto.fee === null || dto.followupFee === null) {
+        throw new BadRequestException('Fees cannot be null');
+      }
       let hospitalId =
         dto.hospitalId !== undefined ? dto.hospitalId : chamber.hospitalId;
       if (chamberType === ChamberType.SELF && dto.hospitalId === undefined) {
         hospitalId = null;
       }
-      const divisionId = dto.divisionId ?? chamber.divisionId;
-      const districtId = dto.districtId ?? chamber.districtId;
+      const place = {
+        divisionId: online ? null : (dto.divisionId ?? chamber.divisionId),
+        districtId: online ? null : (dto.districtId ?? chamber.districtId),
+        address: online
+          ? null
+          : dto.address !== undefined
+            ? dto.address
+            : chamber.address,
+      };
       await this.schedule.assertChamberInfo(
         manager,
-        { chamberType, hospitalId, divisionId, districtId },
+        { chamberType, hospitalId, ...place },
         hospitalId !== chamber.hospitalId,
       );
       await manager
         .getRepository(Chamber)
-        .update(id, { ...dto, chamberType, hospitalId });
+        .update(id, { ...dto, ...place, chamberType, hospitalId });
+      // Switching a chamber back on must not put the doctor in two places.
+      if (dto.isActive === true && !chamber.isActive) {
+        await this.schedule.assertNoOverlap(manager, id, chamber.doctorId);
+      }
       await this.audit.log(
         actor,
         {
