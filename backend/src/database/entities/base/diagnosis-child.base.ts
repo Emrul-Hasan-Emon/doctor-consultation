@@ -1,8 +1,7 @@
 import { Column, Index, JoinColumn, ManyToOne } from 'typeorm';
 import type { Relation } from 'typeorm';
 import { AppBaseEntity } from './app-base.entity';
-import { ActorType } from '../../enums';
-import { Diagnosis } from '../diagnosis.entity';
+import { Diagnosis } from '../prescription/diagnosis.entity';
 
 /**
  * Shared shape of prescription history rows (vitals, illness, drug, family,
@@ -27,12 +26,6 @@ export abstract class DiagnosisChildBase extends AppBaseEntity {
 
   @Column({ type: 'date' })
   date: string;
-
-  @Column({ type: 'enum', enum: ActorType })
-  createdByType: ActorType;
-
-  @Column({ type: 'int' })
-  createdById: number;
 
   @ManyToOne(() => Diagnosis, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'diagnosisId' })
