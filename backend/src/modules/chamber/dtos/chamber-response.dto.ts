@@ -7,7 +7,6 @@ export class ChamberTurnDto {
   @ApiProperty({ example: '09:00:00' }) startTime: string;
   @ApiProperty({ example: '12:00:00' }) endTime: string;
   @ApiProperty() maxPatients: number;
-  @ApiProperty() fee: number;
   @ApiProperty() slotDurationMinutes: number;
   @ApiProperty() isActive: boolean;
   @ApiProperty() sortOrder: number;
@@ -30,12 +29,16 @@ export class ChamberResourceDto {
   @ApiProperty({ type: Number, nullable: true }) hospitalId: number | null;
   @ApiProperty({ type: ChamberRefDto, nullable: true })
   hospital: ChamberRefDto | null;
-  @ApiProperty() divisionId: number;
-  @ApiProperty() districtId: number;
-  @ApiProperty({ type: ChamberRefDto }) division: ChamberRefDto;
-  @ApiProperty({ type: ChamberRefDto }) district: ChamberRefDto;
-  @ApiProperty() address: string;
+  @ApiProperty({ type: Number, nullable: true }) divisionId: number | null;
+  @ApiProperty({ type: Number, nullable: true }) districtId: number | null;
+  @ApiProperty({ type: ChamberRefDto, nullable: true })
+  division: ChamberRefDto | null;
+  @ApiProperty({ type: ChamberRefDto, nullable: true })
+  district: ChamberRefDto | null;
+  @ApiProperty({ type: String, nullable: true }) address: string | null;
   @ApiProperty({ type: String, nullable: true }) addressBN: string | null;
+  @ApiProperty() fee: number;
+  @ApiProperty() followupFee: number;
   @ApiProperty({ type: String, nullable: true }) description: string | null;
   @ApiProperty({ type: String, nullable: true }) descriptionBN: string | null;
   @ApiProperty() advanceBookingDays: number;
@@ -54,9 +57,13 @@ export class ChamberListItemDto {
   @ApiProperty({ type: ChamberRefDto }) doctor: ChamberRefDto;
   @ApiProperty({ type: ChamberRefDto, nullable: true })
   hospital: ChamberRefDto | null;
-  @ApiProperty({ type: ChamberRefDto }) division: ChamberRefDto;
-  @ApiProperty({ type: ChamberRefDto }) district: ChamberRefDto;
-  @ApiProperty() address: string;
+  @ApiProperty({ type: ChamberRefDto, nullable: true })
+  division: ChamberRefDto | null;
+  @ApiProperty({ type: ChamberRefDto, nullable: true })
+  district: ChamberRefDto | null;
+  @ApiProperty({ type: String, nullable: true }) address: string | null;
+  @ApiProperty() fee: number;
+  @ApiProperty() followupFee: number;
   @ApiProperty() isActive: boolean;
   @ApiProperty({ type: [Number] }) openDays: number[];
 }
