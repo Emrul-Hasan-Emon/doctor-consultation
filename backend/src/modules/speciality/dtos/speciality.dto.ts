@@ -9,7 +9,8 @@ import {
   Matches,
   MaxLength,
 } from 'class-validator';
-import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
+import { PaginationQueryDto } from '../../shared/dto/pagination-query.dto';
+import { AuditInfoDto } from '../../shared/dto/audit-info.dto';
 import { PrescriptionType } from '../../../database/enums';
 
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -34,6 +35,16 @@ export class CreateSpecialityDto {
   @IsString()
   @MaxLength(255)
   titleBN?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  @IsOptional()
+  @IsString()
+  description?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  @IsOptional()
+  @IsString()
+  descriptionBN?: string | null;
 
   @ApiProperty({
     description: 'Unique slug: lowercase letters, digits and hyphens',
@@ -80,6 +91,8 @@ export class SpecialityDto {
   @ApiProperty({ nullable: true, type: String }) nameBN: string | null;
   @ApiProperty({ nullable: true, type: String }) title: string | null;
   @ApiProperty({ nullable: true, type: String }) titleBN: string | null;
+  @ApiProperty({ nullable: true, type: String }) description: string | null;
+  @ApiProperty({ nullable: true, type: String }) descriptionBN: string | null;
   @ApiProperty() value: string;
   @ApiProperty({ nullable: true, type: String }) icon: string | null;
   @ApiProperty({ enum: PrescriptionType })
@@ -87,4 +100,5 @@ export class SpecialityDto {
   @ApiProperty() isActive: boolean;
   @ApiProperty() createdAt: Date;
   @ApiProperty() updatedAt: Date;
+  @ApiProperty({ type: AuditInfoDto }) audit: AuditInfoDto;
 }
