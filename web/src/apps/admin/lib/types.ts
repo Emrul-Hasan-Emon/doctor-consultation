@@ -1,25 +1,10 @@
 /** Mirrors docs/api/admin-api-contract.md. Keep in sync with the backend. */
+import type { Ref } from "@/shared/lib/types";
 
-export interface Ref {
-  id: number;
-  name: string;
-  nameBN: string | null;
-}
-
-export interface PageMeta {
-  page: number;
-  limit: number;
-  total: number;
-  totalPages: number;
-}
-
-export interface Paginated<T> {
-  items: T[];
-  meta: PageMeta;
-}
+export type { PageMeta, Paginated, Ref } from "@/shared/lib/types";
 
 export type PrescriptionType = "GENERAL" | "NUTRITIONIST" | "OTHER";
-export type ChamberType = "SELF" | "HOSPITAL";
+export type ChamberType = "SELF" | "HOSPITAL" | "ONLINE";
 export type AppointmentStatus =
   "SCHEDULED" | "CANCELLED" | "COMPLETED" | "NO_SHOW";
 export type ActorType = "ADMIN" | "DOCTOR" | "DOCTOR_STAFF" | "PATIENT";
@@ -44,6 +29,8 @@ export interface Speciality {
   nameBN: string | null;
   title: string | null;
   titleBN: string | null;
+  description: string | null;
+  descriptionBN: string | null;
   value: string;
   icon: string | null;
   prescriptionType: PrescriptionType;
@@ -56,21 +43,51 @@ export interface Hospital {
   id: number;
   name: string;
   nameBN: string | null;
-  alias: string | null;
-  aliasBN: string | null;
-  phone: string | null;
-  email: string | null;
+  imagePath: string | null;
+  imageUrl: string | null;
   address: string | null;
   addressBN: string | null;
   description: string | null;
   descriptionBN: string | null;
-  banner: string | null;
-  icon: string | null;
-  status: boolean;
+  isActive: boolean;
   divisionId: number;
   districtId: number;
+  areaId: number | null;
+  subAreaId: number | null;
   division: Ref;
   district: Ref;
+  area: Ref | null;
+  subArea: Ref | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type GeoLevel = "division" | "district" | "area" | "sub-area";
+
+export interface GeoItem {
+  id: number;
+  name: string;
+  nameBN: string | null;
+  isActive: boolean;
+  divisionId?: number;
+  districtId?: number;
+  areaId?: number;
+  division?: Ref;
+  district?: Ref;
+  area?: Ref;
+}
+
+export interface Degree {
+  id: number;
+  name: string;
+  nameBN: string | null;
+  title: string | null;
+  titleBN: string | null;
+  description: string | null;
+  descriptionBN: string | null;
+  value: string;
+  icon: string | null;
+  isActive: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -97,35 +114,67 @@ export interface MedicineImportResult {
   errors: { index: number; message: string }[];
 }
 
-export interface Doctor {
+export type DoctorStatus = "PENDING" | "APPROVED" | "REJECTED" | "SUSPENDED";
+
+export interface DoctorAddress {
+  divisionId: number | null;
+  districtId: number | null;
+  areaId: number | null;
+  subAreaId: number | null;
+  address: string | null;
+  division: Ref | null;
+  district: Ref | null;
+  area: Ref | null;
+  subArea: Ref | null;
+}
+
+/** A row of the doctor list. */
+export interface DoctorListItem {
   id: number;
   accountId: number;
   name: string;
   nameBN: string | null;
   mobile: string;
   email: string | null;
-  profilePic: string | null;
-  signatureUrl: string | null;
-  degrees: string | null;
-  degreesBN: string | null;
+  profilePicPath: string | null;
+  profilePicUrl: string | null;
+  specialityIds: number[];
+  degreeIds: number[];
+  hospitalIds: number[];
+  specialities: Ref[];
+  degrees: Ref[];
+  hospitals: Ref[];
+  status: DoctorStatus;
+  isActive: boolean;
+  accountActive: boolean;
   experience: number | null;
   bmdcCode: string | null;
   bmdcExpiryDate: string | null;
   workingAt: string | null;
-  workingAtBN: string | null;
-  biography: string | null;
-  biographyBN: string | null;
   consultationDurationMinutes: number;
   defaultFollowUpDays: number | null;
-  isActive: boolean;
-  accountActive: boolean;
-  specialityId: number | null;
-  speciality: Ref | null;
+  fee: number;
+  followupFee: number;
+  commission: number | null;
+  followupCommission: number;
+  isVisible: boolean;
+  workDays: number[] | null;
   patientCount: number;
   staffCount: number;
   chamberCount: number;
   createdAt: string;
   updatedAt: string;
+}
+
+/** One doctor, with everything. */
+export interface Doctor extends DoctorListItem {
+  signaturePath: string | null;
+  signatureUrl: string | null;
+  workingAtBN: string | null;
+  biography: string | null;
+  biographyBN: string | null;
+  present: DoctorAddress;
+  permanent: DoctorAddress;
 }
 
 export interface DoctorOption {
@@ -194,7 +243,6 @@ export interface Turn {
   startTime: string;
   endTime: string;
   maxPatients: number;
-  fee: number;
   slotDurationMinutes?: number;
   isActive?: boolean;
   sortOrder?: number;
@@ -214,9 +262,11 @@ export interface ChamberListItem {
   chamberType: ChamberType;
   doctor: Ref;
   hospital: Ref | null;
-  division: Ref;
-  district: Ref;
-  address: string;
+  division: Ref | null;
+  district: Ref | null;
+  address: string | null;
+  fee: number;
+  followupFee: number;
   isActive: boolean;
   openDays: number[];
 }
@@ -230,11 +280,13 @@ export interface Chamber {
   chamberType: ChamberType;
   hospitalId: number | null;
   hospital: Ref | null;
-  divisionId: number;
-  districtId: number;
-  division: Ref;
-  district: Ref;
-  address: string;
+  divisionId: number | null;
+  districtId: number | null;
+  division: Ref | null;
+  district: Ref | null;
+  address: string | null;
+  fee: number;
+  followupFee: number;
   addressBN: string | null;
   description: string | null;
   descriptionBN: string | null;
@@ -343,6 +395,10 @@ export interface AppointmentListItem {
 }
 
 export interface AppointmentDetail extends AppointmentListItem {
+  chamber: AppointmentListItem["chamber"] & {
+    address: string | null;
+    addressBN: string | null;
+  };
   patientDetails: Record<string, unknown> | null;
   durationMinutes: number;
   chamberTurn: { id: number; startTime: string; endTime: string };
