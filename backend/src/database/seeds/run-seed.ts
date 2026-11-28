@@ -9,8 +9,8 @@ import {
   UserAccount,
 } from '../entities';
 import { AdminRole, PrescriptionType, UserType } from '../enums';
-import { hashPassword } from '../../common/utils/password';
-import { normalizeMobile } from '../../common/utils/mobile';
+import { hashPassword } from '../../modules/shared/utils/password';
+import { normalizeMobile } from '../../modules/shared/utils/mobile';
 import { GEO, SPECIALITIES } from './geo.data';
 
 /** Idempotent. Safe to run on every deploy. */
