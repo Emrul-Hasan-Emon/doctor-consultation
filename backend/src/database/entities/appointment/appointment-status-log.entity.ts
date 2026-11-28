@@ -1,18 +1,10 @@
-import {
-  Column,
-  CreateDateColumn,
-  Entity,
-  Index,
-  PrimaryGeneratedColumn,
-} from 'typeorm';
-import { ActorType, AppointmentStatus } from '../enums';
+import { Column, Entity, Index } from 'typeorm';
+import { AppBaseEntity } from '../base/app-base.entity';
+import { ActorType, AppointmentStatus } from '../../enums';
 
 /** Append-only status history of an appointment. */
 @Entity('appointment_status_log')
-export class AppointmentStatusLog {
-  @PrimaryGeneratedColumn({ type: 'bigint' })
-  id: string;
-
+export class AppointmentStatusLog extends AppBaseEntity {
   @Index()
   @Column()
   appointmentId: number;
@@ -31,7 +23,4 @@ export class AppointmentStatusLog {
 
   @Column({ type: 'varchar', length: 255, nullable: true })
   reason: string | null;
-
-  @CreateDateColumn({ type: 'timestamptz' })
-  createdAt: Date;
 }
