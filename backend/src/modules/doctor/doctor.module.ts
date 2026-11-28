@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { GeoModule } from '../geo/geo.module';
 import { AdminDoctorController } from './controllers/admin-doctor.controller';
 import { DoctorDoctorController } from './controllers/doctor-doctor.controller';
 import { PatientDoctorController } from './controllers/patient-doctor.controller';
@@ -7,6 +8,7 @@ import { DoctorDoctorService } from './services/doctor-doctor.service';
 import { PatientDoctorService } from './services/patient-doctor.service';
 
 @Module({
+  imports: [GeoModule],
   controllers: [
     AdminDoctorController,
     DoctorDoctorController,
