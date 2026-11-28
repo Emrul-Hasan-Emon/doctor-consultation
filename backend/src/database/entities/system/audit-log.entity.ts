@@ -1,11 +1,6 @@
-import {
-  Column,
-  CreateDateColumn,
-  Entity,
-  Index,
-  PrimaryGeneratedColumn,
-} from 'typeorm';
-import { ActorType } from '../enums';
+import { Column, Entity, Index } from 'typeorm';
+import { AppBaseEntity } from '../base/app-base.entity';
+import { ActorType } from '../../enums';
 
 /**
  * Append-only record of who changed what. Needed because admins and staff act
@@ -14,10 +9,8 @@ import { ActorType } from '../enums';
 @Entity('audit_log')
 @Index(['entityType', 'entityId'])
 @Index(['actorType', 'actorId'])
-export class AuditLog {
-  @PrimaryGeneratedColumn({ type: 'bigint' })
-  id: string;
-
+@Index(['createdAt'])
+export class AuditLog extends AppBaseEntity {
   @Column({ type: 'enum', enum: ActorType })
   actorType: ActorType;
 
@@ -42,8 +35,4 @@ export class AuditLog {
 
   @Column({ type: 'varchar', length: 45, nullable: true })
   ip: string | null;
-
-  @Index()
-  @CreateDateColumn({ type: 'timestamptz' })
-  createdAt: Date;
 }
