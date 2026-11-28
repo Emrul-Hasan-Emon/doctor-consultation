@@ -1,4 +1,13 @@
-import { Body, Controller, Get, HttpCode, Post, Req } from '@nestjs/common';
+import { AdminGuard } from '../guards/admin.guard';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOkResponse,
@@ -7,11 +16,8 @@ import {
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
-import { Actor } from '../../../common/decorators/actor.decorator';
-import { Public } from '../../../common/decorators/public.decorator';
-import { Roles } from '../../../common/decorators/roles.decorator';
-import type { AuthActor } from '../../../common/types/auth-actor';
-import { UserType } from '../../../database/enums';
+import { Actor } from '../decorators/actor.decorator';
+import type { AuthActor } from '../types/auth-actor';
 import { AuthResponseDto, AuthUserDto } from '../dtos/auth-response.dto';
 import { LoginDto } from '../dtos/login.dto';
 import { RefreshTokenDto } from '../dtos/refresh-token.dto';
@@ -22,7 +28,6 @@ import { AdminAuthService } from '../services/admin-auth.service';
 export class AdminAuthController {
   constructor(private readonly service: AdminAuthService) {}
 
-  @Public()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('login')
   @HttpCode(200)
@@ -35,7 +40,6 @@ export class AdminAuthController {
     });
   }
 
-  @Public()
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Post('refresh')
   @HttpCode(200)
@@ -47,7 +51,7 @@ export class AdminAuthController {
     return this.service.refresh(dto.refreshToken);
   }
 
-  @Roles(UserType.ADMIN)
+  @UseGuards(AdminGuard)
   @ApiBearerAuth()
   @Post('logout')
   @HttpCode(204)
@@ -56,7 +60,7 @@ export class AdminAuthController {
     await this.service.logout(dto.refreshToken);
   }
 
-  @Roles(UserType.ADMIN)
+  @UseGuards(AdminGuard)
   @ApiBearerAuth()
   @Get('me')
   @ApiOperation({ summary: 'Current admin' })

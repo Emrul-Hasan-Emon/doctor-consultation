@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { AuthActor } from '../../../common/types/auth-actor';
+import { AuthActor } from '../types/auth-actor';
 import { DatabaseService } from '../../../database/database.service';
 import { UserType } from '../../../database/enums';
 import { AuthResponseDto, AuthUserDto } from '../dtos/auth-response.dto';
