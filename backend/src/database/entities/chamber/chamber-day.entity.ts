@@ -7,8 +7,8 @@ import {
   OneToMany,
 } from 'typeorm';
 import type { Relation } from 'typeorm';
-import { AppBaseEntity } from './base/app-base.entity';
-import { Weekday } from '../enums';
+import { AppBaseEntity } from '../base/app-base.entity';
+import { Weekday } from '../../enums';
 import { Chamber } from './chamber.entity';
 import { ChamberTurn } from './chamber-turn.entity';
 
