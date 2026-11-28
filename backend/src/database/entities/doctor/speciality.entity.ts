@@ -1,8 +1,6 @@
-import { Column, Entity, OneToMany } from 'typeorm';
-import type { Relation } from 'typeorm';
-import { PrescriptionType } from '../enums';
-import { AppBaseEntity } from './base/app-base.entity';
-import { Doctor } from './doctor.entity';
+import { Column, Entity } from 'typeorm';
+import { PrescriptionType } from '../../enums';
+import { AppBaseEntity } from '../base/app-base.entity';
 
 @Entity('speciality')
 export class Speciality extends AppBaseEntity {
@@ -17,6 +15,12 @@ export class Speciality extends AppBaseEntity {
 
   @Column({ type: 'varchar', length: 255, nullable: true })
   titleBN: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  description: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  descriptionBN: string | null;
 
   /** Slug-like key. */
   @Column({ length: 255, unique: true })
@@ -34,7 +38,4 @@ export class Speciality extends AppBaseEntity {
 
   @Column({ default: true })
   isActive: boolean;
-
-  @OneToMany(() => Doctor, (doctor) => doctor.speciality)
-  doctors: Relation<Doctor[]>;
 }
