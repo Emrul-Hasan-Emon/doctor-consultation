@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { DatabaseService } from '../../database/database.service';
-import { ActorType } from '../../database/enums';
-import { AuditLog } from '../../database/entities';
-import { AuthActor } from '../types/auth-actor';
+import { DatabaseService } from '../../../database/database.service';
+import { ActorType } from '../../../database/enums';
+import { AuditLog } from '../../../database/entities';
+import { AuthActor } from '../../auth/types/auth-actor';
 
 export interface AuditEntry {
   action: string;
