@@ -5,20 +5,23 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Card, CardBody } from "@/components/ui/card";
-import { PageHeader } from "@/components/ui/page-header";
-import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
-import { Input, Select, Textarea } from "@/components/ui/input";
-import { Spinner } from "@/components/ui/spinner";
-import { ErrorState } from "@/components/ui/empty-state";
-import { useToast } from "@/components/ui/toast";
-import { AsyncMultiSelect } from "@/components/forms/async-select";
-import { BilingualRow } from "@/components/forms/bilingual-fields";
-import { FormError } from "@/components/forms/form-error";
-import { useDistricts, useDivisions } from "@/components/forms/select-options";
-import { api, errorMessage } from "@/lib/api";
-import type { Patient } from "@/lib/types";
+import { Card, CardBody } from "@/shared/ui/card";
+import { PageHeader } from "@/shared/ui/page-header";
+import { Button } from "@/shared/ui/button";
+import { Field } from "@/shared/ui/field";
+import { Input, Select, Textarea } from "@/shared/ui/input";
+import { Spinner } from "@/shared/ui/spinner";
+import { ErrorState } from "@/shared/ui/empty-state";
+import { useToast } from "@/shared/ui/toast";
+import { AsyncMultiSelect } from "@/shared/forms/async-select";
+import { BilingualRow } from "@/shared/forms/bilingual-fields";
+import { FormError } from "@/shared/forms/form-error";
+import {
+  useDistricts,
+  useDivisions,
+} from "@/apps/admin/components/select-options";
+import { api, errorMessage } from "@/apps/admin/lib/api";
+import type { Patient } from "@/apps/admin/lib/types";
 import { fetchDoctorOptions } from "./doctor-options";
 
 const schema = z.object({

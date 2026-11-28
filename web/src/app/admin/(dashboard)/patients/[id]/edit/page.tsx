@@ -1,4 +1,4 @@
-import { PatientForm } from "@/features/patients/patient-form";
+import { PatientForm } from "@/apps/admin/features/patients/patient-form";
 
 export const metadata = { title: "Edit patient" };
 
