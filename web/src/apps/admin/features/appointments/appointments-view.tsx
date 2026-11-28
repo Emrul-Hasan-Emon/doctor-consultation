@@ -3,32 +3,38 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Card } from "@/components/ui/card";
-import { DataTable, type Column } from "@/components/ui/data-table";
-import { PageHeader } from "@/components/ui/page-header";
-import { Pagination } from "@/components/ui/pagination";
-import { SearchInput } from "@/components/ui/search-input";
-import { Badge, StatusBadge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input, Select } from "@/components/ui/input";
-import { Field } from "@/components/ui/field";
-import { AsyncSelect } from "@/components/forms/async-select";
-import { api, errorMessage } from "@/lib/api";
-import { useListParams } from "@/lib/use-list-params";
+import { Plus } from "lucide-react";
+import { Card } from "@/shared/ui/card";
+import { DataTable, type Column } from "@/shared/ui/data-table";
+import { PageHeader } from "@/shared/ui/page-header";
+import { Pagination } from "@/shared/ui/pagination";
+import { SearchInput } from "@/shared/ui/search-input";
+import { Badge } from "@/shared/ui/badge";
+import { Button } from "@/shared/ui/button";
+import { Input, Select } from "@/shared/ui/input";
+import { Field } from "@/shared/ui/field";
+import { AsyncSelect } from "@/shared/forms/async-select";
+import { Person } from "@/shared/ui/avatar";
+import { api, errorMessage } from "@/apps/admin/lib/api";
+import { useListParams } from "@/shared/lib/use-list-params";
 import {
-  STATUS_LABEL,
   bilingual,
   formatDate,
   formatMoney,
   formatTime,
   todayDhaka,
-} from "@/lib/format";
+} from "@/shared/lib/format";
 import type {
   AppointmentListItem,
   AppointmentStatus,
   Paginated,
-} from "@/lib/types";
+} from "@/apps/admin/lib/types";
+import { ChamberTypeBadge } from "@/apps/admin/features/chambers/chamber-types";
 import { chamberLabel, fetchDoctorOptions } from "./shared";
+import {
+  STATUS_LABEL,
+  StatusBadge,
+} from "@/apps/admin/components/status-badge";
 
 const LIMIT = 20;
 
@@ -61,10 +67,10 @@ const columns: Column<AppointmentListItem>[] = [
   {
     header: "Patient",
     cell: (a) => (
-      <div>
-        <p>{bilingual(a.patient.name, a.patient.nameBN)}</p>
-        <p className="text-xs text-zinc-500">{a.patient.mobile}</p>
-      </div>
+      <Person
+        name={bilingual(a.patient.name, a.patient.nameBN)}
+        sub={a.patient.mobile}
+      />
     ),
   },
   { header: "Doctor", cell: (a) => bilingual(a.doctor.name, a.doctor.nameBN) },
@@ -73,6 +79,9 @@ const columns: Column<AppointmentListItem>[] = [
     cell: (a) => (
       <div>
         <p>{chamberLabel(a.chamber)}</p>
+        {a.chamber.chamberType === "ONLINE" && (
+          <ChamberTypeBadge type="ONLINE" />
+        )}
         {a.chamber.hospital && a.chamber.name && (
           <p className="text-xs text-zinc-500">{a.chamber.hospital.name}</p>
         )}
@@ -135,7 +144,10 @@ export function AppointmentsView() {
         description="All bookings, newest first"
         actions={
           <Link href="/admin/appointments/new">
-            <Button>Book appointment</Button>
+            <Button>
+              <Plus className="size-4" aria-hidden />
+              Book appointment
+            </Button>
           </Link>
         }
       />

@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { AppointmentsView } from "@/features/appointments/appointments-view";
+import { AppointmentsView } from "@/apps/admin/features/appointments/appointments-view";
 
 export const metadata = { title: "Appointments" };
 
