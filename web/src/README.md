@@ -1,0 +1,41 @@
+# Web source layout
+
+One Next.js app serves four portals. Each one can be moved to its own repository.
+
+| Portal  | URL        | Routes          | Code            |
+| ------- | ---------- | --------------- | --------------- |
+| Public  | `/`        | `app/(public)/` | `apps/public/`  |
+| Admin   | `/admin`   | `app/admin/`    | `apps/admin/`   |
+| Doctor  | `/doctor`  | `app/doctor/`   | `apps/doctor/`  |
+| Patient | `/patient` | `app/patient/`  | `apps/patient/` |
+
+`shared/` holds what portals have in common: UI kit, form fields, API client,
+session handling and formatting. It knows nothing about any portal.
+
+## Rules
+
+- A portal imports only its own code and `@/shared` (ESLint fails otherwise).
+- Imports use `@/`, never `../` (ESLint).
+- Route files stay thin: they pick up a view from the portal's `apps/` folder.
+- A portal with sign-in has its own session (`createSession` in
+  `shared/server/session.ts`): its own cookies, limited to its URL prefix, and
+  its own `/<portal>/api` routes. `apps/admin/server/session.ts` is the example.
+- `proxy.ts` only passes a request to the gate of its portal. Next allows one
+  proxy per project.
+
+Doctor and patient have no sign-in yet, so their pages are placeholders and are
+not protected.
+
+## Moving a portal out
+
+Copy these into a new Next.js project:
+
+1. its routes under `app/`, with `app/layout.tsx`, `app/globals.css` and `app/favicon.ico`
+2. its folder under `apps/`
+3. `shared/`
+4. its lines in `proxy.ts`, if it has sign-in
+5. the config files of `web/` (`package.json`, `next.config.ts`, `tsconfig.json` and the others)
+
+URLs keep their prefix, so nothing inside the portal changes. Links between
+portals (on the public home page) become full addresses. `shared/` is then a
+copy in each repository, or a package if the copies should stay in step.
