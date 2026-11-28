@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronDown, X } from "lucide-react";
-import { cn } from "@/lib/cn";
+import { cn } from "@/shared/lib/cn";
 
 export interface Option {
   id: number;
@@ -65,7 +65,7 @@ function Dropdown({
     <ul
       id={id}
       role="listbox"
-      className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-md border border-zinc-200 bg-white py-1 shadow-lg"
+      className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-zinc-200 bg-white py-1 shadow-pop"
     >
       {loading && !options && (
         <li className="px-3 py-2 text-sm text-zinc-500">Loading...</li>
@@ -96,7 +96,7 @@ function Dropdown({
 
 const triggerClass = (invalid?: boolean, disabled?: boolean) =>
   cn(
-    "flex min-h-10 w-full items-center justify-between gap-2 rounded-md border bg-white px-3 text-left text-sm",
+    "flex min-h-10 w-full items-center justify-between gap-2 rounded-md border bg-white px-3 text-left text-sm shadow-xs",
     invalid ? "border-red-500" : "border-zinc-300",
     disabled && "bg-zinc-100 text-zinc-500",
   );
