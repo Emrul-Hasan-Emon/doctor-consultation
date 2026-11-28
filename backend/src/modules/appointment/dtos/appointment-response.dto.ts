@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { PageMeta } from '../../../common/dto/paginated';
+import { PageMeta } from '../../shared/dto/paginated';
 import {
   ActorType,
   AppointmentCategory,
@@ -70,7 +70,14 @@ export class AppointmentStatusLogDto {
   @ApiProperty() createdAt: Date;
 }
 
+export class AppointmentDetailChamberDto extends AppointmentChamberDto {
+  @ApiProperty({ type: String, nullable: true }) address: string | null;
+  @ApiProperty({ nullable: true, type: String }) addressBN: string | null;
+}
+
 export class AppointmentDetailDto extends AppointmentListItemDto {
+  @ApiProperty({ type: AppointmentDetailChamberDto })
+  declare chamber: AppointmentDetailChamberDto;
   @ApiProperty({ type: AppointmentPatientDetailsDto, nullable: true })
   patientDetails: AppointmentPatientDetailsDto | null;
   @ApiProperty() durationMinutes: number;

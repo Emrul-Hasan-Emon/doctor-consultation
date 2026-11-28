@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsEnum, IsInt, IsOptional, Matches, Min } from 'class-validator';
-import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
+import { PaginationQueryDto } from '../../shared/dto/pagination-query.dto';
 import { AppointmentStatus } from '../../../database/enums';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
