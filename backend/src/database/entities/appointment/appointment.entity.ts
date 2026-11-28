@@ -1,12 +1,12 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import type { Relation } from 'typeorm';
-import { AppBaseEntity } from './base/app-base.entity';
-import { ActorType, AppointmentCategory, AppointmentStatus } from '../enums';
-import { Patient } from './patient.entity';
-import { Doctor } from './doctor.entity';
-import { Chamber } from './chamber.entity';
-import { ChamberTurn } from './chamber-turn.entity';
-import type { PatientDetails } from '../interfaces/prescription';
+import { AppBaseEntity } from '../base/app-base.entity';
+import { ActorType, AppointmentCategory, AppointmentStatus } from '../../enums';
+import { Patient } from '../patient/patient.entity';
+import { Doctor } from '../doctor/doctor.entity';
+import { Chamber } from '../chamber/chamber.entity';
+import { ChamberTurn } from '../chamber/chamber-turn.entity';
+import type { PatientDetails } from '../../interfaces/prescription';
 
 @Entity('appointment')
 @Index(['doctorId', 'appointmentDate', 'status'])
