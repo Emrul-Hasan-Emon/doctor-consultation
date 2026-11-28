@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { ChamberListView } from "@/features/chambers/chamber-list-view";
+import { ChamberListView } from "@/apps/admin/features/chambers/chamber-list-view";
 
 export const metadata = { title: "Chambers" };
 

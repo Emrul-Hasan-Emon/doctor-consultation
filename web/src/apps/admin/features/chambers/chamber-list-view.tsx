@@ -4,25 +4,26 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { Card } from "@/components/ui/card";
-import { DataTable, type Column } from "@/components/ui/data-table";
-import { Pagination } from "@/components/ui/pagination";
-import { PageHeader } from "@/components/ui/page-header";
-import { SearchInput } from "@/components/ui/search-input";
-import { Select } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { ActiveBadge, Badge } from "@/components/ui/badge";
-import { AsyncSelect, type Option } from "@/components/forms/async-select";
-import { useDivisions } from "@/components/forms/select-options";
-import { api, errorMessage } from "@/lib/api";
-import { bilingual, WEEKDAYS } from "@/lib/format";
-import { useListParams } from "@/lib/use-list-params";
+import { Card } from "@/shared/ui/card";
+import { DataTable, type Column } from "@/shared/ui/data-table";
+import { Pagination } from "@/shared/ui/pagination";
+import { PageHeader } from "@/shared/ui/page-header";
+import { SearchInput } from "@/shared/ui/search-input";
+import { Select } from "@/shared/ui/input";
+import { Button } from "@/shared/ui/button";
+import { ActiveBadge } from "@/shared/ui/badge";
+import { AsyncSelect, type Option } from "@/shared/forms/async-select";
+import { useDivisions } from "@/apps/admin/components/select-options";
+import { api, errorMessage } from "@/apps/admin/lib/api";
+import { bilingual, formatMoney, WEEKDAYS } from "@/shared/lib/format";
+import { ChamberTypeBadge } from "@/apps/admin/features/chambers/chamber-types";
+import { useListParams } from "@/shared/lib/use-list-params";
 import type {
   ChamberListItem,
   DoctorOption,
   Paginated,
   Ref,
-} from "@/lib/types";
+} from "@/apps/admin/lib/types";
 
 const searchDoctors = async (search: string): Promise<Option[]> => {
   const list = await api<DoctorOption[]>("admin/doctor/options", {
@@ -61,9 +62,7 @@ const columns: Column<ChamberListItem>[] = [
     header: "Type",
     cell: (c) => (
       <div className="flex flex-col items-start gap-1">
-        <Badge tone={c.chamberType === "SELF" ? "teal" : "blue"}>
-          {c.chamberType}
-        </Badge>
+        <ChamberTypeBadge type={c.chamberType} />
         {c.hospital && (
           <span className="text-xs text-zinc-600">{c.hospital.name}</span>
         )}
@@ -72,14 +71,21 @@ const columns: Column<ChamberListItem>[] = [
   },
   {
     header: "Location",
-    cell: (c) => (
-      <div>
-        <p>
-          {c.district.name}, {c.division.name}
-        </p>
-        <p className="text-xs text-zinc-500">{c.address}</p>
-      </div>
-    ),
+    cell: (c) =>
+      c.chamberType === "ONLINE" ? (
+        <span className="text-zinc-400">-</span>
+      ) : (
+        <div>
+          <p>
+            {c.district?.name}, {c.division?.name}
+          </p>
+          <p className="text-xs text-zinc-500">{c.address}</p>
+        </div>
+      ),
+  },
+  {
+    header: "Fee / follow-up",
+    cell: (c) => `${formatMoney(c.fee)} / ${formatMoney(c.followupFee)}`,
   },
   {
     header: "Open days",
@@ -189,7 +195,8 @@ export function ChamberListView() {
             onChange={(e) => p.set({ chamberType: e.target.value })}
           >
             <option value="">All types</option>
-            <option value="SELF">Self</option>
+            <option value="SELF">Own chamber</option>
+            <option value="ONLINE">Online</option>
             <option value="HOSPITAL">Hospital</option>
           </Select>
           <Select
