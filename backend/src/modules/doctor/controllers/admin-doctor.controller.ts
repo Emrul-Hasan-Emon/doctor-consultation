@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -8,21 +9,29 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { Actor } from '../../../common/decorators/actor.decorator';
-import { Roles } from '../../../common/decorators/roles.decorator';
-import { ApiPaginatedResponse } from '../../../common/dto/paginated';
-import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
-import type { AuthActor } from '../../../common/types/auth-actor';
-import { UserType } from '../../../database/enums';
+import { Actor } from '../../auth/decorators/actor.decorator';
+import { AdminGuard } from '../../auth/guards/admin.guard';
+import type { AuthActor } from '../../auth/types/auth-actor';
+import { ApiPaginatedResponse } from '../../shared/dto/paginated';
+import { PaginationQueryDto } from '../../shared/dto/pagination-query.dto';
+import {
+  IMAGE_BODY,
+  ImageUpload,
+} from '../../shared/upload/image-upload.interceptor';
 import {
   CreateDoctorDto,
   DoctorListItemDto,
@@ -38,7 +47,7 @@ import { AdminDoctorService } from '../services/admin-doctor.service';
 
 @ApiTags('Admin / Doctor')
 @ApiBearerAuth()
-@Roles(UserType.ADMIN)
+@UseGuards(AdminGuard)
 @Controller('api/admin/doctor')
 export class AdminDoctorController {
   constructor(private readonly service: AdminDoctorService) {}
@@ -92,6 +101,52 @@ export class AdminDoctorController {
     @Actor() actor: AuthActor,
   ) {
     await this.service.resetPassword(id, dto.password, actor);
+  }
+
+  @Post(':id/profile-pic')
+  @UseInterceptors(ImageUpload())
+  @ApiConsumes('multipart/form-data')
+  @ApiBody(IMAGE_BODY)
+  @ApiOperation({ summary: 'Upload or replace the profile picture' })
+  @ApiOkResponse({ type: DoctorResponseDto })
+  setProfilePic(
+    @Param('id', ParseIntPipe) id: number,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Actor() actor: AuthActor,
+  ) {
+    return this.service.setImage(id, 'profilePic', file, actor);
+  }
+
+  @Delete(':id/profile-pic')
+  @ApiOkResponse({ type: DoctorResponseDto })
+  removeProfilePic(
+    @Param('id', ParseIntPipe) id: number,
+    @Actor() actor: AuthActor,
+  ) {
+    return this.service.removeImage(id, 'profilePic', actor);
+  }
+
+  @Post(':id/signature')
+  @UseInterceptors(ImageUpload())
+  @ApiConsumes('multipart/form-data')
+  @ApiBody(IMAGE_BODY)
+  @ApiOperation({ summary: 'Upload or replace the signature (private)' })
+  @ApiOkResponse({ type: DoctorResponseDto })
+  setSignature(
+    @Param('id', ParseIntPipe) id: number,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Actor() actor: AuthActor,
+  ) {
+    return this.service.setImage(id, 'signature', file, actor);
+  }
+
+  @Delete(':id/signature')
+  @ApiOkResponse({ type: DoctorResponseDto })
+  removeSignature(
+    @Param('id', ParseIntPipe) id: number,
+    @Actor() actor: AuthActor,
+  ) {
+    return this.service.removeImage(id, 'signature', actor);
   }
 
   @Get(':id/patients')
