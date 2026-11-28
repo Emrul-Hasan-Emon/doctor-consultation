@@ -15,10 +15,10 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
-import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
-import { IsBdMobile } from '../../../common/validators/is-bd-mobile.decorator';
-import { RefDto } from '../../doctor/dtos/ref.dto';
-import { toBoolean } from '../../doctor/utils/query-transform';
+import { PaginationQueryDto } from '../../shared/dto/pagination-query.dto';
+import { IsBdMobile } from '../../shared/validators/is-bd-mobile.decorator';
+import { RefDto } from '../../shared/dto/ref.dto';
+import { toBoolean } from '../../shared/utils/query-transform';
 
 export class CreateDoctorStaffDto {
   @ApiProperty() @Type(() => Number) @IsInt() doctorId: number;

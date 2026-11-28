@@ -1,14 +1,14 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Brackets } from 'typeorm';
-import { AuditService } from '../../../common/audit/audit.service';
-import { Paginated, paginated } from '../../../common/dto/paginated';
-import type { AuthActor } from '../../../common/types/auth-actor';
-import { escapeLike } from '../../../common/utils/like';
+import { AuditService } from '../../shared/audit/audit.service';
+import { Paginated, paginated } from '../../shared/dto/paginated';
+import type { AuthActor } from '../../auth/types/auth-actor';
+import { escapeLike } from '../../shared/utils/like';
 import { DatabaseService } from '../../../database/database.service';
 import { Doctor, DoctorStaff } from '../../../database/entities';
-import { ActorType, UserType } from '../../../database/enums';
+import { UserType } from '../../../database/enums';
 import { AccountService } from '../../auth/services/account.service';
-import { assertNotNull, pickDefined } from '../../doctor/utils/pick-defined';
+import { assertNotNull, pickDefined } from '../../shared/utils/pick-defined';
 import {
   CreateDoctorStaffDto,
   DoctorStaffListQueryDto,
@@ -92,8 +92,6 @@ export class AdminDoctorStaffService {
           doctorId: dto.doctorId,
           name: dto.name,
           nameBN: dto.nameBN ?? null,
-          createdByType: ActorType.ADMIN,
-          createdById: actor.profileId,
         }),
       );
       await this.audit.log(
