@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Card } from "@/components/ui/card";
-import { DataTable, type Column } from "@/components/ui/data-table";
-import { Pagination } from "@/components/ui/pagination";
-import { SearchInput } from "@/components/ui/search-input";
-import { api, errorMessage } from "@/lib/api";
-import { bilingual, formatDate } from "@/lib/format";
-import type { DoctorPatientLink, Paginated } from "@/lib/types";
+import { Card } from "@/shared/ui/card";
+import { DataTable, type Column } from "@/shared/ui/data-table";
+import { Pagination } from "@/shared/ui/pagination";
+import { SearchInput } from "@/shared/ui/search-input";
+import { api, errorMessage } from "@/apps/admin/lib/api";
+import { bilingual, formatDate } from "@/shared/lib/format";
+import type { DoctorPatientLink, Paginated } from "@/apps/admin/lib/types";
 
 const columns: Column<DoctorPatientLink>[] = [
   {

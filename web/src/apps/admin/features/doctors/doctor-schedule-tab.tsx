@@ -1,32 +1,25 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { DataTable, type Column } from "@/components/ui/data-table";
-import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { ConfirmDialog, Modal } from "@/components/ui/modal";
-import { Spinner } from "@/components/ui/spinner";
-import { ErrorState } from "@/components/ui/empty-state";
-import { useToast } from "@/components/ui/toast";
-import { BilingualRow } from "@/components/forms/bilingual-fields";
-import { FormError } from "@/components/forms/form-error";
-import { ApiError, api, errorMessage } from "@/lib/api";
-import {
-  WEEKDAYS,
-  bilingual,
-  formatDate,
-  formatMoney,
-  formatTime,
-  todayDhaka,
-} from "@/lib/format";
-import type { Chamber, DoctorScheduleOverview, OffDate } from "@/lib/types";
+import { Card, CardBody, CardHeader } from "@/shared/ui/card";
+import { DataTable, type Column } from "@/shared/ui/data-table";
+import { Button } from "@/shared/ui/button";
+import { Field } from "@/shared/ui/field";
+import { Input } from "@/shared/ui/input";
+import { ConfirmDialog, Modal } from "@/shared/ui/modal";
+import { Spinner } from "@/shared/ui/spinner";
+import { ErrorState } from "@/shared/ui/empty-state";
+import { useToast } from "@/shared/ui/toast";
+import { BilingualRow } from "@/shared/forms/bilingual-fields";
+import { FormError } from "@/shared/forms/form-error";
+import { ApiError, api, errorMessage } from "@/apps/admin/lib/api";
+import { bilingual, formatDate, todayDhaka } from "@/shared/lib/format";
+import type { DoctorScheduleOverview, OffDate } from "@/apps/admin/lib/types";
+import { WeeklyTimetable } from "@/apps/admin/features/chambers/weekly-timetable";
 
 const schema = z.object({
   date: z.string().min(1, "Date is required"),
@@ -35,57 +28,6 @@ const schema = z.object({
   cancelAppointments: z.boolean(),
 });
 type Values = z.infer<typeof schema>;
-
-function WeeklySummary({ chamber }: { chamber: Chamber }) {
-  return (
-    <div className="rounded-md border border-zinc-200 p-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p className="font-medium text-zinc-900">
-            {bilingual(chamber.name, chamber.nameBN) || chamber.address}
-          </p>
-          <p className="text-xs text-zinc-500">
-            {chamber.hospital
-              ? bilingual(chamber.hospital.name, chamber.hospital.nameBN)
-              : "Self chamber"}
-            {!chamber.isActive && " (inactive)"}
-          </p>
-        </div>
-        <Link
-          href={`/admin/chambers/${chamber.id}`}
-          className="text-sm text-teal-700 hover:underline"
-        >
-          Edit schedule
-        </Link>
-      </div>
-      <ul className="divide-y divide-zinc-100 text-sm">
-        {WEEKDAYS.map((w) => {
-          const day = chamber.days.find((d) => d.weekday === w.value);
-          const turns = day?.turns.filter((t) => t.isActive !== false) ?? [];
-          return (
-            <li key={w.value} className="flex gap-4 py-1.5">
-              <span className="w-24 shrink-0 text-zinc-600">{w.en}</span>
-              {day?.isOff || turns.length === 0 ? (
-                <span className="text-zinc-400">
-                  {day?.isOff ? "Off" : "No turns"}
-                </span>
-              ) : (
-                <span className="flex flex-wrap gap-x-4 gap-y-1 text-zinc-800">
-                  {turns.map((t, i) => (
-                    <span key={t.id ?? i}>
-                      {formatTime(t.startTime)} - {formatTime(t.endTime)} (
-                      {t.maxPatients} patients, {formatMoney(t.fee)})
-                    </span>
-                  ))}
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
 
 function AddOffDateModal({
   open,
@@ -269,13 +211,13 @@ export function DoctorScheduleTab({ doctorId }: { doctorId: number }) {
       <Card>
         <CardHeader
           title="Weekly schedule"
-          description={`Consultation duration ${data.doctor.consultationDurationMinutes} minutes. Read only: edit in the chamber.`}
+          description={`Chambers and online hours together. Select a block to edit it. Consultation duration ${data.doctor.consultationDurationMinutes} minutes.`}
         />
-        <CardBody className="grid gap-4 lg:grid-cols-2">
+        <CardBody>
           {data.chambers.length === 0 ? (
             <p className="text-sm text-zinc-500">No chambers yet.</p>
           ) : (
-            data.chambers.map((c) => <WeeklySummary key={c.id} chamber={c} />)
+            <WeeklyTimetable chambers={data.chambers} />
           )}
         </CardBody>
       </Card>
