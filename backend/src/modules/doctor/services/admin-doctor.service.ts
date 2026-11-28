@@ -10,18 +10,39 @@ import {
   ObjectLiteral,
   SelectQueryBuilder,
 } from 'typeorm';
-import { AuditService } from '../../../common/audit/audit.service';
-import { Paginated, paginated } from '../../../common/dto/paginated';
-import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
-import type { AuthActor } from '../../../common/types/auth-actor';
-import { isValidDate } from '../../../common/utils/date';
-import { escapeLike } from '../../../common/utils/like';
 import { DatabaseService } from '../../../database/database.service';
-import { Doctor, Speciality } from '../../../database/entities';
-import { UserType } from '../../../database/enums';
+import {
+  Area,
+  Degree,
+  District,
+  Division,
+  Doctor,
+  Hospital,
+  Speciality,
+  SubArea,
+  UserAccount,
+} from '../../../database/entities';
+import { DoctorStatus, UserType } from '../../../database/enums';
 import { AccountService } from '../../auth/services/account.service';
+import type { AuthActor } from '../../auth/types/auth-actor';
+import { GeoCommonService } from '../../geo/services/geo-common.service';
+import { AuditService } from '../../shared/audit/audit.service';
+import { toAuditInfo } from '../../shared/dto/audit-info.dto';
+import { Paginated, paginated } from '../../shared/dto/paginated';
+import { PaginationQueryDto } from '../../shared/dto/pagination-query.dto';
+import { RefDto, toRef } from '../../shared/dto/ref.dto';
+import {
+  StoredFile,
+  UploadedImage,
+  UploadService,
+} from '../../shared/upload/upload.service';
+import { isValidDate } from '../../shared/utils/date';
+import { assertIds, refLookup } from '../../shared/utils/id-list';
+import { escapeLike } from '../../shared/utils/like';
+import { assertNotNull, pickDefined } from '../../shared/utils/pick-defined';
 import {
   CreateDoctorDto,
+  DoctorAddressDto,
   DoctorListItemDto,
   DoctorListQueryDto,
   DoctorOptionDto,
@@ -30,14 +51,26 @@ import {
   DoctorResponseDto,
   UpdateDoctorDto,
 } from '../dtos/admin-doctor.dto';
-import { assertNotNull, pickDefined } from '../utils/pick-defined';
+import { canSignIn } from '../utils/doctor-status';
 
 const PROFILE_FIELDS = [
   'name',
   'nameBN',
-  'specialityId',
-  'degrees',
-  'degreesBN',
+  'specialityIds',
+  'degreeIds',
+  'hospitalIds',
+  'status',
+  'isActive',
+  'presentDivisionId',
+  'presentDistrictId',
+  'presentAreaId',
+  'presentSubAreaId',
+  'presentAddress',
+  'permanentDivisionId',
+  'permanentDistrictId',
+  'permanentAreaId',
+  'permanentSubAreaId',
+  'permanentAddress',
   'experience',
   'bmdcCode',
   'bmdcExpiryDate',
@@ -47,9 +80,57 @@ const PROFILE_FIELDS = [
   'biographyBN',
   'consultationDurationMinutes',
   'defaultFollowUpDays',
-  'profilePic',
-  'signatureUrl',
+  'fee',
+  'followupFee',
+  'commission',
+  'followupCommission',
+  'isVisible',
+  'workDays',
 ] as const;
+
+const NOT_NULL = [
+  'name',
+  'mobile',
+  'specialityIds',
+  'degreeIds',
+  'hospitalIds',
+  'status',
+  'isActive',
+  'consultationDurationMinutes',
+  'fee',
+  'followupFee',
+  'followupCommission',
+  'isVisible',
+] as const;
+
+const ID_LISTS = [
+  { key: 'specialityIds', entity: Speciality, label: 'Speciality' },
+  { key: 'degreeIds', entity: Degree, label: 'Degree' },
+  { key: 'hospitalIds', entity: Hospital, label: 'Hospital' },
+] as const;
+
+const ADDRESSES = [
+  { prefix: 'present', label: 'Present address' },
+  { prefix: 'permanent', label: 'Permanent address' },
+] as const;
+
+type Prefix = (typeof ADDRESSES)[number]['prefix'];
+type ImageKind = 'profilePic' | 'signature';
+
+const IMAGES = {
+  profilePic: {
+    folder: 'doctor/profile',
+    visibility: 'public',
+    path: 'profilePicPath',
+    url: 'profilePicUrl',
+  },
+  signature: {
+    folder: 'doctor/signature',
+    visibility: 'private',
+    path: 'signaturePath',
+    url: 'signatureUrl',
+  },
+} as const;
 
 interface Counts {
   patientCount: number;
@@ -57,19 +138,27 @@ interface Counts {
   chamberCount: number;
 }
 
+const addressOf = (d: Partial<Doctor>, prefix: Prefix) => ({
+  divisionId: d[`${prefix}DivisionId`] ?? null,
+  districtId: d[`${prefix}DistrictId`] ?? null,
+  areaId: d[`${prefix}AreaId`] ?? null,
+  subAreaId: d[`${prefix}SubAreaId`] ?? null,
+});
+
 @Injectable()
 export class AdminDoctorService {
   constructor(
     private readonly db: DatabaseService,
     private readonly accounts: AccountService,
     private readonly audit: AuditService,
+    private readonly geo: GeoCommonService,
+    private readonly uploads: UploadService,
   ) {}
 
   async list(query: DoctorListQueryDto): Promise<Paginated<DoctorListItemDto>> {
     const qb = this.db.doctorRepository
       .createQueryBuilder('d')
-      .innerJoinAndSelect('d.account', 'a')
-      .leftJoinAndSelect('d.speciality', 's');
+      .innerJoinAndSelect('d.account', 'a');
     if (query.search) {
       const like = `%${escapeLike(query.search.trim())}%`;
       qb.andWhere(
@@ -82,18 +171,30 @@ export class AdminDoctorService {
         }),
       ).setParameter('like', like);
     }
-    if (query.specialityId !== undefined)
-      qb.andWhere('d.specialityId = :sid', { sid: query.specialityId });
-    if (query.isActive !== undefined)
+    for (const [key, column] of [
+      ['specialityId', 'specialityIds'],
+      ['degreeId', 'degreeIds'],
+      ['hospitalId', 'hospitalIds'],
+    ] as const) {
+      if (query[key] !== undefined) {
+        qb.andWhere(`d.${column} @> ARRAY[:${key}]::int[]`, {
+          [key]: query[key],
+        });
+      }
+    }
+    if (query.status) {
+      qb.andWhere('d.status = :status', { status: query.status });
+    }
+    if (query.isActive !== undefined) {
       qb.andWhere('d.isActive = :active', { active: query.isActive });
+    }
     const [rows, total] = await qb
       .orderBy('d.id', 'DESC')
       .skip((query.page - 1) * query.limit)
       .take(query.limit)
       .getManyAndCount();
-    const counts = await this.countsFor(rows.map((d) => d.id));
     return paginated(
-      rows.map((d) => this.toListItem(d, counts.get(d.id))),
+      await this.toListItems(rows),
       total,
       query.page,
       query.limit,
@@ -103,7 +204,6 @@ export class AdminDoctorService {
   async options(query: DoctorOptionsQueryDto): Promise<DoctorOptionDto[]> {
     const qb = this.db.doctorRepository
       .createQueryBuilder('d')
-      .leftJoinAndSelect('d.speciality', 's')
       .where('d.isActive = true');
     if (query.search?.trim()) {
       const like = `%${escapeLike(query.search.trim())}%`;
@@ -118,22 +218,44 @@ export class AdminDoctorService {
       .addOrderBy('d.id')
       .take(50)
       .getMany();
+    const specialities = await refLookup(
+      this.db.manager,
+      Speciality,
+      rows.flatMap((d) => d.specialityIds.slice(0, 1)),
+    );
     return rows.map((d) => ({
       id: d.id,
       name: d.name,
       nameBN: d.nameBN,
-      specialityName: d.speciality?.name ?? null,
+      specialityName:
+        specialities(d.specialityIds.slice(0, 1))[0]?.name ?? null,
     }));
   }
 
   async get(id: number): Promise<DoctorResponseDto> {
     const doctor = await this.db.doctorRepository.findOne({
       where: { id },
-      relations: { account: true, speciality: true },
+      relations: { account: true },
     });
     if (!doctor) throw new NotFoundException('Doctor not found');
-    const counts = await this.countsFor([id]);
-    return this.toResource(doctor, counts.get(id));
+    const [item] = await this.toListItems([doctor]);
+    const [present, permanent] = await Promise.all([
+      this.toAddress(doctor, 'present'),
+      this.toAddress(doctor, 'permanent'),
+    ]);
+    return {
+      ...item,
+      signaturePath: doctor.signaturePath,
+      signatureUrl: await this.uploads.url(
+        doctor.signaturePath,
+        doctor.signatureUrl,
+      ),
+      workingAtBN: doctor.workingAtBN,
+      biography: doctor.biography,
+      biographyBN: doctor.biographyBN,
+      present,
+      permanent,
+    };
   }
 
   async create(
@@ -143,8 +265,7 @@ export class AdminDoctorService {
     const bmdcCode = dto.bmdcCode?.trim() || null;
     this.assertDate(dto.bmdcExpiryDate);
     const id = await this.db.transaction(async (manager) => {
-      if (dto.specialityId != null)
-        await this.assertSpeciality(manager, dto.specialityId);
+      await this.assertReferences(manager, dto, null);
       if (bmdcCode) await this.assertBmdcFree(manager, bmdcCode, null);
       const account = await this.accounts.create(manager, {
         type: UserType.DOCTOR,
@@ -160,6 +281,15 @@ export class AdminDoctorService {
           bmdcCode,
         }),
       );
+      const signIn = canSignIn({
+        isActive: dto.isActive ?? true,
+        status: dto.status ?? DoctorStatus.PENDING,
+      });
+      if (!signIn) {
+        await manager
+          .getRepository(UserAccount)
+          .update(account.id, { isActive: false });
+      }
       await this.audit.log(
         actor,
         {
@@ -184,27 +314,22 @@ export class AdminDoctorService {
     dto: UpdateDoctorDto,
     actor: AuthActor,
   ): Promise<DoctorResponseDto> {
-    assertNotNull(dto, [
-      'name',
-      'mobile',
-      'consultationDurationMinutes',
-      'isActive',
-    ]);
+    assertNotNull(dto, NOT_NULL);
     this.assertDate(dto.bmdcExpiryDate);
-    const accountId = await this.db.transaction(async (manager) => {
-      const doctor = await manager
-        .getRepository(Doctor)
-        .findOne({ where: { id } });
+    const signInChange = await this.db.transaction(async (manager) => {
+      const doctor = await manager.getRepository(Doctor).findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
       if (!doctor) throw new NotFoundException('Doctor not found');
-      if (dto.specialityId != null && dto.specialityId !== doctor.specialityId)
-        await this.assertSpeciality(manager, dto.specialityId);
+      await this.assertReferences(manager, dto, doctor);
       const patch: Partial<Doctor> = pickDefined(dto, PROFILE_FIELDS);
       if (dto.bmdcCode !== undefined) {
         patch.bmdcCode = dto.bmdcCode?.trim() || null;
-        if (patch.bmdcCode)
+        if (patch.bmdcCode) {
           await this.assertBmdcFree(manager, patch.bmdcCode, id);
+        }
       }
-      if (dto.isActive !== undefined) patch.isActive = dto.isActive;
       if (dto.mobile !== undefined || dto.email !== undefined) {
         await this.accounts.updateContact(
           manager,
@@ -213,13 +338,14 @@ export class AdminDoctorService {
           { mobile: dto.mobile, email: dto.email },
         );
       }
-      if (Object.keys(patch).length)
+      if (Object.keys(patch).length) {
         await manager.getRepository(Doctor).update(id, patch);
+      }
       await this.audit.log(
         actor,
         {
           action:
-            dto.isActive !== undefined
+            dto.isActive !== undefined || dto.status !== undefined
               ? 'DOCTOR_UPDATE_STATUS'
               : 'DOCTOR_UPDATE',
           entityType: 'Doctor',
@@ -229,10 +355,19 @@ export class AdminDoctorService {
         },
         manager,
       );
-      return doctor.accountId;
+      const before = canSignIn(doctor);
+      const after = canSignIn({ ...doctor, ...patch });
+      return before === after
+        ? null
+        : { accountId: doctor.accountId, allowed: after };
     });
-    if (dto.isActive !== undefined)
-      await this.accounts.setActive(accountId, dto.isActive);
+    // Ends or restores sign-in when status or isActive changes it.
+    if (signInChange) {
+      await this.accounts.setActive(
+        signInChange.accountId,
+        signInChange.allowed,
+      );
+    }
     return this.get(id);
   }
 
@@ -253,6 +388,29 @@ export class AdminDoctorService {
       entityId: id,
       onBehalfOfDoctorId: id,
     });
+  }
+
+  async setImage(
+    id: number,
+    kind: ImageKind,
+    file: UploadedImage | undefined,
+    actor: AuthActor,
+  ): Promise<DoctorResponseDto> {
+    await this.assertExists(id);
+    const { folder, visibility } = IMAGES[kind];
+    await this.uploads.replaceImage(file, folder, visibility, (stored) =>
+      this.saveImage(id, kind, stored, actor),
+    );
+    return this.get(id);
+  }
+
+  async removeImage(
+    id: number,
+    kind: ImageKind,
+    actor: AuthActor,
+  ): Promise<DoctorResponseDto> {
+    await this.uploads.remove(await this.saveImage(id, kind, null, actor));
+    return this.get(id);
   }
 
   async listPatients(
@@ -290,14 +448,73 @@ export class AdminDoctorService {
         name: l.patient.name,
         nameBN: l.patient.nameBN,
         mobile: l.patient.account.mobile,
-        division: this.ref(l.patient.division),
-        district: this.ref(l.patient.district),
+        division: toRef(l.patient.division),
+        district: toRef(l.patient.district),
         linkedAt: l.createdAt,
       })),
       total,
       query.page,
       query.limit,
     );
+  }
+
+  /** Returns the replaced file's path. */
+  private saveImage(
+    id: number,
+    kind: ImageKind,
+    stored: StoredFile | null,
+    actor: AuthActor,
+  ): Promise<string | null> {
+    const columns = IMAGES[kind];
+    return this.db.transaction(async (manager) => {
+      const doctor = await manager.getRepository(Doctor).findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!doctor) throw new NotFoundException('Doctor not found');
+      await manager.getRepository(Doctor).update(id, {
+        [columns.path]: stored?.path ?? null,
+        [columns.url]: stored?.url ?? null,
+      });
+      await this.audit.log(
+        actor,
+        {
+          action: `DOCTOR_${stored ? 'SET' : 'REMOVE'}_${kind.toUpperCase()}`,
+          entityType: 'Doctor',
+          entityId: id,
+          onBehalfOfDoctorId: id,
+        },
+        manager,
+      );
+      return doctor[columns.path];
+    });
+  }
+
+  /** Ids in the arrays and addresses must exist; the database cannot check. */
+  private async assertReferences(
+    manager: EntityManager,
+    dto: UpdateDoctorDto,
+    current: Doctor | null,
+  ) {
+    for (const { key, entity, label } of ID_LISTS) {
+      const ids = dto[key];
+      if (ids) {
+        await assertIds(manager, entity, ids, label, current?.[key]);
+      }
+    }
+    const patch = pickDefined(dto, PROFILE_FIELDS);
+    for (const { prefix, label } of ADDRESSES) {
+      const touched = Object.keys(patch).some(
+        (k) => k.startsWith(prefix) && k.endsWith('Id'),
+      );
+      if (!touched) continue;
+      // Checked as it will be saved, so clearing a parent needs its children cleared.
+      await this.geo.assertSelection(
+        manager,
+        addressOf({ ...current, ...patch }, prefix),
+        label,
+      );
+    }
   }
 
   private async assertExists(id: number) {
@@ -308,16 +525,6 @@ export class AdminDoctorService {
   private assertDate(value: string | null | undefined) {
     if (value && !isValidDate(value))
       throw new BadRequestException('bmdcExpiryDate must be a valid date');
-  }
-
-  private async assertSpeciality(manager: EntityManager, id: number) {
-    const speciality = await manager.getRepository(Speciality).findOne({
-      where: { id },
-      select: { id: true, isActive: true },
-    });
-    if (!speciality) throw new BadRequestException('Speciality not found');
-    if (!speciality.isActive)
-      throw new BadRequestException('Speciality is not active');
   }
 
   private async assertBmdcFree(
@@ -331,6 +538,37 @@ export class AdminDoctorService {
     });
     if (hit && hit.id !== ignoreId)
       throw new ConflictException('This BMDC code is already registered');
+  }
+
+  private async toAddress(
+    doctor: Doctor,
+    prefix: Prefix,
+  ): Promise<DoctorAddressDto> {
+    const ids = addressOf(doctor, prefix);
+    const find = async (
+      entity: typeof Division | typeof District | typeof Area | typeof SubArea,
+      id: number | null,
+    ): Promise<RefDto | null> => {
+      if (!id) return null;
+      const row = await this.db.manager
+        .getRepository<RefDto>(entity)
+        .findOne({ where: { id } });
+      return row ? toRef(row) : null;
+    };
+    const [division, district, area, subArea] = await Promise.all([
+      find(Division, ids.divisionId),
+      find(District, ids.districtId),
+      find(Area, ids.areaId),
+      find(SubArea, ids.subAreaId),
+    ]);
+    return {
+      ...ids,
+      address: doctor[`${prefix}Address`],
+      division,
+      district,
+      area,
+      subArea,
+    };
   }
 
   private async countsFor(ids: number[]): Promise<Map<number, Counts>> {
@@ -368,46 +606,68 @@ export class AdminDoctorService {
     return result;
   }
 
-  private ref(r: { id: number; name: string; nameBN: string | null }) {
-    return { id: r.id, name: r.name, nameBN: r.nameBN };
-  }
-
-  private toListItem(d: Doctor, counts?: Counts): DoctorListItemDto {
-    return {
-      id: d.id,
-      accountId: d.accountId,
-      name: d.name,
-      nameBN: d.nameBN,
-      mobile: d.account.mobile,
-      email: d.account.email,
-      profilePic: d.profilePic,
-      signatureUrl: d.signatureUrl,
-      degrees: d.degrees,
-      experience: d.experience,
-      bmdcCode: d.bmdcCode,
-      bmdcExpiryDate: d.bmdcExpiryDate,
-      workingAt: d.workingAt,
-      consultationDurationMinutes: d.consultationDurationMinutes,
-      defaultFollowUpDays: d.defaultFollowUpDays,
-      isActive: d.isActive,
-      accountActive: d.account.isActive,
-      specialityId: d.specialityId,
-      speciality: d.speciality ? this.ref(d.speciality) : null,
-      patientCount: counts?.patientCount ?? 0,
-      staffCount: counts?.staffCount ?? 0,
-      chamberCount: counts?.chamberCount ?? 0,
-      createdAt: d.createdAt,
-      updatedAt: d.updatedAt,
-    };
-  }
-
-  private toResource(d: Doctor, counts?: Counts): DoctorResponseDto {
-    return {
-      ...this.toListItem(d, counts),
-      degreesBN: d.degreesBN,
-      workingAtBN: d.workingAtBN,
-      biography: d.biography,
-      biographyBN: d.biographyBN,
-    };
+  /** `rows` need their account loaded. */
+  private async toListItems(rows: Doctor[]): Promise<DoctorListItemDto[]> {
+    const m = this.db.manager;
+    const [counts, specialities, degrees, hospitals] = await Promise.all([
+      this.countsFor(rows.map((d) => d.id)),
+      refLookup(
+        m,
+        Speciality,
+        rows.flatMap((d) => d.specialityIds),
+      ),
+      refLookup(
+        m,
+        Degree,
+        rows.flatMap((d) => d.degreeIds),
+      ),
+      refLookup(
+        m,
+        Hospital,
+        rows.flatMap((d) => d.hospitalIds),
+      ),
+    ]);
+    return Promise.all(
+      rows.map(async (d) => ({
+        id: d.id,
+        accountId: d.accountId,
+        name: d.name,
+        nameBN: d.nameBN,
+        mobile: d.account.mobile,
+        email: d.account.email,
+        profilePicPath: d.profilePicPath,
+        profilePicUrl: await this.uploads.url(
+          d.profilePicPath,
+          d.profilePicUrl,
+        ),
+        specialityIds: d.specialityIds,
+        degreeIds: d.degreeIds,
+        hospitalIds: d.hospitalIds,
+        specialities: specialities(d.specialityIds),
+        degrees: degrees(d.degreeIds),
+        hospitals: hospitals(d.hospitalIds),
+        status: d.status,
+        isActive: d.isActive,
+        accountActive: d.account.isActive,
+        experience: d.experience,
+        bmdcCode: d.bmdcCode,
+        bmdcExpiryDate: d.bmdcExpiryDate,
+        workingAt: d.workingAt,
+        consultationDurationMinutes: d.consultationDurationMinutes,
+        defaultFollowUpDays: d.defaultFollowUpDays,
+        fee: d.fee,
+        followupFee: d.followupFee,
+        commission: d.commission,
+        followupCommission: d.followupCommission,
+        isVisible: d.isVisible,
+        workDays: d.workDays,
+        patientCount: counts.get(d.id)?.patientCount ?? 0,
+        staffCount: counts.get(d.id)?.staffCount ?? 0,
+        chamberCount: counts.get(d.id)?.chamberCount ?? 0,
+        createdAt: d.createdAt,
+        updatedAt: d.updatedAt,
+        audit: toAuditInfo(d),
+      })),
+    );
   }
 }
