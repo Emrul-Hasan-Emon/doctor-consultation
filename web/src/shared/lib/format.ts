@@ -1,5 +1,3 @@
-import type { AppointmentStatus } from "./types";
-
 /** '2026-10-08' -> '8 Oct 2026' */
 export function formatDate(date: string | null | undefined): string {
   if (!date) return "";
@@ -59,13 +57,6 @@ export function todayDhaka(): string {
     day: "2-digit",
   }).format(new Date());
 }
-
-export const STATUS_LABEL: Record<AppointmentStatus, string> = {
-  SCHEDULED: "Scheduled",
-  COMPLETED: "Completed",
-  CANCELLED: "Cancelled",
-  NO_SHOW: "No show",
-};
 
 /** Shows both languages when a Bengali value exists: "Dhaka · ঢাকা". */
 export const bilingual = (
