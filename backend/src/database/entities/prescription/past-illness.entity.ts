@@ -1,6 +1,6 @@
 import { Column, Entity } from 'typeorm';
-import { ReportedBy } from '../enums';
-import { DiagnosisChildBase } from './base/diagnosis-child.base';
+import { ReportedBy } from '../../enums';
+import { DiagnosisChildBase } from '../base/diagnosis-child.base';
 
 @Entity('past_illness')
 export class PastIllness extends DiagnosisChildBase {

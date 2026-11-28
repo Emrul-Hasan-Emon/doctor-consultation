@@ -1,6 +1,6 @@
 import { Column, Entity } from 'typeorm';
-import { MenstrualCycle } from '../enums';
-import { DiagnosisChildBase } from './base/diagnosis-child.base';
+import { MenstrualCycle } from '../../enums';
+import { DiagnosisChildBase } from '../base/diagnosis-child.base';
 
 @Entity('menstrual_history')
 export class MenstrualHistory extends DiagnosisChildBase {
