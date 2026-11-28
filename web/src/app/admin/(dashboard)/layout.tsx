@@ -1,6 +1,6 @@
-import { Suspense, type ReactNode } from 'react';
-import { AdminShell } from '@/components/layout/admin-shell';
-import { Spinner } from '@/components/ui/spinner';
+import { Suspense, type ReactNode } from "react";
+import { AdminShell } from "@/apps/admin/components/admin-shell";
+import { Spinner } from "@/shared/ui/spinner";
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
