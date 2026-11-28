@@ -1,7 +1,7 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import type { Relation } from 'typeorm';
-import { AppBaseEntity } from './base/app-base.entity';
-import { Doctor } from './doctor.entity';
+import { AppBaseEntity } from '../base/app-base.entity';
+import { Doctor } from '../doctor/doctor.entity';
 
 /** A doctor's saved medicine with default frequency, duration, instruction. */
 @Entity('doctor_medicine')

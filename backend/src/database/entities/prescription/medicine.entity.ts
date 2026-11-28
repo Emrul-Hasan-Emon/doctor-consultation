@@ -1,5 +1,5 @@
 import { Column, Entity, Index } from 'typeorm';
-import { AppBaseEntity } from './base/app-base.entity';
+import { AppBaseEntity } from '../base/app-base.entity';
 
 /** Global medicine catalog. Admin-managed. */
 @Entity('medicine')
