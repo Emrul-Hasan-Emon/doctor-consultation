@@ -5,14 +5,14 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
-import { Input, Select } from "@/components/ui/input";
-import { useToast } from "@/components/ui/toast";
-import { BilingualRow } from "@/components/forms/bilingual-fields";
-import { FormError } from "@/components/forms/form-error";
-import { api } from "@/lib/api";
-import type { PrescriptionType, Speciality } from "@/lib/types";
+import { Button } from "@/shared/ui/button";
+import { Field } from "@/shared/ui/field";
+import { Input, Select, Textarea } from "@/shared/ui/input";
+import { useToast } from "@/shared/ui/toast";
+import { BilingualRow } from "@/shared/forms/bilingual-fields";
+import { FormError } from "@/shared/forms/form-error";
+import { api } from "@/apps/admin/lib/api";
+import type { PrescriptionType, Speciality } from "@/apps/admin/lib/types";
 import { slugify } from "./slug";
 
 export const PRESCRIPTION_HELP: Record<PrescriptionType, string> = {
@@ -28,6 +28,8 @@ const schema = z.object({
   nameBN: z.string(),
   title: z.string(),
   titleBN: z.string(),
+  description: z.string(),
+  descriptionBN: z.string(),
   value: z
     .string()
     .trim()
@@ -68,6 +70,8 @@ export function SpecialityForm({
       nameBN: speciality?.nameBN ?? "",
       title: speciality?.title ?? "",
       titleBN: speciality?.titleBN ?? "",
+      description: speciality?.description ?? "",
+      descriptionBN: speciality?.descriptionBN ?? "",
       value: speciality?.value ?? "",
       icon: speciality?.icon ?? "",
       prescriptionType: speciality?.prescriptionType ?? "GENERAL",
@@ -83,6 +87,8 @@ export function SpecialityForm({
         nameBN: orNull(v.nameBN),
         title: orNull(v.title),
         titleBN: orNull(v.titleBN),
+        description: orNull(v.description),
+        descriptionBN: orNull(v.descriptionBN),
         value: v.value.trim(),
         icon: orNull(v.icon),
         prescriptionType: v.prescriptionType,
@@ -100,6 +106,18 @@ export function SpecialityForm({
       toast.success(speciality ? "Speciality updated" : "Speciality created");
       onDone();
     },
+  });
+
+  const [confirming, setConfirming] = useState(false);
+  const remove = useMutation({
+    mutationFn: () =>
+      api(`admin/speciality/${speciality?.id}`, { method: "DELETE" }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["specialities"] });
+      toast.success("Speciality deleted");
+      onDone();
+    },
+    onError: () => setConfirming(false),
   });
 
   const valueField = register("value", {
@@ -148,6 +166,18 @@ export function SpecialityForm({
           </Field>
         }
       />
+      <BilingualRow
+        en={
+          <Field label="Description">
+            <Textarea {...register("description")} />
+          </Field>
+        }
+        bn={
+          <Field label="Description (Bangla)">
+            <Textarea lang="bn" {...register("descriptionBN")} />
+          </Field>
+        }
+      />
       <Field
         label="Value"
         required
@@ -178,12 +208,22 @@ export function SpecialityForm({
               onChange={(e) => field.onChange(e.target.checked)}
               className="size-4 accent-teal-600"
             />
-            Active (uncheck to deactivate; specialities cannot be deleted)
+            Active (offered when editing doctors)
           </label>
         )}
       />
-      <FormError error={save.error} />
+      <FormError error={save.error ?? remove.error} />
       <div className="flex justify-end gap-2">
+        {speciality && (
+          <Button
+            variant="ghost"
+            className="mr-auto text-red-700"
+            loading={remove.isPending}
+            onClick={() => (confirming ? remove.mutate() : setConfirming(true))}
+          >
+            {confirming ? "Click again to delete" : "Delete"}
+          </Button>
+        )}
         <Button variant="secondary" onClick={onDone} disabled={save.isPending}>
           Cancel
         </Button>

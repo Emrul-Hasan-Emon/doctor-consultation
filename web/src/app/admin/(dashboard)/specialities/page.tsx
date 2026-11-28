@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { SpecialityListView } from "@/features/specialities/speciality-list-view";
+import { SpecialityListView } from "@/apps/admin/features/specialities/speciality-list-view";
 
 export const metadata: Metadata = { title: "Specialities" };
 
