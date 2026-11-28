@@ -1,7 +1,7 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import type { Relation } from 'typeorm';
-import { AppBaseEntity } from './base/app-base.entity';
-import { PrescriptionItemKind } from '../enums';
+import { AppBaseEntity } from '../base/app-base.entity';
+import { PrescriptionItemKind } from '../../enums';
 import { Diagnosis } from './diagnosis.entity';
 
 /**
