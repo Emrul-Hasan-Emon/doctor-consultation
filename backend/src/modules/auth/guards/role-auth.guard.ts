@@ -1,31 +1,32 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
-import { DatabaseService } from '../../database/database.service';
-import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import { DatabaseService } from '../../../database/database.service';
+import { UserType } from '../../../database/enums';
 import { AuthActor, JwtPayload } from '../types/auth-actor';
 
+/**
+ * Shared token check for the per-role guards: verifies the bearer token,
+ * checks the account is still valid (active, same tokenVersion), then checks
+ * the account type against `allowed`. Subclasses only declare who is allowed.
+ * A route with no guard is public, so every protected controller must apply one.
+ */
 @Injectable()
-export class JwtAuthGuard implements CanActivate {
+export abstract class RoleAuthGuard implements CanActivate {
+  protected abstract readonly allowed: readonly UserType[];
+
   constructor(
-    private readonly reflector: Reflector,
     private readonly jwt: JwtService,
     private readonly db: DatabaseService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
-    if (isPublic) return true;
-
     const request = context
       .switchToHttp()
       .getRequest<Request & { actor?: AuthActor }>();
@@ -39,6 +40,9 @@ export class JwtAuthGuard implements CanActivate {
       payload = await this.jwt.verifyAsync<JwtPayload>(token);
     } catch {
       throw new UnauthorizedException('Invalid or expired token');
+    }
+    if (!this.allowed.includes(payload.type)) {
+      throw new ForbiddenException('Not allowed for this account type');
     }
 
     // Revocation: a deactivated account or a bumped tokenVersion ends the session.
@@ -60,6 +64,7 @@ export class JwtAuthGuard implements CanActivate {
       type: payload.type,
       profileId: payload.pid,
       doctorId: payload.did,
+      name: payload.nm ?? null,
     };
     return true;
   }
