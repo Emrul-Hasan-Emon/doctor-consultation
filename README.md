@@ -3,7 +3,7 @@
 | Folder | What | Stack |
 |---|---|---|
 | `backend/` | Shared API | NestJS, TypeORM, PostgreSQL |
-| `web/` | Admin portal (`/admin/*`), doctor portal (`/doctor/*`), more later | Next.js |
+| `web/` | Public site (`/`), admin (`/admin`), doctor (`/doctor`) and patient (`/patient`) portals, each separable: [web/src/README.md](web/src/README.md) | Next.js |
 | `doctor/` | Doctor and doctor-staff app | Flutter |
 | `patient/` | Patient app | Flutter |
 | `docs/` | Phase tracker and phase notes | Markdown |
@@ -26,5 +26,5 @@ Schema changes use migrations only (`npm run migration:generate -- src/database/
 cd web
 cp .env.example .env.local   # BACKEND_URL
 npm install
-npm run dev                  # admin portal at http://localhost:3000/admin
+npm run dev                  # http://localhost:3000, admin portal at /admin
 ```
