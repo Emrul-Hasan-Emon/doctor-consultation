@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Modal } from "@/components/ui/modal";
-import { Spinner } from "@/components/ui/spinner";
-import { ErrorState } from "@/components/ui/empty-state";
-import { Badge } from "@/components/ui/badge";
-import { StatusBadge } from "@/components/ui/badge";
-import { api, errorMessage } from "@/lib/api";
-import { formatTime } from "@/lib/format";
-import type { SlotInfo } from "@/lib/types";
+import { Modal } from "@/shared/ui/modal";
+import { Spinner } from "@/shared/ui/spinner";
+import { ErrorState } from "@/shared/ui/empty-state";
+import { Badge } from "@/shared/ui/badge";
+import { StatusBadge } from "@/apps/admin/components/status-badge";
+import { api, errorMessage } from "@/apps/admin/lib/api";
+import { formatTime } from "@/shared/lib/format";
+import type { SlotInfo } from "@/apps/admin/lib/types";
 
 export interface SlotTarget {
   doctorId: number;

@@ -3,16 +3,16 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Card, CardBody } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Input, Select } from "@/components/ui/input";
-import { PageHeader } from "@/components/ui/page-header";
-import { SearchInput } from "@/components/ui/search-input";
-import { Spinner } from "@/components/ui/spinner";
-import { EmptyState, ErrorState } from "@/components/ui/empty-state";
-import { AsyncSelect, type Option } from "@/components/forms/async-select";
-import { api, errorMessage } from "@/lib/api";
+import { Card, CardBody } from "@/shared/ui/card";
+import { Button } from "@/shared/ui/button";
+import { Badge } from "@/shared/ui/badge";
+import { Input, Select } from "@/shared/ui/input";
+import { PageHeader } from "@/shared/ui/page-header";
+import { SearchInput } from "@/shared/ui/search-input";
+import { Spinner } from "@/shared/ui/spinner";
+import { EmptyState, ErrorState } from "@/shared/ui/empty-state";
+import { AsyncSelect, type Option } from "@/shared/forms/async-select";
+import { api, errorMessage } from "@/apps/admin/lib/api";
 import {
   bilingual,
   formatDate,
@@ -20,16 +20,17 @@ import {
   formatTime,
   todayDhaka,
   weekdayName,
-} from "@/lib/format";
-import { cn } from "@/lib/cn";
-import { useListParams } from "@/lib/use-list-params";
+} from "@/shared/lib/format";
+import { cn } from "@/shared/lib/cn";
+import { ChamberTypeBadge } from "@/apps/admin/features/chambers/chamber-types";
+import { useListParams } from "@/shared/lib/use-list-params";
 import type {
   DailyDoctor,
   DailySchedule,
   DoctorOption,
   Ref,
   TurnAvailability,
-} from "@/lib/types";
+} from "@/apps/admin/lib/types";
 import { SlotsModal, type SlotTarget } from "./slots-modal";
 
 const searchDoctors = async (search: string): Promise<Option[]> => {
@@ -204,10 +205,10 @@ export function DailyView() {
         ].map(([label, value]) => (
           <div
             key={label}
-            className="rounded-lg border border-zinc-200 bg-white p-4 shadow-sm"
+            className="rounded-xl border border-zinc-200/80 bg-white p-5 shadow-card"
           >
-            <p className="text-sm text-zinc-500">{label}</p>
-            <p className="mt-1 text-2xl font-semibold text-zinc-900">
+            <p className="text-[13px] font-semibold text-zinc-500">{label}</p>
+            <p className="mt-1.5 text-3xl font-bold tracking-tight text-zinc-900">
               {data ? value : "-"}
             </p>
           </div>
@@ -293,9 +294,7 @@ function DoctorCard({
             <div key={chamber.id} className="rounded-md border border-zinc-200">
               <div className="flex flex-wrap items-center gap-2 border-b border-zinc-100 bg-zinc-50 px-3 py-2 text-sm">
                 <span className="font-medium">{name}</span>
-                <Badge tone={chamber.chamberType === "SELF" ? "teal" : "blue"}>
-                  {chamber.chamberType}
-                </Badge>
+                <ChamberTypeBadge type={chamber.chamberType} />
                 {chamber.hospital && (
                   <span className="text-zinc-600">{chamber.hospital.name}</span>
                 )}
