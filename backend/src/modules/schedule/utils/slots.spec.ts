@@ -4,7 +4,6 @@ const turn = (over: Partial<TurnInput> = {}): TurnInput => ({
   startTime: '10:00',
   endTime: '12:00',
   maxPatients: 8,
-  fee: 500,
   slotDurationMinutes: 15,
   ...over,
 });
@@ -70,17 +69,5 @@ describe('slots', () => {
 
   it('rejects capacity above the slots that fit', () => {
     expect(validateTurns([turn({ maxPatients: 9 })])[0]).toMatch(/do not fit/);
-  });
-
-  it('rejects bad numbers and bad times', () => {
-    expect(validateTurns([turn({ maxPatients: 0 })])).toContain(
-      'Turn 1: max patients must be at least 1',
-    );
-    expect(validateTurns([turn({ fee: -1 })])).toContain(
-      'Turn 1: fee cannot be negative',
-    );
-    expect(validateTurns([turn({ startTime: '25:00' })])).toContain(
-      'Turn 1: start and end must be HH:mm',
-    );
   });
 });

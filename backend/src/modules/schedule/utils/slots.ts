@@ -8,7 +8,6 @@ export interface TurnInput {
   startTime: string;
   endTime: string;
   maxPatients: number;
-  fee: number;
   slotDurationMinutes: number;
 }
 
@@ -79,9 +78,6 @@ export function validateTurns(turns: TurnInput[]): string[] {
     }
     if (!Number.isInteger(t.maxPatients) || t.maxPatients < 1) {
       errors.push(`${label}: max patients must be at least 1`);
-    }
-    if (!Number.isInteger(t.fee) || t.fee < 0) {
-      errors.push(`${label}: fee cannot be negative`);
     }
     const fit = slotsThatFit(t);
     if (fit < 1) {
