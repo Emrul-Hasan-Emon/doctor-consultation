@@ -1,6 +1,6 @@
 import { Column, Entity, Index } from 'typeorm';
-import { SoftDeleteBaseEntity } from './base/soft-delete-base.entity';
-import { UserType } from '../enums';
+import { AppBaseEntity } from '../base/app-base.entity';
+import { UserType } from '../../enums';
 
 /**
  * Login identity for every actor type. Profile tables (AdminUser, Doctor,
@@ -14,7 +14,7 @@ import { UserType } from '../enums';
   unique: true,
   where: `"deletedAt" IS NULL AND "email" IS NOT NULL`,
 })
-export class UserAccount extends SoftDeleteBaseEntity {
+export class UserAccount extends AppBaseEntity {
   @Column({ type: 'enum', enum: UserType })
   type: UserType;
 

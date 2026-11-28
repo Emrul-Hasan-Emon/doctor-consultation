@@ -1,7 +1,7 @@
 import { Column, Entity, Index, JoinColumn, OneToOne } from 'typeorm';
 import type { Relation } from 'typeorm';
-import { AppBaseEntity } from './base/app-base.entity';
-import { AdminRole } from '../enums';
+import { AppBaseEntity } from '../base/app-base.entity';
+import { AdminRole } from '../../enums';
 import { UserAccount } from './user-account.entity';
 
 @Entity('admin_user')
