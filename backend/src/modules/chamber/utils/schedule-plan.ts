@@ -5,7 +5,6 @@ export interface InputTurn {
   startTime: string;
   endTime: string;
   maxPatients: number;
-  fee: number;
   slotDurationMinutes?: number;
   isActive?: boolean;
 }
@@ -21,7 +20,6 @@ export interface PlanTurn {
   startTime: string;
   endTime: string;
   maxPatients: number;
-  fee: number;
   slotDurationMinutes: number;
   isActive: boolean;
 }
@@ -39,7 +37,6 @@ export interface ExistingTurn {
   endTime: string;
   slotDurationMinutes: number;
   maxPatients: number;
-  fee: number;
   isActive: boolean;
 }
 
@@ -112,7 +109,6 @@ export function normalizeDays(
       startTime: t.startTime,
       endTime: t.endTime,
       maxPatients: t.maxPatients,
-      fee: t.fee,
       slotDurationMinutes: t.slotDurationMinutes ?? defaultSlotMinutes,
       isActive: t.isActive ?? true,
     }));

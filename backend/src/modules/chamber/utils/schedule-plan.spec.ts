@@ -13,7 +13,6 @@ const existing = (over: Partial<ExistingTurn> = {}): ExistingTurn => ({
   endTime: '12:00:00',
   slotDurationMinutes: 15,
   maxPatients: 10,
-  fee: 500,
   isActive: true,
   ...over,
 });
@@ -27,7 +26,6 @@ const day = (over: Partial<PlanDay> = {}): PlanDay => ({
       startTime: '09:00:00',
       endTime: '12:00:00',
       maxPatients: 10,
-      fee: 500,
       slotDurationMinutes: 15,
       isActive: true,
     },
@@ -55,9 +53,7 @@ describe('normalizeDays', () => {
         {
           weekday: 0,
           isOff: false,
-          turns: [
-            { startTime: '09:00', endTime: '10:00', maxPatients: 4, fee: 100 },
-          ],
+          turns: [{ startTime: '09:00', endTime: '10:00', maxPatients: 4 }],
         },
       ],
       15,
@@ -78,9 +74,7 @@ describe('normalizeDays', () => {
         {
           weekday: 1,
           isOff: true,
-          turns: [
-            { startTime: '09:00', endTime: '10:00', maxPatients: 1, fee: 0 },
-          ],
+          turns: [{ startTime: '09:00', endTime: '10:00', maxPatients: 1 }],
         },
       ],
       15,
@@ -96,8 +90,8 @@ describe('normalizeDays', () => {
           weekday: 3,
           isOff: false,
           turns: [
-            { startTime: '09:00', endTime: '10:00', maxPatients: 10, fee: 0 },
-            { startTime: '09:30', endTime: '11:00', maxPatients: 2, fee: 0 },
+            { startTime: '09:00', endTime: '10:00', maxPatients: 10 },
+            { startTime: '09:30', endTime: '11:00', maxPatients: 2 },
           ],
         },
       ],
@@ -114,12 +108,11 @@ describe('normalizeDays', () => {
           weekday: 3,
           isOff: false,
           turns: [
-            { startTime: '09:00', endTime: '10:00', maxPatients: 2, fee: 0 },
+            { startTime: '09:00', endTime: '10:00', maxPatients: 2 },
             {
               startTime: '09:30',
               endTime: '11:00',
               maxPatients: 2,
-              fee: 0,
               isActive: false,
             },
           ],
@@ -138,7 +131,6 @@ describe('planScheduleChange', () => {
       startTime: '16:00:00',
       endTime: '18:00:00',
       maxPatients: 5,
-      fee: 300,
       slotDurationMinutes: 15,
       isActive: true,
     });
@@ -218,9 +210,9 @@ describe('planScheduleChange', () => {
     expect(plan.conflicts).toHaveLength(3);
   });
 
-  it('allows fee changes and higher capacity on a booked turn', () => {
+  it('allows higher capacity on a booked turn', () => {
     const d = day();
-    d.turns[0] = { ...d.turns[0], fee: 700, maxPatients: 12 };
+    d.turns[0] = { ...d.turns[0], maxPatients: 12 };
     const plan = planScheduleChange(
       [existing()],
       [2],
