@@ -21,8 +21,8 @@ Auth, guards and the shared master data and people modules, implemented per acto
 Built for the admin actor. Doctor, staff and patient login and routes are the remaining work (tasks 2.4 to 2.6, 2.13).
 
 ### How
-- **Common layer** (`backend/src/common`): `JwtAuthGuard`, `RolesGuard`, `@Public`, `@Roles`, `@Actor`, pagination DTO and helper (`{ items, meta }`), `DbExceptionFilter`, `AuditService`, mobile normalizer (`01XXXXXXXXX`), Asia/Dhaka date helpers, `escapeLike`.
-- **Fail closed:** a route with neither `@Public` nor `@Roles` is rejected. Guard order is throttle, authenticate, role.
+- **Common layer** (`backend/src/common`): `@Actor` and the per-role guards now live in `modules/auth`. Pagination DTO and helper (`{ items, meta }`), `DbExceptionFilter`, `AuditService`, mobile normalizer (`01XXXXXXXXX`), Asia/Dhaka date helpers, `escapeLike`.
+- **Guards:** one guard per role in `modules/auth/guards`, applied with `@UseGuards`. Only the throttler is global.
 - **Revocation:** the JWT guard reads the account on every request. A deactivated account or a bumped `tokenVersion` ends the session at once, so access tokens can be short (15 min).
 - **Sessions:** refresh tokens are random, stored as SHA-256 hashes and rotated on use. Five failed logins lock the account for 15 minutes. Login does a dummy password check for unknown accounts so timing does not reveal them.
 - **Accounts:** `AccountService` creates and updates `UserAccount` rows inside the caller's transaction (mobile and email unique per account type among live rows).
