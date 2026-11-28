@@ -1,26 +1,36 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   Param,
   ParseIntPipe,
   Patch,
   Post,
   Query,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { Actor } from '../../../common/decorators/actor.decorator';
-import { Roles } from '../../../common/decorators/roles.decorator';
-import { ApiPaginatedResponse } from '../../../common/dto/paginated';
-import type { AuthActor } from '../../../common/types/auth-actor';
-import { UserType } from '../../../database/enums';
-import { RefDto } from '../../location/dtos/location.dto';
+import { Actor } from '../../auth/decorators/actor.decorator';
+import { AdminGuard } from '../../auth/guards/admin.guard';
+import type { AuthActor } from '../../auth/types/auth-actor';
+import { ApiPaginatedResponse } from '../../shared/dto/paginated';
+import { RefDto } from '../../shared/dto/ref.dto';
+import {
+  IMAGE_BODY,
+  ImageUpload,
+} from '../../shared/upload/image-upload.interceptor';
 import {
   CreateHospitalDto,
   HospitalDto,
@@ -31,7 +41,7 @@ import { AdminHospitalService } from '../services/admin-hospital.service';
 
 @ApiTags('Admin / Hospital')
 @ApiBearerAuth()
-@Roles(UserType.ADMIN)
+@UseGuards(AdminGuard)
 @Controller('api/admin/hospital')
 export class AdminHospitalController {
   constructor(private readonly service: AdminHospitalService) {}
@@ -73,5 +83,33 @@ export class AdminHospitalController {
     @Actor() actor: AuthActor,
   ) {
     return this.service.update(id, dto, actor);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Delete (409 while in use)' })
+  remove(@Param('id', ParseIntPipe) id: number, @Actor() actor: AuthActor) {
+    return this.service.remove(id, actor);
+  }
+
+  @Post(':id/logo')
+  @UseInterceptors(ImageUpload())
+  @ApiConsumes('multipart/form-data')
+  @ApiBody(IMAGE_BODY)
+  @ApiOperation({ summary: 'Upload or replace the logo' })
+  @ApiOkResponse({ type: HospitalDto })
+  setLogo(
+    @Param('id', ParseIntPipe) id: number,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Actor() actor: AuthActor,
+  ) {
+    return this.service.setLogo(id, file, actor);
+  }
+
+  @Delete(':id/logo')
+  @ApiOperation({ summary: 'Remove the logo' })
+  @ApiOkResponse({ type: HospitalDto })
+  removeLogo(@Param('id', ParseIntPipe) id: number, @Actor() actor: AuthActor) {
+    return this.service.removeLogo(id, actor);
   }
 }
