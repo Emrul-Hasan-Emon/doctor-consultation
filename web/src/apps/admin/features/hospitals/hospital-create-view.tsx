@@ -1,6 +1,6 @@
 "use client";
 
-import { PageHeader } from "@/components/ui/page-header";
+import { PageHeader } from "@/shared/ui/page-header";
 import { HospitalForm } from "./hospital-form";
 
 export function HospitalCreateView() {

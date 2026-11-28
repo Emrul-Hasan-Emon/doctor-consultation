@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { HospitalEditView } from "@/features/hospitals/hospital-edit-view";
+import { HospitalEditView } from "@/apps/admin/features/hospitals/hospital-edit-view";
 
 export const metadata: Metadata = { title: "Edit hospital" };
 

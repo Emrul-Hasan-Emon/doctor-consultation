@@ -1,11 +1,11 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { PageHeader } from "@/components/ui/page-header";
-import { Spinner } from "@/components/ui/spinner";
-import { ErrorState } from "@/components/ui/empty-state";
-import { api, errorMessage } from "@/lib/api";
-import type { Hospital } from "@/lib/types";
+import { PageHeader } from "@/shared/ui/page-header";
+import { Spinner } from "@/shared/ui/spinner";
+import { ErrorState } from "@/shared/ui/empty-state";
+import { api, errorMessage } from "@/apps/admin/lib/api";
+import type { Hospital } from "@/apps/admin/lib/types";
 import { HospitalForm } from "./hospital-form";
 
 export function HospitalEditView({ id }: { id: string }) {
