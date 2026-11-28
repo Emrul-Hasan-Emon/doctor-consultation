@@ -1,4 +1,4 @@
-import { DoctorDetailsView } from "@/features/doctors/doctor-details-view";
+import { DoctorDetailsView } from "@/apps/admin/features/doctors/doctor-details-view";
 
 export const metadata = { title: "Doctor" };
 

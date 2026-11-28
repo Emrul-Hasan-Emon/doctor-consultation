@@ -3,24 +3,35 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { DescriptionList } from "@/components/ui/description-list";
-import { PageHeader } from "@/components/ui/page-header";
-import { Tabs, TabPanel } from "@/components/ui/tabs";
-import { ActiveBadge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { ConfirmDialog } from "@/components/ui/modal";
-import { Spinner } from "@/components/ui/spinner";
-import { ErrorState } from "@/components/ui/empty-state";
-import { useToast } from "@/components/ui/toast";
-import { api, errorMessage } from "@/lib/api";
-import { bilingual, formatDate } from "@/lib/format";
-import type { Doctor } from "@/lib/types";
+import { Card, CardBody, CardHeader } from "@/shared/ui/card";
+import { DescriptionList } from "@/shared/ui/description-list";
+import { PageHeader } from "@/shared/ui/page-header";
+import { Tabs, TabPanel } from "@/shared/ui/tabs";
+import { ActiveBadge } from "@/shared/ui/badge";
+import { Button } from "@/shared/ui/button";
+import { ConfirmDialog } from "@/shared/ui/modal";
+import { Spinner } from "@/shared/ui/spinner";
+import { ErrorState } from "@/shared/ui/empty-state";
+import { useToast } from "@/shared/ui/toast";
+import { api, errorMessage } from "@/apps/admin/lib/api";
+import {
+  bilingual,
+  formatDate,
+  formatMoney,
+  weekdayName,
+} from "@/shared/lib/format";
+import type { Doctor, DoctorAddress } from "@/apps/admin/lib/types";
+import { DoctorStatusBadge } from "./doctor-status";
 import { ResetPasswordModal } from "./reset-password-modal";
 import { DoctorPatientsTab } from "./doctor-patients-tab";
 import { DoctorStaffTab } from "./doctor-staff-tab";
 import { DoctorChambersTab } from "./doctor-chambers-tab";
 import { DoctorScheduleTab } from "./doctor-schedule-tab";
+
+const addressText = (a: DoctorAddress) =>
+  [a.address, a.subArea?.name, a.area?.name, a.district?.name, a.division?.name]
+    .filter(Boolean)
+    .join(", ");
 
 export function DoctorDetailsView({ id }: { id: number }) {
   const toast = useToast();
@@ -68,14 +79,11 @@ export function DoctorDetailsView({ id }: { id: number }) {
     <>
       <PageHeader
         title={bilingual(d.name, d.nameBN)}
-        description={
-          d.speciality
-            ? bilingual(d.speciality.name, d.speciality.nameBN)
-            : undefined
-        }
+        description={d.specialities.map((s) => s.name).join(", ") || undefined}
         back={{ href: "/admin/doctors", label: "Doctors" }}
         actions={
           <>
+            <DoctorStatusBadge status={d.status} />
             <ActiveBadge active={d.isActive} />
             <Link href={`/admin/doctors/${id}/edit`}>
               <Button variant="secondary">Edit</Button>
@@ -116,17 +124,50 @@ export function DoctorDetailsView({ id }: { id: number }) {
                     { label: "Name", value: d.name },
                     { label: "Name (Bangla)", value: d.nameBN },
                     {
-                      label: "Speciality",
-                      value: bilingual(
-                        d.speciality?.name,
-                        d.speciality?.nameBN,
-                      ),
+                      label: "Specialities",
+                      value: d.specialities
+                        .map((x) => bilingual(x.name, x.nameBN))
+                        .join(", "),
                     },
                     { label: "Mobile", value: d.mobile },
                     { label: "Email", value: d.email },
                     {
                       label: "Degrees",
-                      value: bilingual(d.degrees, d.degreesBN),
+                      value: d.degrees
+                        .map((x) => bilingual(x.name, x.nameBN))
+                        .join(", "),
+                    },
+                    {
+                      label: "Hospitals",
+                      value: d.hospitals
+                        .map((x) => bilingual(x.name, x.nameBN))
+                        .join(", "),
+                    },
+                    { label: "Consultation fee", value: formatMoney(d.fee) },
+                    {
+                      label: "Follow-up fee",
+                      value: formatMoney(d.followupFee),
+                    },
+                    {
+                      label: "Commission",
+                      value: d.commission !== null ? `${d.commission}%` : null,
+                    },
+                    {
+                      label: "Follow-up commission",
+                      value: `${d.followupCommission}%`,
+                    },
+                    {
+                      label: "Working days",
+                      value: d.workDays?.map(weekdayName).join(", "),
+                    },
+                    {
+                      label: "Visible to patients",
+                      value: d.isVisible ? "Yes" : "No",
+                    },
+                    { label: "Present address", value: addressText(d.present) },
+                    {
+                      label: "Permanent address",
+                      value: addressText(d.permanent),
                     },
                     {
                       label: "Experience",
@@ -162,6 +203,29 @@ export function DoctorDetailsView({ id }: { id: number }) {
                 />
               </CardBody>
             </Card>
+            {(d.profilePicUrl || d.signatureUrl) && (
+              <Card>
+                <CardHeader title="Images" />
+                <CardBody className="flex flex-wrap items-end gap-8">
+                  {d.profilePicUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={d.profilePicUrl}
+                      alt="Profile"
+                      className="size-32 rounded-xl border border-zinc-200 object-cover"
+                    />
+                  )}
+                  {d.signatureUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={d.signatureUrl}
+                      alt="Signature"
+                      className="h-20 rounded-lg border border-zinc-200 bg-white object-contain p-2"
+                    />
+                  )}
+                </CardBody>
+              </Card>
+            )}
             <Card>
               <CardHeader title="Biography" />
               <CardBody className="grid gap-6 text-sm text-zinc-800 md:grid-cols-2">
