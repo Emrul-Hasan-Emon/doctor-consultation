@@ -1,3 +1,4 @@
+import { AdminGuard } from '../../auth/guards/admin.guard';
 import {
   Body,
   Controller,
@@ -8,6 +9,7 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -17,11 +19,9 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { Actor } from '../../../common/decorators/actor.decorator';
-import { Roles } from '../../../common/decorators/roles.decorator';
-import { ApiPaginatedResponse } from '../../../common/dto/paginated';
-import type { AuthActor } from '../../../common/types/auth-actor';
-import { UserType } from '../../../database/enums';
+import { Actor } from '../../auth/decorators/actor.decorator';
+import { ApiPaginatedResponse } from '../../shared/dto/paginated';
+import type { AuthActor } from '../../auth/types/auth-actor';
 import { ResetPasswordDto } from '../../doctor/dtos/reset-password.dto';
 import {
   CreateDoctorStaffDto,
@@ -33,7 +33,7 @@ import { AdminDoctorStaffService } from '../services/admin-doctor-staff.service'
 
 @ApiTags('Admin / Doctor staff')
 @ApiBearerAuth()
-@Roles(UserType.ADMIN)
+@UseGuards(AdminGuard)
 @Controller('api/admin/doctor-staff')
 export class AdminDoctorStaffController {
   constructor(private readonly service: AdminDoctorStaffService) {}
