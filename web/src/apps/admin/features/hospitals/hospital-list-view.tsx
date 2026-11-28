@@ -4,50 +4,43 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { DataTable, type Column } from "@/components/ui/data-table";
-import { Pagination } from "@/components/ui/pagination";
-import { PageHeader } from "@/components/ui/page-header";
-import { SearchInput } from "@/components/ui/search-input";
-import { Select } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { useDistricts, useDivisions } from "@/components/forms/select-options";
-import { api, errorMessage } from "@/lib/api";
-import { bilingual } from "@/lib/format";
-import { useListParams } from "@/lib/use-list-params";
-import type { Hospital, Paginated } from "@/lib/types";
+import { Button } from "@/shared/ui/button";
+import { Card } from "@/shared/ui/card";
+import { DataTable, type Column } from "@/shared/ui/data-table";
+import { Pagination } from "@/shared/ui/pagination";
+import { PageHeader } from "@/shared/ui/page-header";
+import { SearchInput } from "@/shared/ui/search-input";
+import { Select } from "@/shared/ui/input";
+import { Person } from "@/shared/ui/avatar";
+import { ActiveBadge } from "@/shared/ui/badge";
+import {
+  useDistricts,
+  useDivisions,
+} from "@/apps/admin/components/select-options";
+import { api, errorMessage } from "@/apps/admin/lib/api";
+import { useListParams } from "@/shared/lib/use-list-params";
+import type { Hospital, Paginated } from "@/apps/admin/lib/types";
 
 const columns: Column<Hospital>[] = [
   {
     header: "Name",
-    cell: (h) => (
-      <div>
-        <p className="font-medium text-zinc-900">{h.name}</p>
-        {h.nameBN && <p className="text-xs text-zinc-500">{h.nameBN}</p>}
-      </div>
-    ),
+    cell: (h) => <Person name={h.name} sub={h.nameBN} src={h.imageUrl} />,
   },
   {
     header: "Location",
-    cell: (h) => bilingual(h.district.name, h.division.name),
+    cell: (h) =>
+      [h.subArea?.name, h.area?.name, h.district.name, h.division.name]
+        .filter(Boolean)
+        .join(", "),
   },
-  { header: "Phone", cell: (h) => h.phone ?? "" },
-  {
-    header: "Status",
-    cell: (h) => (
-      <Badge tone={h.status ? "green" : "gray"}>
-        {h.status ? "Active" : "Inactive"}
-      </Badge>
-    ),
-  },
+  { header: "Status", cell: (h) => <ActiveBadge active={h.isActive} /> },
 ];
 
 export function HospitalListView() {
   const router = useRouter();
   const p = useListParams();
   const search = p.get("search");
-  const status = p.get("status");
+  const isActive = p.get("isActive");
   const divisionId = p.get("divisionId");
   const districtId = p.get("districtId");
 
@@ -58,7 +51,7 @@ export function HospitalListView() {
     page: p.page,
     limit: 20,
     search,
-    status,
+    isActive,
     divisionId,
     districtId,
   };
@@ -122,8 +115,8 @@ export function HospitalListView() {
           <Select
             aria-label="Status"
             className="w-36"
-            value={status}
-            onChange={(e) => p.set({ status: e.target.value })}
+            value={isActive}
+            onChange={(e) => p.set({ isActive: e.target.value })}
           >
             <option value="">All statuses</option>
             <option value="true">Active</option>
