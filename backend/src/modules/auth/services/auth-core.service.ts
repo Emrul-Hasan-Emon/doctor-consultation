@@ -6,9 +6,10 @@ import { IsNull, MoreThan } from 'typeorm';
 import { DatabaseService } from '../../../database/database.service';
 import { UserAccount } from '../../../database/entities';
 import { UserType } from '../../../database/enums';
-import { JwtPayload } from '../../../common/types/auth-actor';
-import { tryNormalizeMobile } from '../../../common/utils/mobile';
-import { hashPassword, verifyPassword } from '../../../common/utils/password';
+import { canSignIn } from '../../doctor/utils/doctor-status';
+import { JwtPayload } from '../types/auth-actor';
+import { tryNormalizeMobile } from '../../shared/utils/mobile';
+import { hashPassword, verifyPassword } from '../../shared/utils/password';
 import { AuthResponseDto } from '../dtos/auth-response.dto';
 
 const MAX_FAILED_LOGINS = 5;
@@ -87,8 +88,15 @@ export class AuthCoreService {
     ) {
       throw new UnauthorizedException('Invalid refresh token');
     }
-    // Rotation: a refresh token works once.
-    await this.db.authTokenRepository.update(row.id, { revokedAt: new Date() });
+    // Rotation: a refresh token works once. The revokedAt condition makes the
+    // claim atomic, so of two parallel requests only one gets new tokens.
+    const claim = await this.db.authTokenRepository.update(
+      { id: row.id, revokedAt: IsNull() },
+      { revokedAt: new Date() },
+    );
+    if (claim.affected !== 1) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
     const profile = await this.resolveProfile(row.account);
     return this.issue(
       row.account,
@@ -134,7 +142,7 @@ export class AuthCoreService {
         const p = await this.db.doctorRepository.findOne({
           where: { accountId: account.id },
         });
-        if (!p || !p.isActive) break;
+        if (!p || !canSignIn(p)) break;
         return { profileId: p.id, name: p.name, doctorId: p.id };
       }
       case UserType.DOCTOR_STAFF: {
@@ -142,7 +150,7 @@ export class AuthCoreService {
           where: { accountId: account.id },
           relations: { doctor: true },
         });
-        if (!p || !p.isActive || !p.doctor.isActive) break;
+        if (!p || !p.isActive || !canSignIn(p.doctor)) break;
         return { profileId: p.id, name: p.name, doctorId: p.doctorId };
       }
       case UserType.PATIENT: {
@@ -168,6 +176,7 @@ export class AuthCoreService {
       type: account.type,
       pid: profile.profileId,
       did: doctorId,
+      nm: profile.name,
       tv: account.tokenVersion,
     };
     const accessToken = await this.jwt.signAsync(payload);
