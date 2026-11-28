@@ -1,4 +1,4 @@
-import { UserType } from '../../database/enums';
+import { UserType } from '../../../database/enums';
 
 /** The authenticated caller, attached to the request by JwtAuthGuard. */
 export interface AuthActor {
@@ -11,6 +11,8 @@ export interface AuthActor {
    * Patient: the doctor chosen at login. Admin: null.
    */
   doctorId: number | null;
+  /** Display name, copied into creatorName/updaterName. */
+  name: string | null;
 }
 
 export interface JwtPayload {
@@ -18,6 +20,8 @@ export interface JwtPayload {
   type: UserType;
   pid: number;
   did: number | null;
+  /** Display name at issue time. */
+  nm?: string;
   /** Account tokenVersion at issue time. */
   tv: number;
 }
