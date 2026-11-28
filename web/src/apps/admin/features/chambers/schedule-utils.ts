@@ -1,5 +1,5 @@
-import { toInputTime, WEEKDAYS } from "@/lib/format";
-import type { ChamberDay } from "@/lib/types";
+import { toInputTime, WEEKDAYS } from "@/shared/lib/format";
+import type { Chamber, ChamberDay } from "@/apps/admin/lib/types";
 
 /** Editable (string based) copy of a turn. `id` is kept for existing turns. */
 export interface TurnDraft {
@@ -8,7 +8,6 @@ export interface TurnDraft {
   startTime: string;
   endTime: string;
   maxPatients: string;
-  fee: string;
   /** Blank means "use the doctor's consultation duration". */
   slotDurationMinutes: string;
 }
@@ -28,7 +27,6 @@ export function emptyTurn(): TurnDraft {
     startTime: "09:00",
     endTime: "12:00",
     maxPatients: "10",
-    fee: "",
     slotDurationMinutes: "",
   };
 }
@@ -51,7 +49,6 @@ export function toDrafts(days: ChamberDay[]): DayDraft[] {
           startTime: toInputTime(t.startTime),
           endTime: toInputTime(t.endTime),
           maxPatients: String(t.maxPatients),
-          fee: String(t.fee),
           slotDurationMinutes:
             t.slotDurationMinutes !== undefined
               ? String(t.slotDurationMinutes)
@@ -145,8 +142,6 @@ export function validateSchedule(
       }
       const max = toInt(t.maxPatients);
       if (max === null || max < 1) te.push("Max patients must be at least 1.");
-      const fee = t.fee.trim() === "" ? NaN : Number(t.fee);
-      if (!Number.isFinite(fee) || fee < 0) te.push("Fee must be 0 or more.");
       if (t.slotDurationMinutes.trim() !== "") {
         const sl = toInt(t.slotDurationMinutes);
         if (sl === null || sl < 1)
@@ -176,6 +171,51 @@ export function validateSchedule(
   return { errors, valid };
 }
 
+/** Adds an error to each turn that overlaps another chamber's hours. */
+export function withClashes(
+  errors: ScheduleErrors,
+  days: DayDraft[],
+  others: Chamber[],
+): { errors: ScheduleErrors; clashes: number } {
+  const out: ScheduleErrors = { ...errors };
+  let clashes = 0;
+  for (const day of days) {
+    if (day.isOff) continue;
+    for (const turn of day.turns) {
+      const s = toMinutes(turn.startTime);
+      const e = toMinutes(turn.endTime);
+      if (s === null || e === null) continue;
+      for (const chamber of others) {
+        const other = chamber.days.find((d) => d.weekday === day.weekday);
+        if (!other || other.isOff) continue;
+        for (const o of other.turns) {
+          const os = toMinutes(o.startTime);
+          const oe = toMinutes(o.endTime);
+          if (o.isActive === false || os === null || oe === null) continue;
+          if (s >= oe || os >= e) continue;
+          const where =
+            chamber.chamberType === "ONLINE"
+              ? "online hours"
+              : (chamber.hospital?.name ?? chamber.name ?? "another chamber");
+          const current = out[day.weekday] ?? { day: [], turns: {} };
+          out[day.weekday] = {
+            day: current.day,
+            turns: {
+              ...current.turns,
+              [turn.key]: [
+                ...(current.turns[turn.key] ?? []),
+                `Overlaps ${where}, ${toInputTime(o.startTime)} to ${toInputTime(o.endTime)}.`,
+              ],
+            },
+          };
+          clashes++;
+        }
+      }
+    }
+  }
+  return { errors: out, clashes };
+}
+
 export function toPayloadDays(days: DayDraft[]) {
   return days.map((d) => ({
     weekday: d.weekday,
@@ -187,7 +227,6 @@ export function toPayloadDays(days: DayDraft[]) {
           startTime: t.startTime,
           endTime: t.endTime,
           maxPatients: Number(t.maxPatients),
-          fee: Number(t.fee),
           ...(t.slotDurationMinutes.trim() !== ""
             ? { slotDurationMinutes: Number(t.slotDurationMinutes) }
             : {}),

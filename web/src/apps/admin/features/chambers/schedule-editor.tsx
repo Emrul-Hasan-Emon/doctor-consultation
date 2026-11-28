@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import { Copy, Plus, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { WEEKDAYS } from "@/lib/format";
-import { cn } from "@/lib/cn";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Badge } from "@/shared/ui/badge";
+import { WEEKDAYS } from "@/shared/lib/format";
+import { cn } from "@/shared/lib/cn";
 import {
   emptyTurn,
   newKey,
@@ -215,7 +215,7 @@ export function ScheduleEditor({
                     key={t.key}
                     className="rounded-md border border-zinc-200 bg-zinc-50 p-3"
                   >
-                    <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-3 lg:grid-cols-[repeat(5,minmax(0,1fr))_auto]">
+                    <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-3 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
                       <TurnInput label="Start">
                         <Input
                           type="time"
@@ -253,18 +253,6 @@ export function ScheduleEditor({
                             patchTurn(w.value, t.key, {
                               maxPatients: e.target.value,
                             })
-                          }
-                        />
-                      </TurnInput>
-                      <TurnInput label="Fee (৳)">
-                        <Input
-                          type="number"
-                          min={0}
-                          aria-label={`${label} fee`}
-                          value={t.fee}
-                          invalid={!!te}
-                          onChange={(e) =>
-                            patchTurn(w.value, t.key, { fee: e.target.value })
                           }
                         />
                       </TurnInput>
