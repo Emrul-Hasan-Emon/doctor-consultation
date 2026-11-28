@@ -6,13 +6,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { EntityManager, Not, QueryFailedError } from 'typeorm';
-import { AuditService } from '../../../common/audit/audit.service';
+import { AuditService } from '../../shared/audit/audit.service';
 import {
   isValidDate,
   nowMinutesDhaka,
   todayDhaka,
   weekdayOf,
-} from '../../../common/utils/date';
+} from '../../shared/utils/date';
 import { DatabaseService } from '../../../database/database.service';
 import {
   Appointment,
@@ -31,10 +31,12 @@ import {
   AppointmentStatus,
   UserType,
 } from '../../../database/enums';
+import { isBookable } from '../../doctor/utils/doctor-status';
 import { buildSlots, toMinutes } from '../../schedule/utils/slots';
 import {
   ClosedReason,
   lowestFreeSlot,
+  prematureStatusReason,
   resolveClosedReason,
 } from '../utils/availability';
 import { turnToInput } from './appointment-availability.service';
@@ -142,6 +144,15 @@ export class AppointmentBookingService {
           'Only a scheduled appointment can change status',
         );
       }
+      const now = opts.now ?? new Date();
+      const premature = prematureStatusReason(
+        status,
+        a.appointmentDate,
+        a.slotStartTime,
+        todayDhaka(now),
+        nowMinutesDhaka(now),
+      );
+      if (premature) throw new ConflictException(premature);
       a.status = status;
       if (status === AppointmentStatus.COMPLETED) a.completedAt = new Date();
       return null;
@@ -210,7 +221,12 @@ export class AppointmentBookingService {
       where: { id: turn.chamberDayId },
     });
     const chamber = await m.findOne(Chamber, { where: { id: chamberId } });
-    const doctor = await m.findOne(Doctor, { where: { id: doctorId } });
+    // Shared lock: bookings do not block each other, but adding an off date for
+    // this doctor waits for them (and they for it), so the check below holds.
+    const doctor = await m.findOne(Doctor, {
+      where: { id: doctorId },
+      lock: { mode: 'pessimistic_read' },
+    });
     const patient = await m.findOne(Patient, {
       where: { id: patientId },
       relations: { account: true },
@@ -223,7 +239,9 @@ export class AppointmentBookingService {
     if (!day || day.chamberId !== chamber.id) {
       throw new BadRequestException('Turn does not belong to this chamber');
     }
-    if (!doctor.isActive) throw new BadRequestException('Doctor is not active');
+    if (!isBookable(doctor)) {
+      throw new BadRequestException('Doctor is not approved and active');
+    }
     if (!patient.isActive) {
       throw new BadRequestException('Patient is not active');
     }
@@ -320,7 +338,7 @@ export class AppointmentBookingService {
         slotStartTime: slot.startTime,
         slotEndTime: slot.endTime,
         durationMinutes: turn.slotDurationMinutes,
-        fee: turn.fee,
+        fee: chamber.fee,
         status: AppointmentStatus.SCHEDULED,
         category: AppointmentCategory.NEW,
         patientDetails: {
@@ -386,6 +404,7 @@ export class AppointmentBookingService {
         type: actor.type as unknown as UserType,
         profileId: actor.id,
         doctorId: null,
+        name: null,
       },
       {
         action,
