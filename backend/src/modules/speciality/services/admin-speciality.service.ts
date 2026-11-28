@@ -5,13 +5,15 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { AuditService } from '../../../common/audit/audit.service';
-import { paginated, Paginated } from '../../../common/dto/paginated';
-import { AuthActor } from '../../../common/types/auth-actor';
-import { escapeLike } from '../../../common/utils/like';
+import { AuditService } from '../../shared/audit/audit.service';
+import { toAuditInfo } from '../../shared/dto/audit-info.dto';
+import { paginated, Paginated } from '../../shared/dto/paginated';
+import { AuthActor } from '../../auth/types/auth-actor';
+import { countDoctorsWith } from '../../shared/utils/id-list';
+import { escapeLike } from '../../shared/utils/like';
 import { DatabaseService } from '../../../database/database.service';
 import { Speciality } from '../../../database/entities';
-import { RefDto } from '../../location/dtos/location.dto';
+import { RefDto } from '../../shared/dto/ref.dto';
 import {
   CreateSpecialityDto,
   SpecialityDto,
@@ -44,7 +46,12 @@ export class AdminSpecialityService {
       .skip((page - 1) * limit)
       .take(limit)
       .getManyAndCount();
-    return paginated(items, total, page, limit);
+    return paginated(
+      items.map((s) => this.toDto(s)),
+      total,
+      page,
+      limit,
+    );
   }
 
   options(): Promise<RefDto[]> {
@@ -58,7 +65,7 @@ export class AdminSpecialityService {
   async get(id: number): Promise<SpecialityDto> {
     const row = await this.db.specialityRepository.findOne({ where: { id } });
     if (!row) throw new NotFoundException('Speciality not found');
-    return row;
+    return this.toDto(row);
   }
 
   create(dto: CreateSpecialityDto, actor: AuthActor): Promise<SpecialityDto> {
@@ -76,7 +83,7 @@ export class AdminSpecialityService {
         },
         manager,
       );
-      return row;
+      return this.toDto(row);
     });
   }
 
@@ -109,8 +116,55 @@ export class AdminSpecialityService {
         },
         manager,
       );
-      return saved;
+      return this.toDto(saved);
     });
+  }
+
+  /** Hard delete: refused while any doctor uses the speciality (deactivate instead). */
+  async remove(id: number, actor: AuthActor): Promise<void> {
+    await this.db.transaction(async (manager) => {
+      const row = await manager.getRepository(Speciality).findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!row) throw new NotFoundException('Speciality not found');
+      const inUse = await countDoctorsWith(manager, 'specialityIds', id);
+      if (inUse > 0) {
+        throw new ConflictException(
+          `Speciality is used by ${inUse} doctor(s). Deactivate it instead.`,
+        );
+      }
+      await manager.getRepository(Speciality).delete(id);
+      await this.audit.log(
+        actor,
+        {
+          action: 'speciality.delete',
+          entityType: 'speciality',
+          entityId: id,
+          changes: { value: row.value },
+        },
+        manager,
+      );
+    });
+  }
+
+  private toDto(s: Speciality): SpecialityDto {
+    return {
+      id: s.id,
+      name: s.name,
+      nameBN: s.nameBN,
+      title: s.title,
+      titleBN: s.titleBN,
+      description: s.description,
+      descriptionBN: s.descriptionBN,
+      value: s.value,
+      icon: s.icon,
+      prescriptionType: s.prescriptionType,
+      isActive: s.isActive,
+      createdAt: s.createdAt,
+      updatedAt: s.updatedAt,
+      audit: toAuditInfo(s),
+    };
   }
 
   private async assertValueFree(

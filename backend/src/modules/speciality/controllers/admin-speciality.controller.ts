@@ -1,12 +1,16 @@
+import { AdminGuard } from '../../auth/guards/admin.guard';
 import {
   Body,
   Controller,
+  Delete,
+  HttpCode,
   Get,
   Param,
   ParseIntPipe,
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -15,12 +19,10 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { Actor } from '../../../common/decorators/actor.decorator';
-import { Roles } from '../../../common/decorators/roles.decorator';
-import { ApiPaginatedResponse } from '../../../common/dto/paginated';
-import type { AuthActor } from '../../../common/types/auth-actor';
-import { UserType } from '../../../database/enums';
-import { RefDto } from '../../location/dtos/location.dto';
+import { Actor } from '../../auth/decorators/actor.decorator';
+import { ApiPaginatedResponse } from '../../shared/dto/paginated';
+import type { AuthActor } from '../../auth/types/auth-actor';
+import { RefDto } from '../../shared/dto/ref.dto';
 import {
   CreateSpecialityDto,
   SpecialityDto,
@@ -31,7 +33,7 @@ import { AdminSpecialityService } from '../services/admin-speciality.service';
 
 @ApiTags('Admin / Speciality')
 @ApiBearerAuth()
-@Roles(UserType.ADMIN)
+@UseGuards(AdminGuard)
 @Controller('api/admin/speciality')
 export class AdminSpecialityController {
   constructor(private readonly service: AdminSpecialityService) {}
@@ -73,5 +75,14 @@ export class AdminSpecialityController {
     @Actor() actor: AuthActor,
   ) {
     return this.service.update(id, dto, actor);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  @ApiOperation({
+    summary: 'Delete a speciality (409 while doctors use it)',
+  })
+  remove(@Param('id', ParseIntPipe) id: number, @Actor() actor: AuthActor) {
+    return this.service.remove(id, actor);
   }
 }
