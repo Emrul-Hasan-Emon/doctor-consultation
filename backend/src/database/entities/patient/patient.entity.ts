@@ -8,17 +8,16 @@ import {
   OneToOne,
 } from 'typeorm';
 import type { Relation } from 'typeorm';
-import { SoftDeleteBaseEntity } from './base/soft-delete-base.entity';
-import { ActorType } from '../enums';
-import { UserAccount } from './user-account.entity';
-import { District } from './district.entity';
-import { Division } from './division.entity';
+import { AppBaseEntity } from '../base/app-base.entity';
+import { UserAccount } from '../identity/user-account.entity';
+import { District } from '../location/district.entity';
+import { Division } from '../location/division.entity';
 import { DoctorPatient } from './doctor-patient.entity';
-import { Appointment } from './appointment.entity';
+import { Appointment } from '../appointment/appointment.entity';
 
 /** Mobile lives on the linked UserAccount (unique per live patient). */
 @Entity('patient')
-export class Patient extends SoftDeleteBaseEntity {
+export class Patient extends AppBaseEntity {
   @Index({ unique: true })
   @Column()
   accountId: number;
@@ -49,12 +48,6 @@ export class Patient extends SoftDeleteBaseEntity {
 
   @Column({ default: true })
   isActive: boolean;
-
-  @Column({ type: 'enum', enum: ActorType })
-  createdByType: ActorType;
-
-  @Column({ type: 'int' })
-  createdById: number;
 
   @ManyToOne(() => Division)
   @JoinColumn({ name: 'divisionId' })
