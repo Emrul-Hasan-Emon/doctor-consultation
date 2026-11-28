@@ -95,6 +95,9 @@ One schema that serves all four projects and can grow. Shukhee is a source of id
 - Read replicas: services read through `DatabaseService`, so a replica connection can be added without touching features.
 - Slots are computed, never stored, so schedule edits cost nothing at scale.
 
+## Later changes
+- Added `Area`, `SubArea`, `Degree`. `Doctor` keeps speciality, degree and hospital ids in `int[]` columns (several specialities now), has an approval `status`, present and permanent addresses, and stored image paths. `Hospital` was trimmed and has a logo.
+
 ## Open decisions
 1. **History visibility.** A patient can have several doctors. Should doctor A see vitals and history written by doctor B? Default in this design: each doctor sees only their own entries. Sharing would be a policy and consent choice.
 2. **OTP:** own `OtpChallenge` (now modeled) or an external OTP service.
