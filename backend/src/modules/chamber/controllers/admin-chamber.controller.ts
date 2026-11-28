@@ -1,3 +1,4 @@
+import { AdminGuard } from '../../auth/guards/admin.guard';
 import {
   Body,
   Controller,
@@ -10,6 +11,7 @@ import {
   Post,
   Put,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -19,11 +21,9 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { Actor } from '../../../common/decorators/actor.decorator';
-import { Roles } from '../../../common/decorators/roles.decorator';
-import { ApiPaginatedResponse } from '../../../common/dto/paginated';
-import type { AuthActor } from '../../../common/types/auth-actor';
-import { UserType } from '../../../database/enums';
+import { Actor } from '../../auth/decorators/actor.decorator';
+import { ApiPaginatedResponse } from '../../shared/dto/paginated';
+import type { AuthActor } from '../../auth/types/auth-actor';
 import { ChamberQueryDto } from '../dtos/chamber-query.dto';
 import {
   ChamberListItemDto,
@@ -36,7 +36,7 @@ import { AdminChamberService } from '../services/admin-chamber.service';
 
 @ApiTags('Admin / Chamber')
 @ApiBearerAuth()
-@Roles(UserType.ADMIN)
+@UseGuards(AdminGuard)
 @Controller('api/admin/chamber')
 export class AdminChamberController {
   constructor(private readonly service: AdminChamberService) {}
