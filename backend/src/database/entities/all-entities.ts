@@ -1,5 +1,6 @@
 import {
   AdminUser,
+  Area,
   AppointmentStatusLog,
   Appointment,
   AuditLog,
@@ -8,6 +9,7 @@ import {
   ChamberTurn,
   Chamber,
   DiagnosisItem,
+  Degree,
   DiagnosisMedicine,
   Diagnosis,
   District,
@@ -28,6 +30,7 @@ import {
   Patient,
   SmsOutbox,
   Speciality,
+  SubArea,
   UserAccount,
   Vitals,
 } from './index';
@@ -35,6 +38,7 @@ import {
 /** Single source of truth. Registered in DatabaseModule and the CLI data source. */
 export const ALL_ENTITIES = [
   AdminUser,
+  Area,
   AppointmentStatusLog,
   Appointment,
   AuditLog,
@@ -43,6 +47,7 @@ export const ALL_ENTITIES = [
   ChamberTurn,
   Chamber,
   DiagnosisItem,
+  Degree,
   DiagnosisMedicine,
   Diagnosis,
   District,
@@ -63,6 +68,7 @@ export const ALL_ENTITIES = [
   Patient,
   SmsOutbox,
   Speciality,
+  SubArea,
   UserAccount,
   Vitals,
 ];
