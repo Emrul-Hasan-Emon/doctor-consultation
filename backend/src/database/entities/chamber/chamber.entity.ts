@@ -8,12 +8,12 @@ import {
   OneToMany,
 } from 'typeorm';
 import type { Relation } from 'typeorm';
-import { SoftDeleteBaseEntity } from './base/soft-delete-base.entity';
-import { ChamberType } from '../enums';
-import { Doctor } from './doctor.entity';
-import { Hospital } from './hospital.entity';
-import { Division } from './division.entity';
-import { District } from './district.entity';
+import { AppBaseEntity } from '../base/app-base.entity';
+import { ChamberType } from '../../enums';
+import { Doctor } from '../doctor/doctor.entity';
+import { Hospital } from '../doctor/hospital.entity';
+import { Division } from '../location/division.entity';
+import { District } from '../location/district.entity';
 import { ChamberDay } from './chamber-day.entity';
 
 @Entity('chamber')
@@ -21,7 +21,14 @@ import { ChamberDay } from './chamber-day.entity';
   'CHK_chamber_hospital',
   `("chamberType" = 'HOSPITAL') = ("hospitalId" IS NOT NULL)`,
 )
-export class Chamber extends SoftDeleteBaseEntity {
+@Check(
+  'CHK_chamber_place',
+  `"chamberType" = 'ONLINE' OR ("divisionId" IS NOT NULL AND "districtId" IS NOT NULL AND "address" IS NOT NULL)`,
+)
+@Check('CHK_chamber_fee', '"fee" >= 0 AND "followupFee" >= 0')
+// Partial unique index, created by hand in a migration.
+@Index('IDX_chamber_one_online', { synchronize: false })
+export class Chamber extends AppBaseEntity {
   @Index()
   @Column()
   doctorId: number;
@@ -39,14 +46,22 @@ export class Chamber extends SoftDeleteBaseEntity {
   @Column({ type: 'int', nullable: true })
   hospitalId: number | null;
 
-  @Column()
-  divisionId: number;
+  /** null for ONLINE, as are districtId and address. */
+  @Column({ type: 'int', nullable: true })
+  divisionId: number | null;
 
-  @Column()
-  districtId: number;
+  @Column({ type: 'int', nullable: true })
+  districtId: number | null;
 
-  @Column({ type: 'text' })
-  address: string;
+  @Column({ type: 'text', nullable: true })
+  address: string | null;
+
+  /** Consultation fee (BDT) for every turn of this chamber. */
+  @Column({ type: 'int', default: 0 })
+  fee: number;
+
+  @Column({ type: 'int', default: 0 })
+  followupFee: number;
 
   @Column({ type: 'text', nullable: true })
   addressBN: string | null;
@@ -74,13 +89,13 @@ export class Chamber extends SoftDeleteBaseEntity {
   @JoinColumn({ name: 'hospitalId' })
   hospital: Relation<Hospital | null>;
 
-  @ManyToOne(() => Division)
+  @ManyToOne(() => Division, { nullable: true })
   @JoinColumn({ name: 'divisionId' })
-  division: Relation<Division>;
+  division: Relation<Division | null>;
 
-  @ManyToOne(() => District)
+  @ManyToOne(() => District, { nullable: true })
   @JoinColumn({ name: 'districtId' })
-  district: Relation<District>;
+  district: Relation<District | null>;
 
   @OneToMany(() => ChamberDay, (day) => day.chamber)
   days: Relation<ChamberDay[]>;
