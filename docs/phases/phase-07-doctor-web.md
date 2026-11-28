@@ -9,7 +9,8 @@ Doctors and doctor staff use the same features as the Doctor app from a browser.
 - Same Next.js app as the admin portal. All pages under `web/src/app/doctor`, login at `/doctor/login`, everything else in the `(dashboard)` group.
 - Same backend `api/doctor/...` routes as the mobile app. Doctor staff log in here too and get the same menus (staff management rules per the Phase 2 decision).
 - Prescription editor at `/doctor/appointments/[id]/prescribe`, viewer at `.../prescription`.
-- Shared code between `admin` and `doctor` (API client, form components, tables, EN/BN fields) goes in shared folders under `src/`, not copied.
+- Doctor code lives in `src/apps/doctor`. What admin and doctor both need (API client, session, form components, tables, EN/BN fields) goes in `src/shared`, not copied. The doctor portal never imports from the admin one (`web/src/README.md`).
+- Sign-in gets its own session, cookies and `/doctor/api` routes (`createSession`), and its gate in `proxy.ts`.
 - Do the doctor web portal before the Flutter doctor app, so the API contract is proven first.
 
 ## Done
