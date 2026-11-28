@@ -1,4 +1,4 @@
-import { DashboardView } from "./dashboard-view";
+import { DashboardView } from "@/apps/admin/features/dashboard/dashboard-view";
 
 export const metadata = { title: "Dashboard" };
 
