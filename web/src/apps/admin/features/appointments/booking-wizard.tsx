@@ -5,18 +5,18 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { DescriptionList } from "@/components/ui/description-list";
-import { ErrorState } from "@/components/ui/empty-state";
-import { PageHeader } from "@/components/ui/page-header";
-import { Spinner } from "@/components/ui/spinner";
-import { useToast } from "@/components/ui/toast";
-import { AsyncSelect, type Option } from "@/components/forms/async-select";
-import { FormError } from "@/components/forms/form-error";
-import { api, ApiError, errorMessage } from "@/lib/api";
-import { cn } from "@/lib/cn";
+import { Badge } from "@/shared/ui/badge";
+import { Button } from "@/shared/ui/button";
+import { Card, CardBody, CardHeader } from "@/shared/ui/card";
+import { DescriptionList } from "@/shared/ui/description-list";
+import { ErrorState } from "@/shared/ui/empty-state";
+import { PageHeader } from "@/shared/ui/page-header";
+import { Spinner } from "@/shared/ui/spinner";
+import { useToast } from "@/shared/ui/toast";
+import { AsyncSelect, type Option } from "@/shared/forms/async-select";
+import { FormError } from "@/shared/forms/form-error";
+import { api, ApiError, errorMessage } from "@/apps/admin/lib/api";
+import { cn } from "@/shared/lib/cn";
 import {
   bilingual,
   formatDate,
@@ -24,7 +24,7 @@ import {
   formatTime,
   todayDhaka,
   weekdayName,
-} from "@/lib/format";
+} from "@/shared/lib/format";
 import type {
   AppointmentDetail,
   AvailabilityDay,
@@ -34,7 +34,7 @@ import type {
   Patient,
   SlotInfo,
   TurnAvailability,
-} from "@/lib/types";
+} from "@/apps/admin/lib/types";
 import { chamberLabel, fetchDoctorOptions } from "./shared";
 
 const WINDOW_DAYS = 30;
@@ -193,6 +193,13 @@ export function BookingWizard() {
   });
   const chamber =
     chambersQ.data?.items.find((c) => c.id === state.chamberId) ?? null;
+  const [picked, setMode] = useState<"IN_PERSON" | "ONLINE" | null>(null);
+  // A chamber from the URL decides the mode until the admin picks one.
+  const mode =
+    picked ?? (chamber?.chamberType === "ONLINE" ? "ONLINE" : "IN_PERSON");
+  const modeChambers = (chambersQ.data?.items ?? []).filter(
+    (c) => (c.chamberType === "ONLINE") === (mode === "ONLINE"),
+  );
 
   const today = todayDhaka();
   const availQ = useQuery({
@@ -397,46 +404,79 @@ export function BookingWizard() {
                 message={errorMessage(chambersQ.error)}
                 onRetry={() => chambersQ.refetch()}
               />
-            ) : chambersQ.data?.items.length === 0 ? (
-              <p className="text-sm text-zinc-500">
-                This doctor has no active chambers.
-              </p>
             ) : (
-              <div
-                role="radiogroup"
-                aria-label="Chamber"
-                className="grid gap-3 sm:grid-cols-2"
-              >
-                {chambersQ.data?.items.map((c) => {
-                  const selected = c.id === state.chamberId;
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
+              <div className="flex flex-col gap-3">
+                <div
+                  role="group"
+                  aria-label="Visit type"
+                  className="flex gap-2"
+                >
+                  {(["IN_PERSON", "ONLINE"] as const).map((m) => (
+                    <Button
+                      key={m}
+                      size="sm"
+                      variant={mode === m ? "primary" : "secondary"}
+                      aria-pressed={mode === m}
                       onClick={() => {
+                        if (mode === m) return;
+                        setMode(m);
                         setSlotConflict(null);
-                        dispatch({ type: "chamber", chamberId: c.id });
+                        // Forget the chamber of the other mode.
+                        dispatch({ type: "chamber", chamberId: 0 });
                       }}
-                      className={cn(
-                        "rounded-lg border p-4 text-left text-sm transition-colors",
-                        selected
-                          ? "border-teal-600 bg-teal-50 ring-1 ring-teal-600"
-                          : "border-zinc-200 hover:border-zinc-400",
-                      )}
                     >
-                      <p className="font-medium text-zinc-900">
-                        {chamberLabel(c)}
-                      </p>
-                      <p className="mt-0.5 text-xs text-zinc-500">
-                        {c.chamberType === "SELF" ? "Own chamber" : "Hospital"}
-                        {c.hospital ? ` · ${c.hospital.name}` : ""}
-                      </p>
-                      <p className="mt-1 text-zinc-600">{c.address}</p>
-                    </button>
-                  );
-                })}
+                      {m === "ONLINE" ? "Online" : "In chamber"}
+                    </Button>
+                  ))}
+                </div>
+                {modeChambers.length === 0 && (
+                  <p className="text-sm text-zinc-500">
+                    {mode === "ONLINE"
+                      ? "This doctor does not offer online consultation."
+                      : "This doctor has no active chambers."}
+                  </p>
+                )}
+                <div
+                  role="radiogroup"
+                  aria-label="Chamber"
+                  className="grid gap-3 sm:grid-cols-2"
+                >
+                  {modeChambers.map((c) => {
+                    const selected = c.id === state.chamberId;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => {
+                          setSlotConflict(null);
+                          dispatch({ type: "chamber", chamberId: c.id });
+                        }}
+                        className={cn(
+                          "rounded-lg border p-4 text-left text-sm transition-colors",
+                          selected
+                            ? "border-teal-600 bg-teal-50 ring-1 ring-teal-600"
+                            : "border-zinc-200 hover:border-zinc-400",
+                        )}
+                      >
+                        <p className="font-medium text-zinc-900">
+                          {chamberLabel(c)}
+                        </p>
+                        <p className="mt-0.5 text-xs text-zinc-500">
+                          {c.chamberType === "ONLINE"
+                            ? "Online"
+                            : c.chamberType === "SELF"
+                              ? "Own chamber"
+                              : "Hospital"}
+                          {c.hospital ? ` · ${c.hospital.name}` : ""}
+                          {` · ${formatMoney(c.fee)}`}
+                        </p>
+                        <p className="mt-1 text-zinc-600">{c.address}</p>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </StepSection>
