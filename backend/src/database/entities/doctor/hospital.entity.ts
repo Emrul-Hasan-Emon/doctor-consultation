@@ -1,9 +1,11 @@
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import type { Relation } from 'typeorm';
-import { AppBaseEntity } from './base/app-base.entity';
-import { District } from './district.entity';
-import { Division } from './division.entity';
-import { Chamber } from './chamber.entity';
+import { AppBaseEntity } from '../base/app-base.entity';
+import { Chamber } from '../chamber/chamber.entity';
+import { Area } from '../location/area.entity';
+import { District } from '../location/district.entity';
+import { Division } from '../location/division.entity';
+import { SubArea } from '../location/sub-area.entity';
 
 @Entity('hospital')
 export class Hospital extends AppBaseEntity {
@@ -13,17 +15,12 @@ export class Hospital extends AppBaseEntity {
   @Column({ type: 'varchar', length: 255, nullable: true })
   nameBN: string | null;
 
-  @Column({ type: 'varchar', length: 255, nullable: true })
-  alias: string | null;
+  /** Logo: storage key and public URL. */
+  @Column({ type: 'varchar', length: 512, nullable: true })
+  imagePath: string | null;
 
-  @Column({ type: 'varchar', length: 255, nullable: true })
-  aliasBN: string | null;
-
-  @Column({ type: 'varchar', length: 20, nullable: true })
-  phone: string | null;
-
-  @Column({ type: 'varchar', length: 255, nullable: true })
-  email: string | null;
+  @Column({ type: 'varchar', length: 1024, nullable: true })
+  imageUrl: string | null;
 
   @Column({ type: 'text', nullable: true })
   address: string | null;
@@ -37,20 +34,20 @@ export class Hospital extends AppBaseEntity {
   @Column({ type: 'text', nullable: true })
   descriptionBN: string | null;
 
-  @Column({ type: 'varchar', length: 255, nullable: true })
-  banner: string | null;
-
-  @Column({ type: 'varchar', length: 255, nullable: true })
-  icon: string | null;
-
   @Column({ default: true })
-  status: boolean;
+  isActive: boolean;
 
   @Column()
   divisionId: number;
 
   @Column()
   districtId: number;
+
+  @Column({ type: 'int', nullable: true })
+  areaId: number | null;
+
+  @Column({ type: 'int', nullable: true })
+  subAreaId: number | null;
 
   @ManyToOne(() => Division)
   @JoinColumn({ name: 'divisionId' })
@@ -59,6 +56,14 @@ export class Hospital extends AppBaseEntity {
   @ManyToOne(() => District)
   @JoinColumn({ name: 'districtId' })
   district: Relation<District>;
+
+  @ManyToOne(() => Area, { nullable: true })
+  @JoinColumn({ name: 'areaId' })
+  area: Relation<Area | null>;
+
+  @ManyToOne(() => SubArea, { nullable: true })
+  @JoinColumn({ name: 'subAreaId' })
+  subArea: Relation<SubArea | null>;
 
   @OneToMany(() => Chamber, (chamber) => chamber.hospital)
   chambers: Relation<Chamber[]>;
