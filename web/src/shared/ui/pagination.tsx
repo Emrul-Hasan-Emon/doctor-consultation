@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import type { PageMeta } from "@/lib/types";
+import type { PageMeta } from "@/shared/lib/types";
 import { Button } from "./button";
 
 export function Pagination({
@@ -13,7 +13,7 @@ export function Pagination({
   const from = (meta.page - 1) * meta.limit + 1;
   const to = Math.min(meta.page * meta.limit, meta.total);
   return (
-    <div className="flex items-center justify-between gap-3 border-t border-zinc-200 px-4 py-3 text-sm text-zinc-600">
+    <div className="flex items-center justify-between gap-3 border-t border-zinc-100 px-5 py-3.5 text-[13px] font-medium text-zinc-500">
       <span>
         {from}-{to} of {meta.total}
       </span>

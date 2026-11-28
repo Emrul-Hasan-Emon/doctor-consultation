@@ -10,10 +10,10 @@ export function DescriptionList({
     <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
       {items.map((i) => (
         <div key={i.label}>
-          <dt className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+          <dt className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
             {i.label}
           </dt>
-          <dd className="mt-1 text-sm text-zinc-900">
+          <dd className="mt-1.5 text-sm font-medium text-zinc-900">
             {i.value || <span className="text-zinc-400">-</span>}
           </dd>
         </div>

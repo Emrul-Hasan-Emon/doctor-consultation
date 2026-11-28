@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { cn } from "@/lib/cn";
+import { cn } from "@/shared/lib/cn";
 import { EmptyState, ErrorState } from "./empty-state";
 import { Spinner } from "./spinner";
 
@@ -43,14 +43,17 @@ export function DataTable<T>({
 
   return (
     <div className={cn("overflow-x-auto", loading && "opacity-60")}>
-      <table className="w-full text-left text-sm">
-        <thead className="bg-zinc-50 text-xs uppercase tracking-wide text-zinc-500">
+      <table className="w-full text-left text-sm tabular-nums">
+        <thead className="border-b border-zinc-100 bg-zinc-50/70 text-[11px] uppercase tracking-wider text-zinc-500">
           <tr>
             {columns.map((c) => (
               <th
                 key={c.header}
                 scope="col"
-                className={cn("px-4 py-3 font-medium", c.className)}
+                className={cn(
+                  "whitespace-nowrap px-5 py-3 font-bold",
+                  c.className,
+                )}
               >
                 {c.header}
               </th>
@@ -62,13 +65,16 @@ export function DataTable<T>({
             <tr
               key={rowKey(row)}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
-              className={cn(onRowClick && "cursor-pointer hover:bg-zinc-50")}
+              className={cn(
+                onRowClick &&
+                  "cursor-pointer transition-colors hover:bg-teal-50/40",
+              )}
             >
               {columns.map((c) => (
                 <td
                   key={c.header}
                   className={cn(
-                    "px-4 py-3 align-middle text-zinc-800",
+                    "px-5 py-3.5 align-middle text-zinc-700",
                     c.className,
                   )}
                 >
