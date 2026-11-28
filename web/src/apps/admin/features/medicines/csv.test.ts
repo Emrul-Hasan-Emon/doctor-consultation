@@ -1,4 +1,4 @@
-// Run with: node --experimental-strip-types --test src/features/medicines/csv.test.ts
+// Run with: node --experimental-strip-types --test src/apps/admin/features/medicines/csv.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error node needs the .ts extension, tsconfig forbids it
