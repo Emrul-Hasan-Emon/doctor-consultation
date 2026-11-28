@@ -6,29 +6,34 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Badge, StatusBadge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { DescriptionList } from "@/components/ui/description-list";
-import { ErrorState } from "@/components/ui/empty-state";
-import { Field } from "@/components/ui/field";
-import { Textarea } from "@/components/ui/input";
-import { ConfirmDialog, Modal } from "@/components/ui/modal";
-import { PageHeader } from "@/components/ui/page-header";
-import { Spinner } from "@/components/ui/spinner";
-import { useToast } from "@/components/ui/toast";
-import { FormError } from "@/components/forms/form-error";
-import { api, errorMessage } from "@/lib/api";
+import { Badge } from "@/shared/ui/badge";
+import { Button } from "@/shared/ui/button";
+import { Card, CardBody, CardHeader } from "@/shared/ui/card";
+import { DescriptionList } from "@/shared/ui/description-list";
+import { ErrorState } from "@/shared/ui/empty-state";
+import { Field } from "@/shared/ui/field";
+import { Textarea } from "@/shared/ui/input";
+import { ConfirmDialog, Modal } from "@/shared/ui/modal";
+import { PageHeader } from "@/shared/ui/page-header";
+import { Spinner } from "@/shared/ui/spinner";
+import { useToast } from "@/shared/ui/toast";
+import { FormError } from "@/shared/forms/form-error";
+import { api, errorMessage } from "@/apps/admin/lib/api";
 import {
-  STATUS_LABEL,
   bilingual,
   formatDate,
   formatDateTime,
   formatMoney,
   formatTime,
-} from "@/lib/format";
-import type { ActorType, AppointmentDetail } from "@/lib/types";
+  todayDhaka,
+} from "@/shared/lib/format";
+import type { ActorType, AppointmentDetail } from "@/apps/admin/lib/types";
+import { ChamberTypeBadge } from "@/apps/admin/features/chambers/chamber-types";
 import { chamberLabel } from "./shared";
+import {
+  STATUS_LABEL,
+  StatusBadge,
+} from "@/apps/admin/components/status-badge";
 
 const ACTOR: Record<ActorType, string> = {
   ADMIN: "Admin",
@@ -38,7 +43,7 @@ const ACTOR: Record<ActorType, string> = {
 };
 
 const cancelSchema = z.object({
-  reason: z.string().max(500, "Max 500 characters"),
+  reason: z.string().max(255, "Max 255 characters"),
 });
 type CancelValues = z.infer<typeof cancelSchema>;
 
@@ -167,6 +172,8 @@ export function AppointmentDetailView({ id }: { id: number }) {
 
   const a = data;
   const scheduled = a.status === "SCHEDULED";
+  // The API refuses both before the appointment date.
+  const upcoming = a.appointmentDate > todayDhaka();
 
   return (
     <>
@@ -179,11 +186,15 @@ export function AppointmentDetailView({ id }: { id: number }) {
             <StatusBadge status={a.status} />
             {scheduled && (
               <>
-                <Button onClick={() => setConfirm("COMPLETED")}>
+                <Button
+                  disabled={upcoming}
+                  onClick={() => setConfirm("COMPLETED")}
+                >
                   Mark completed
                 </Button>
                 <Button
                   variant="secondary"
+                  disabled={upcoming}
                   onClick={() => setConfirm("NO_SHOW")}
                 >
                   Mark no-show
@@ -315,8 +326,12 @@ export function AppointmentDetailView({ id }: { id: number }) {
                     : "",
                 },
                 {
+                  label: "Type",
+                  value: <ChamberTypeBadge type={a.chamber.chamberType} />,
+                },
+                {
                   label: "Address",
-                  value: (a.chamber as { address?: string }).address ?? "",
+                  value: bilingual(a.chamber.address, a.chamber.addressBN),
                 },
                 {
                   label: "Turn",

@@ -1,4 +1,4 @@
-import { AppointmentDetailView } from "@/features/appointments/appointment-detail-view";
+import { AppointmentDetailView } from "@/apps/admin/features/appointments/appointment-detail-view";
 
 export const metadata = { title: "Appointment" };
 
