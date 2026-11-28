@@ -32,7 +32,7 @@ export class DailyChamberRefDto {
   @ApiProperty({ enum: ChamberType }) chamberType: ChamberType;
   @ApiProperty({ type: ChamberRefDto, nullable: true })
   hospital: ChamberRefDto | null;
-  @ApiProperty() address: string;
+  @ApiProperty({ type: String, nullable: true }) address: string | null;
 }
 
 export class DailyTurnDto {
