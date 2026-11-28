@@ -3,7 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { Button } from "./button";
-import { cn } from "@/lib/cn";
+import { cn } from "@/shared/lib/cn";
 
 interface ModalProps {
   open: boolean;
@@ -38,14 +38,14 @@ export function Modal({
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
       className={cn(
-        "m-auto w-full rounded-lg p-0 backdrop:bg-black/40",
+        "m-auto w-[calc(100%-2rem)] rounded-2xl p-0 shadow-pop backdrop:bg-ink-900/50 backdrop:backdrop-blur-sm",
         WIDTH[size],
       )}
     >
       {open && (
         <div>
-          <header className="flex items-center justify-between border-b border-zinc-200 px-5 py-4">
-            <h2 className="text-base font-semibold">{title}</h2>
+          <header className="flex items-center justify-between border-b border-zinc-100 px-6 py-4">
+            <h2 className="text-base font-bold tracking-tight">{title}</h2>
             <button
               onClick={onClose}
               aria-label="Close"
@@ -54,7 +54,7 @@ export function Modal({
               <X className="size-4" />
             </button>
           </header>
-          <div className="max-h-[75vh] overflow-y-auto p-5">{children}</div>
+          <div className="max-h-[75vh] overflow-y-auto p-6">{children}</div>
         </div>
       )}
     </dialog>
