@@ -1,8 +1,7 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import type { Relation } from 'typeorm';
-import { AppBaseEntity } from './base/app-base.entity';
-import { ActorType } from '../enums';
-import { Doctor } from './doctor.entity';
+import { AppBaseEntity } from '../base/app-base.entity';
+import { Doctor } from '../doctor/doctor.entity';
 import { Patient } from './patient.entity';
 
 /**
@@ -26,12 +25,6 @@ export class DoctorPatient extends AppBaseEntity {
 
   @Column({ type: 'timestamptz', nullable: true })
   deactivatedAt: Date | null;
-
-  @Column({ type: 'enum', enum: ActorType })
-  createdByType: ActorType;
-
-  @Column({ type: 'int' })
-  createdById: number;
 
   @ManyToOne(() => Doctor, (doctor) => doctor.doctorPatients)
   @JoinColumn({ name: 'doctorId' })
