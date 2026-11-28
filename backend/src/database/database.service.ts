@@ -3,6 +3,9 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import {
   AdminUser,
+  Area,
+  Degree,
+  SubArea,
   AppointmentStatusLog,
   Appointment,
   AuditLog,
@@ -101,6 +104,10 @@ export class DatabaseService {
     @InjectRepository(UserAccount)
     readonly userAccountRepository: Repository<UserAccount>,
     @InjectRepository(Vitals) readonly vitalsRepository: Repository<Vitals>,
+    @InjectRepository(Area) readonly areaRepository: Repository<Area>,
+    @InjectRepository(SubArea)
+    readonly subAreaRepository: Repository<SubArea>,
+    @InjectRepository(Degree) readonly degreeRepository: Repository<Degree>,
     private readonly dataSource: DataSource,
   ) {}
 
