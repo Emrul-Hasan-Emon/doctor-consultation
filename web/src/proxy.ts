@@ -1,24 +1,19 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { ACCESS_COOKIE, REFRESH_COOKIE } from "@/lib/server/session";
+import { adminSession } from "@/apps/admin/server/session";
 
-/** Cheap gate: no session cookie, no admin pages. The API enforces real auth. */
+/**
+ * Next allows one proxy per project, so this file only passes each request to
+ * the gate of the portal it belongs to. Doctor and patient get their own gate
+ * here when their sign-in exists.
+ */
 export function proxy(request: NextRequest) {
-  const { pathname, search } = request.nextUrl;
-  const hasSession =
-    request.cookies.has(ACCESS_COOKIE) || request.cookies.has(REFRESH_COOKIE);
-
-  if (pathname === "/admin/login") {
-    return hasSession
-      ? NextResponse.redirect(new URL("/admin", request.url))
-      : NextResponse.next();
-  }
-  if (!hasSession) {
-    const url = new URL("/admin/login", request.url);
-    url.searchParams.set("next", pathname + search);
-    return NextResponse.redirect(url);
+  const { pathname } = request.nextUrl;
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    return adminSession.gate(request);
   }
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/admin/:path*"] };
+// The portal's own /api routes check the session themselves.
+export const config = { matcher: ["/admin", "/admin/((?!api/).*)"] };
