@@ -2,8 +2,8 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import { EntityManager, IsNull } from 'typeorm';
 import { UserAccount } from '../../../database/entities';
 import { UserType } from '../../../database/enums';
-import { normalizeMobile } from '../../../common/utils/mobile';
-import { hashPassword } from '../../../common/utils/password';
+import { normalizeMobile } from '../../shared/utils/mobile';
+import { hashPassword } from '../../shared/utils/password';
 import { AuthCoreService } from './auth-core.service';
 import { DatabaseService } from '../../../database/database.service';
 
