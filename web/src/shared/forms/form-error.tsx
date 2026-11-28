@@ -1,4 +1,4 @@
-import { errorMessage } from "@/lib/api";
+import { errorMessage } from "@/shared/lib/api";
 
 /** Shows a failed mutation above the form buttons. */
 export function FormError({ error }: { error: unknown }) {
