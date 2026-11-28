@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
-import { CommonModule } from './common/common.module';
-import { validateEnv } from './common/config/env.validation';
+import { SharedModule } from './modules/shared/shared.module';
+import { validateEnv } from './modules/shared/config/env.validation';
 import { DatabaseModule } from './database/database.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { DoctorModule } from './modules/doctor/doctor.module';
@@ -10,7 +10,8 @@ import { DoctorStaffModule } from './modules/doctor-staff/doctor-staff.module';
 import { PatientModule } from './modules/patient/patient.module';
 import { SpecialityModule } from './modules/speciality/speciality.module';
 import { HospitalModule } from './modules/hospital/hospital.module';
-import { LocationModule } from './modules/location/location.module';
+import { GeoModule } from './modules/geo/geo.module';
+import { DegreeModule } from './modules/degree/degree.module';
 import { ChamberModule } from './modules/chamber/chamber.module';
 import { ScheduleModule } from './modules/schedule/schedule.module';
 import { AppointmentModule } from './modules/appointment/appointment.module';
@@ -21,7 +22,7 @@ import { MedicineModule } from './modules/medicine/medicine.module';
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
-    CommonModule,
+    SharedModule,
     DatabaseModule,
     AuthModule,
     DoctorModule,
@@ -29,7 +30,8 @@ import { MedicineModule } from './modules/medicine/medicine.module';
     PatientModule,
     SpecialityModule,
     HospitalModule,
-    LocationModule,
+    GeoModule,
+    DegreeModule,
     ChamberModule,
     ScheduleModule,
     AppointmentModule,
