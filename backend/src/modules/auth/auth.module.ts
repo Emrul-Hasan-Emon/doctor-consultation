@@ -1,10 +1,14 @@
 import { Global, Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerGuard } from '@nestjs/throttler';
-import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../common/guards/roles.guard';
+import { ActorContextInterceptor } from './interceptors/actor-context.interceptor';
+import { AdminGuard } from './guards/admin.guard';
+import { DoctorGuard } from './guards/doctor.guard';
+import { DoctorPortalGuard } from './guards/doctor-portal.guard';
+import { DoctorStaffGuard } from './guards/doctor-staff.guard';
+import { PatientGuard } from './guards/patient.guard';
 import { AdminAuthController } from './controllers/admin-auth.controller';
 import { DoctorAuthController } from './controllers/doctor-auth.controller';
 import { DoctorStaffAuthController } from './controllers/doctor-staff-auth.controller';
@@ -44,11 +48,24 @@ import { PatientAuthService } from './services/patient-auth.service';
     DoctorAuthService,
     DoctorStaffAuthService,
     PatientAuthService,
-    // Order matters: throttle, authenticate, then check role.
+    // Authentication is per role: controllers apply AdminGuard, DoctorGuard,
+    // DoctorStaffGuard, DoctorPortalGuard or PatientGuard. Only throttling is global.
     { provide: APP_GUARD, useClass: ThrottlerGuard },
-    { provide: APP_GUARD, useClass: JwtAuthGuard },
-    { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_INTERCEPTOR, useClass: ActorContextInterceptor },
+    AdminGuard,
+    DoctorGuard,
+    DoctorStaffGuard,
+    DoctorPortalGuard,
+    PatientGuard,
   ],
-  exports: [AuthCoreService, AccountService],
+  exports: [
+    AuthCoreService,
+    AccountService,
+    AdminGuard,
+    DoctorGuard,
+    DoctorStaffGuard,
+    DoctorPortalGuard,
+    PatientGuard,
+  ],
 })
 export class AuthModule {}
