@@ -6,3 +6,7 @@
 !.env.example
 *.log
 .DS_Store
+
+# Local database dumps and uploaded files
+backups/
+uploads/
