@@ -3,6 +3,7 @@ import {
   DayFacts,
   isSlotPast,
   lowestFreeSlot,
+  prematureStatusReason,
   resolveClosedReason,
 } from './availability';
 import { buildSlots } from '../../schedule/utils/slots';
@@ -74,12 +75,29 @@ describe('isSlotPast', () => {
   });
 });
 
+describe('prematureStatusReason', () => {
+  const today = '2026-10-08';
+  const check = (status: 'COMPLETED' | 'NO_SHOW', date: string, now: number) =>
+    prematureStatusReason(status, date, '10:00:00', today, now);
+
+  it('completes from the appointment date, even before the slot', () => {
+    expect(check('COMPLETED', '2026-10-07', 0)).toBeNull();
+    expect(check('COMPLETED', today, 0)).toBeNull();
+    expect(check('COMPLETED', '2026-10-09', 1439)).not.toBeNull();
+  });
+  it('marks a no-show only once the slot has started', () => {
+    expect(check('NO_SHOW', '2026-10-07', 0)).toBeNull();
+    expect(check('NO_SHOW', today, 599)).not.toBeNull();
+    expect(check('NO_SHOW', today, 600)).toBeNull();
+    expect(check('NO_SHOW', '2026-10-09', 1439)).not.toBeNull();
+  });
+});
+
 describe('buildSlotViews', () => {
   const slots = buildSlots({
     startTime: '10:00',
     endTime: '11:00',
     maxPatients: 4,
-    fee: 0,
     slotDurationMinutes: 15,
   });
   const ctx = {
@@ -110,7 +128,6 @@ describe('lowestFreeSlot', () => {
     startTime: '10:00',
     endTime: '11:00',
     maxPatients: 3,
-    fee: 0,
     slotDurationMinutes: 15,
   });
   it('picks the lowest gap', () => {

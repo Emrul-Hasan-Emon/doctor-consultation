@@ -1,4 +1,4 @@
-import { addDays } from '../../../common/utils/date';
+import { addDays } from '../../shared/utils/date';
 import { Slot, toMinutes } from '../../schedule/utils/slots';
 
 export type ClosedReason =
@@ -37,6 +37,28 @@ export function isSlotPast(
   if (date < today) return true;
   if (date > today) return false;
   return toMinutes(slotStartTime) <= nowMinutes;
+}
+
+/**
+ * Why a scheduled appointment cannot be marked yet, or null when it can.
+ * Completed: from the appointment date (a patient may be seen early that day).
+ * No-show: only once the slot has started.
+ */
+export function prematureStatusReason(
+  status: 'COMPLETED' | 'NO_SHOW',
+  date: string,
+  slotStartTime: string,
+  today: string,
+  nowMinutes: number,
+): string | null {
+  if (status === 'COMPLETED') {
+    return date > today
+      ? 'Cannot complete an appointment before its date'
+      : null;
+  }
+  return isSlotPast(date, today, slotStartTime, nowMinutes)
+    ? null
+    : 'Cannot mark a no-show before the slot starts';
 }
 
 export interface BookedSlotInfo<T> {
