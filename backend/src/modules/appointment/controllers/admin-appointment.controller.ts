@@ -1,3 +1,4 @@
+import { AdminGuard } from '../../auth/guards/admin.guard';
 import {
   Body,
   Controller,
@@ -8,6 +9,7 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -16,10 +18,8 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { Actor } from '../../../common/decorators/actor.decorator';
-import { Roles } from '../../../common/decorators/roles.decorator';
-import type { AuthActor } from '../../../common/types/auth-actor';
-import { UserType } from '../../../database/enums';
+import { Actor } from '../../auth/decorators/actor.decorator';
+import type { AuthActor } from '../../auth/types/auth-actor';
 import {
   BookAppointmentDto,
   CancelAppointmentDto,
@@ -41,7 +41,7 @@ import { AdminAppointmentService } from '../services/admin-appointment.service';
 
 @ApiTags('Admin / Appointment')
 @ApiBearerAuth()
-@Roles(UserType.ADMIN)
+@UseGuards(AdminGuard)
 @Controller('api/admin/appointment')
 export class AdminAppointmentController {
   constructor(private readonly service: AdminAppointmentService) {}

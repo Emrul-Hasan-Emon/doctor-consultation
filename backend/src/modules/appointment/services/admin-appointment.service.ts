@@ -4,14 +4,18 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { SelectQueryBuilder } from 'typeorm';
-import { Paginated, paginated } from '../../../common/dto/paginated';
-import type { AuthActor } from '../../../common/types/auth-actor';
-import { addDays, isValidDate, todayDhaka } from '../../../common/utils/date';
-import { escapeLike } from '../../../common/utils/like';
-import { tryNormalizeMobile } from '../../../common/utils/mobile';
+import { Paginated, paginated } from '../../shared/dto/paginated';
+import type { AuthActor } from '../../auth/types/auth-actor';
+import { addDays, isValidDate, todayDhaka } from '../../shared/utils/date';
+import { escapeLike } from '../../shared/utils/like';
+import { tryNormalizeMobile } from '../../shared/utils/mobile';
 import { DatabaseService } from '../../../database/database.service';
 import { Appointment } from '../../../database/entities';
-import { ActorType, AppointmentStatus } from '../../../database/enums';
+import {
+  ActorType,
+  AppointmentStatus,
+  DoctorStatus,
+} from '../../../database/enums';
 import {
   AppointmentListQueryDto,
   AvailabilityQueryDto,
@@ -103,9 +107,11 @@ export class AdminAppointmentService {
       next7Days,
       recent,
     ] = await Promise.all([
-      this.db.doctorRepository.count({ where: { isActive: true } }),
+      this.db.doctorRepository.count({
+        where: { isActive: true, status: DoctorStatus.APPROVED },
+      }),
       this.db.patientRepository.count({ where: { isActive: true } }),
-      this.db.hospitalRepository.count({ where: { status: true } }),
+      this.db.hospitalRepository.count({ where: { isActive: true } }),
       this.db.chamberRepository.count({ where: { isActive: true } }),
       repo
         .createQueryBuilder('a')
@@ -172,8 +178,14 @@ export class AdminAppointmentService {
         order: { createdAt: 'ASC', id: 'ASC' },
       }),
     ]);
+    const item = toListItem(a);
     return {
-      ...toListItem(a),
+      ...item,
+      chamber: {
+        ...item.chamber,
+        address: a.chamber.address,
+        addressBN: a.chamber.addressBN,
+      },
       patientDetails: a.patientDetails,
       durationMinutes: a.durationMinutes,
       chamberTurn: {
@@ -245,6 +257,8 @@ export class AdminAppointmentService {
         'c.name',
         'c.nameBN',
         'c.chamberType',
+        'c.address',
+        'c.addressBN',
         'h.id',
         'h.name',
         'h.nameBN',
