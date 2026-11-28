@@ -7,9 +7,8 @@ import {
   OneToOne,
 } from 'typeorm';
 import type { Relation } from 'typeorm';
-import { AppBaseEntity } from './base/app-base.entity';
-import { ActorType } from '../enums';
-import { UserAccount } from './user-account.entity';
+import { AppBaseEntity } from '../base/app-base.entity';
+import { UserAccount } from '../identity/user-account.entity';
 import { Doctor } from './doctor.entity';
 
 @Entity('doctor_staff')
@@ -38,10 +37,4 @@ export class DoctorStaff extends AppBaseEntity {
 
   @Column({ default: true })
   isActive: boolean;
-
-  @Column({ type: 'enum', enum: ActorType })
-  createdByType: ActorType;
-
-  @Column({ type: 'int' })
-  createdById: number;
 }
