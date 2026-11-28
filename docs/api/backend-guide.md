@@ -7,8 +7,15 @@ Read before writing a module. Look at `backend/src/modules/auth` for a finished 
 One controller and one service **per actor**, named `{actor}-{feature}.controller.ts` / `.service.ts` (`admin-doctor`, `doctor-doctor`, `patient-doctor`). Shells for all actors already exist. Only the **admin** actor is in scope now. Leave the doctor and patient shells untouched.
 Logic shared by several actors goes in a shared service in the same module (for example `chamber-schedule.service.ts`), exported from the module. The per-actor service adds the actor rules and calls it.
 
+## Module layout and shared code
+- Feature modules live in `modules/<feature>/` with `controllers/` and `services/` per role (`admin-x`, `doctor-x`, `patient-x`; the doctor role also serves doctor staff), plus `dtos/` and `utils/`. Logic two roles or modules share goes in `services/<feature>-common.service.ts` (no common controller).
+- Cross-module code lives in `modules/shared/` (audit, upload, pagination, validators, utils). There is no `src/common` any more.
+- Images go through `UploadService` (`STORAGE_DRIVER=local|s3`). `private/` files are only readable through short-lived links.
+- `Doctor.specialityIds`, `degreeIds`, `hospitalIds` are arrays, not pivot tables: check ids with `assertIds` and refuse deletes with `countDoctorsWith` (`shared/utils/id-list.ts`).
+- Patients see and book only doctors that are APPROVED and active (`doctor/utils/doctor-status.ts`).
+
 ## Rules
-- Controller: `@ApiTags('Admin / <Feature>') @ApiBearerAuth() @Roles(UserType.ADMIN) @Controller('api/admin/<route>')`. Every route has `@ApiOperation({ summary })` and a response type (`@ApiOkResponse({ type })`, `@ApiPaginatedResponse(Model)` for lists). A route without `@Roles` is rejected by the global guard.
+- Controller: `@ApiTags('Admin / <Feature>') @ApiBearerAuth() @UseGuards(AdminGuard) @Controller('api/admin/<route>')`. Every route has `@ApiOperation({ summary })` and a response type (`@ApiOkResponse({ type })`, `@ApiPaginatedResponse(Model)` for lists). Guards live in `modules/auth/guards` (`AdminGuard`, `DoctorGuard`, `DoctorStaffGuard`, `DoctorPortalGuard`, `PatientGuard`); a controller without a guard is public, so always apply one. Audit columns (`createdBy`, `creatorName`, `creatorType`, `updatedBy`, `updaterName`, `updaterType`) are filled automatically on `AppBaseEntity`.
 - DTOs are classes in `dtos/*.dto.ts` (the Swagger plugin only reads that suffix). Every field has class-validator decorators: the global pipe uses `whitelist` and `forbidNonWhitelisted`, so an undecorated field is rejected. Use `@IsBdMobile()` for mobiles, `@Type(() => Number)` for query numbers, `PaginationQueryDto` for list queries. Update DTOs are separate classes (`PartialType` from `@nestjs/swagger` is fine). Response DTOs are classes too, so Swagger documents them.
 - Services never return entities with secrets. `passwordHash` is `select: false`; do not select it.
 - `import type { AuthActor }` when used in a decorated signature (isolatedModules).
