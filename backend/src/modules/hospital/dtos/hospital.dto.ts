@@ -2,7 +2,6 @@ import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
-  IsEmail,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -10,8 +9,9 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
-import { RefDto } from '../../location/dtos/location.dto';
+import { PaginationQueryDto } from '../../shared/dto/pagination-query.dto';
+import { RefDto } from '../../shared/dto/ref.dto';
+import { toBoolean } from '../../shared/utils/query-transform';
 
 export class CreateHospitalDto {
   @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(255) name: string;
@@ -25,63 +25,26 @@ export class CreateHospitalDto {
   @ApiPropertyOptional({ nullable: true, type: String })
   @IsOptional()
   @IsString()
-  @MaxLength(255)
-  alias?: string | null;
-
-  @ApiPropertyOptional({ nullable: true, type: String })
-  @IsOptional()
-  @IsString()
-  @MaxLength(255)
-  aliasBN?: string | null;
-
-  @ApiPropertyOptional({ nullable: true, type: String })
-  @IsOptional()
-  @IsString()
-  @MaxLength(20)
-  phone?: string | null;
-
-  @ApiPropertyOptional({ nullable: true, type: String })
-  @IsOptional()
-  @IsEmail()
-  @MaxLength(255)
-  email?: string | null;
-
-  @ApiPropertyOptional({ nullable: true, type: String })
-  @IsOptional()
-  @IsString()
+  @MaxLength(1000)
   address?: string | null;
 
   @ApiPropertyOptional({ nullable: true, type: String })
   @IsOptional()
   @IsString()
+  @MaxLength(1000)
   addressBN?: string | null;
 
   @ApiPropertyOptional({ nullable: true, type: String })
   @IsOptional()
   @IsString()
+  @MaxLength(5000)
   description?: string | null;
 
   @ApiPropertyOptional({ nullable: true, type: String })
   @IsOptional()
   @IsString()
+  @MaxLength(5000)
   descriptionBN?: string | null;
-
-  @ApiPropertyOptional({ nullable: true, type: String })
-  @IsOptional()
-  @IsString()
-  @MaxLength(255)
-  banner?: string | null;
-
-  @ApiPropertyOptional({ nullable: true, type: String })
-  @IsOptional()
-  @IsString()
-  @MaxLength(255)
-  icon?: string | null;
-
-  @ApiPropertyOptional({ default: true })
-  @IsOptional()
-  @IsBoolean()
-  status?: boolean;
 
   @ApiProperty() @IsInt() @Min(1) divisionId: number;
 
@@ -89,19 +52,33 @@ export class CreateHospitalDto {
   @IsInt()
   @Min(1)
   districtId: number;
+
+  @ApiPropertyOptional({ nullable: true, type: Number })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  areaId?: number | null;
+
+  @ApiPropertyOptional({ nullable: true, type: Number })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  subAreaId?: number | null;
+
+  @ApiPropertyOptional({ default: true })
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
 }
 
 export class UpdateHospitalDto extends PartialType(CreateHospitalDto) {}
-
-const toBoolean = ({ value }: { value: unknown }) =>
-  value === 'true' ? true : value === 'false' ? false : value;
 
 export class HospitalListQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional()
   @IsOptional()
   @Transform(toBoolean)
   @IsBoolean()
-  status?: boolean;
+  isActive?: boolean;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -116,27 +93,34 @@ export class HospitalListQueryDto extends PaginationQueryDto {
   @IsInt()
   @Min(1)
   districtId?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  areaId?: number;
 }
 
 export class HospitalDto {
   @ApiProperty() id: number;
   @ApiProperty() name: string;
   @ApiProperty({ nullable: true, type: String }) nameBN: string | null;
-  @ApiProperty({ nullable: true, type: String }) alias: string | null;
-  @ApiProperty({ nullable: true, type: String }) aliasBN: string | null;
-  @ApiProperty({ nullable: true, type: String }) phone: string | null;
-  @ApiProperty({ nullable: true, type: String }) email: string | null;
+  @ApiProperty({ nullable: true, type: String }) imagePath: string | null;
+  @ApiProperty({ nullable: true, type: String }) imageUrl: string | null;
   @ApiProperty({ nullable: true, type: String }) address: string | null;
   @ApiProperty({ nullable: true, type: String }) addressBN: string | null;
   @ApiProperty({ nullable: true, type: String }) description: string | null;
   @ApiProperty({ nullable: true, type: String }) descriptionBN: string | null;
-  @ApiProperty({ nullable: true, type: String }) banner: string | null;
-  @ApiProperty({ nullable: true, type: String }) icon: string | null;
-  @ApiProperty() status: boolean;
+  @ApiProperty() isActive: boolean;
   @ApiProperty() divisionId: number;
   @ApiProperty() districtId: number;
+  @ApiProperty({ nullable: true, type: Number }) areaId: number | null;
+  @ApiProperty({ nullable: true, type: Number }) subAreaId: number | null;
   @ApiProperty({ type: RefDto }) division: RefDto;
   @ApiProperty({ type: RefDto }) district: RefDto;
+  @ApiProperty({ nullable: true, type: RefDto }) area: RefDto | null;
+  @ApiProperty({ nullable: true, type: RefDto }) subArea: RefDto | null;
   @ApiProperty() createdAt: Date;
   @ApiProperty() updatedAt: Date;
 }
