@@ -2,9 +2,9 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/shared/ui/button";
+import { Field } from "@/shared/ui/field";
+import { Input } from "@/shared/ui/input";
 
 export function LoginForm() {
   const router = useRouter();
@@ -17,7 +17,7 @@ export function LoginForm() {
     setLoading(true);
     setError(null);
     const form = new FormData(e.currentTarget);
-    const res = await fetch("/api/auth/login", {
+    const res = await fetch("/admin/api/auth/login", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -57,7 +57,7 @@ export function LoginForm() {
           {error}
         </p>
       )}
-      <Button type="submit" loading={loading}>
+      <Button type="submit" loading={loading} className="mt-2 h-11 w-full">
         Sign in
       </Button>
     </form>
