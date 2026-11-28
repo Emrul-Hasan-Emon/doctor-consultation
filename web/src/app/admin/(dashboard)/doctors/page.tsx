@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { DoctorListView } from "@/features/doctors/doctor-list-view";
+import { DoctorListView } from "@/apps/admin/features/doctors/doctor-list-view";
 
 export const metadata = { title: "Doctors" };
 
