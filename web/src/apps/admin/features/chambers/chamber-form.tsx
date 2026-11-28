@@ -6,27 +6,37 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
-import { Input, Select, Textarea } from "@/components/ui/input";
-import { PageHeader } from "@/components/ui/page-header";
-import { Spinner } from "@/components/ui/spinner";
-import { ErrorState } from "@/components/ui/empty-state";
-import { ConfirmDialog } from "@/components/ui/modal";
-import { useToast } from "@/components/ui/toast";
-import { AsyncSelect, type Option } from "@/components/forms/async-select";
-import { BilingualRow } from "@/components/forms/bilingual-fields";
-import { FormError } from "@/components/forms/form-error";
-import { useDistricts, useDivisions } from "@/components/forms/select-options";
-import { api, errorMessage } from "@/lib/api";
-import type { Chamber, Doctor, DoctorOption, Ref } from "@/lib/types";
+import { Card, CardBody, CardHeader } from "@/shared/ui/card";
+import { Button } from "@/shared/ui/button";
+import { Field } from "@/shared/ui/field";
+import { Input, Select, Textarea } from "@/shared/ui/input";
+import { PageHeader } from "@/shared/ui/page-header";
+import { Spinner } from "@/shared/ui/spinner";
+import { ErrorState } from "@/shared/ui/empty-state";
+import { ConfirmDialog } from "@/shared/ui/modal";
+import { useToast } from "@/shared/ui/toast";
+import { AsyncSelect, type Option } from "@/shared/forms/async-select";
+import { BilingualRow } from "@/shared/forms/bilingual-fields";
+import { FormError } from "@/shared/forms/form-error";
+import {
+  useDistricts,
+  useDivisions,
+} from "@/apps/admin/components/select-options";
+import { api, errorMessage } from "@/apps/admin/lib/api";
+import type {
+  Chamber,
+  Doctor,
+  DoctorOption,
+  DoctorScheduleOverview,
+  Ref,
+} from "@/apps/admin/lib/types";
 import { ScheduleEditor } from "./schedule-editor";
 import {
   emptyDays,
   toDrafts,
   toPayloadDays,
   validateSchedule,
+  withClashes,
   type DayDraft,
 } from "./schedule-utils";
 
@@ -41,11 +51,13 @@ const schema = z
     doctor: optionSchema.nullable(),
     name: z.string(),
     nameBN: z.string(),
-    chamberType: z.enum(["SELF", "HOSPITAL"]),
+    chamberType: z.enum(["SELF", "HOSPITAL", "ONLINE"]),
     hospital: optionSchema.nullable(),
-    divisionId: z.string().min(1, "Division is required"),
-    districtId: z.string().min(1, "District is required"),
-    address: z.string().trim().min(1, "Address is required"),
+    divisionId: z.string(),
+    districtId: z.string(),
+    address: z.string().trim(),
+    fee: z.string().regex(/^\d*$/, "Enter a whole number"),
+    followupFee: z.string().regex(/^\d*$/, "Enter a whole number"),
     addressBN: z.string(),
     description: z.string(),
     descriptionBN: z.string(),
@@ -58,6 +70,20 @@ const schema = z
     isActive: z.boolean(),
   })
   .superRefine((v, ctx) => {
+    if (v.chamberType !== "ONLINE") {
+      for (const [path, label] of [
+        ["divisionId", "Division"],
+        ["districtId", "District"],
+        ["address", "Address"],
+      ] as const) {
+        if (!v[path])
+          ctx.addIssue({
+            code: "custom",
+            path: [path],
+            message: `${label} is required`,
+          });
+      }
+    }
     if (!v.doctor)
       ctx.addIssue({
         code: "custom",
@@ -102,20 +128,26 @@ const searchDoctors = async (search: string): Promise<Option[]> => {
   }));
 };
 
-function defaultsFor(chamber?: Chamber, doctor?: Option | null): FormValues {
+function defaultsFor(
+  chamber?: Chamber,
+  doctor?: Option | null,
+  type?: "ONLINE",
+): FormValues {
   return {
     doctor: chamber
       ? { id: chamber.doctor.id, label: chamber.doctor.name }
       : (doctor ?? null),
     name: chamber?.name ?? "",
     nameBN: chamber?.nameBN ?? "",
-    chamberType: chamber?.chamberType ?? "SELF",
+    chamberType: chamber?.chamberType ?? type ?? "SELF",
     hospital: chamber?.hospital
       ? { id: chamber.hospital.id, label: chamber.hospital.name }
       : null,
-    divisionId: chamber ? String(chamber.divisionId) : "",
-    districtId: chamber ? String(chamber.districtId) : "",
+    divisionId: chamber?.divisionId ? String(chamber.divisionId) : "",
+    districtId: chamber?.districtId ? String(chamber.districtId) : "",
     address: chamber?.address ?? "",
+    fee: chamber ? String(chamber.fee) : "",
+    followupFee: chamber ? String(chamber.followupFee) : "",
     addressBN: chamber?.addressBN ?? "",
     description: chamber?.description ?? "",
     descriptionBN: chamber?.descriptionBN ?? "",
@@ -125,15 +157,24 @@ function defaultsFor(chamber?: Chamber, doctor?: Option | null): FormValues {
 }
 
 function basicBody(v: FormValues) {
+  const online = v.chamberType === "ONLINE";
   return {
     chamberType: v.chamberType,
     hospitalId: v.chamberType === "HOSPITAL" ? v.hospital?.id : null,
     name: blankToNull(v.name),
     nameBN: blankToNull(v.nameBN),
-    divisionId: Number(v.divisionId),
-    districtId: Number(v.districtId),
-    address: v.address.trim(),
-    addressBN: blankToNull(v.addressBN),
+    // An online consultation has no place.
+    ...(online
+      ? {}
+      : {
+          divisionId: Number(v.divisionId),
+          districtId: Number(v.districtId),
+          address: v.address.trim(),
+          addressBN: blankToNull(v.addressBN),
+        }),
+    // Blank fees use the doctor's fees.
+    ...(v.fee ? { fee: Number(v.fee) } : {}),
+    ...(v.followupFee ? { followupFee: Number(v.followupFee) } : {}),
     description: blankToNull(v.description),
     descriptionBN: blankToNull(v.descriptionBN),
     advanceBookingDays: Number(v.advanceBookingDays),
@@ -144,9 +185,12 @@ function basicBody(v: FormValues) {
 export function ChamberFormView({
   chamberId,
   doctorId,
+  type,
 }: {
   chamberId?: number;
   doctorId?: number;
+  /** Preselects online consultation on a new chamber. */
+  type?: "ONLINE";
 }) {
   const chamberQuery = useQuery({
     queryKey: ["chamber", chamberId],
@@ -173,6 +217,7 @@ export function ChamberFormView({
   if (doctorId !== undefined && prefill.isLoading) return <Spinner />;
   return (
     <ChamberForm
+      type={type}
       initialDoctor={
         prefill.data ? { id: prefill.data.id, label: prefill.data.name } : null
       }
@@ -183,9 +228,11 @@ export function ChamberFormView({
 function ChamberForm({
   chamber,
   initialDoctor,
+  type,
 }: {
   chamber?: Chamber;
   initialDoctor?: Option | null;
+  type?: "ONLINE";
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -194,7 +241,7 @@ function ChamberForm({
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: defaultsFor(chamber, initialDoctor),
+    defaultValues: defaultsFor(chamber, initialDoctor, type),
   });
   const {
     register,
@@ -223,10 +270,21 @@ function ChamberForm({
   );
   const [showScheduleErrors, setShowScheduleErrors] = useState(false);
   const [scheduleVersion, setScheduleVersion] = useState(0);
-  const { errors: scheduleErrors, valid: scheduleValid } = validateSchedule(
-    days,
-    defaultSlot,
+  const checked = validateSchedule(days, defaultSlot);
+  // The doctor's other chambers: their hours are taken.
+  const week = useQuery({
+    queryKey: ["doctor-schedule", doctor?.id],
+    queryFn: () =>
+      api<DoctorScheduleOverview>(`admin/schedule/doctors/${doctor?.id}`),
+    enabled: !!doctor?.id,
+  });
+  const others = (week.data?.chambers ?? []).filter(
+    (c) => c.id !== chamber?.id && c.isActive,
   );
+  const clash = withClashes(checked.errors, days, others);
+  const scheduleErrors = clash.errors;
+  const scheduleValid = checked.valid && clash.clashes === 0;
+  const online = chamberType === "ONLINE";
 
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -244,6 +302,7 @@ function ChamberForm({
     onSuccess: async (created) => {
       await qc.invalidateQueries({ queryKey: ["chambers"] });
       qc.invalidateQueries({ queryKey: ["doctor"] });
+      qc.invalidateQueries({ queryKey: ["doctor-schedule"] });
       toast.success("Chamber created");
       router.push(`/admin/chambers/${created.id}/edit`);
     },
@@ -258,6 +317,7 @@ function ChamberForm({
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["chambers"] });
       await qc.invalidateQueries({ queryKey: ["chamber", chamber?.id] });
+      qc.invalidateQueries({ queryKey: ["doctor-schedule"] });
       toast.success("Chamber saved");
     },
   });
@@ -272,6 +332,7 @@ function ChamberForm({
       await qc.invalidateQueries({ queryKey: ["chambers"] });
       await qc.invalidateQueries({ queryKey: ["chamber", chamber?.id] });
       qc.invalidateQueries({ queryKey: ["schedule"] });
+      qc.invalidateQueries({ queryKey: ["doctor-schedule"] });
       toast.success("Schedule saved");
       setShowScheduleErrors(false);
       setScheduleVersion((v) => v + 1);
@@ -322,7 +383,13 @@ function ChamberForm({
   return (
     <>
       <PageHeader
-        title={isEdit ? (chamber.name ?? "Unnamed chamber") : "Add chamber"}
+        title={
+          isEdit
+            ? (chamber.name ?? "Unnamed chamber")
+            : online
+              ? "Add online consultation"
+              : "Add chamber"
+        }
         description={
           isEdit
             ? `${chamber.doctor.name}${chamber.hospital ? ` at ${chamber.hospital.name}` : ""}`
@@ -378,19 +445,28 @@ function ChamberForm({
                 Chamber type<span className="ml-0.5 text-red-600">*</span>
               </legend>
               <div className="flex gap-6 text-sm">
-                {(["SELF", "HOSPITAL"] as const).map((t) => (
+                {(["SELF", "HOSPITAL", "ONLINE"] as const).map((t) => (
                   <label key={t} className="flex items-center gap-2">
                     <input
                       type="radio"
                       value={t}
+                      // A saved chamber cannot move to or from online.
+                      disabled={
+                        isEdit &&
+                        (t === "ONLINE") !== (chamber.chamberType === "ONLINE")
+                      }
                       {...register("chamberType", {
                         onChange: (e) => {
-                          if (e.target.value === "SELF")
+                          if (e.target.value !== "HOSPITAL")
                             setValue("hospital", null);
                         },
                       })}
                     />
-                    {t === "SELF" ? "Self (own chamber)" : "Hospital"}
+                    {t === "SELF"
+                      ? "Self (own chamber)"
+                      : t === "HOSPITAL"
+                        ? "Hospital"
+                        : "Online"}
                   </label>
                 ))}
               </div>
@@ -415,58 +491,93 @@ function ChamberForm({
               </Field>
             )}
 
+            {!online && (
+              <>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field
+                    label="Division"
+                    required
+                    error={errors.divisionId?.message}
+                  >
+                    <Select
+                      invalid={!!errors.divisionId}
+                      {...register("divisionId", {
+                        onChange: () => setValue("districtId", ""),
+                      })}
+                    >
+                      <option value="">Select division</option>
+                      {divisions.data?.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <Field
+                    label="District"
+                    required
+                    error={errors.districtId?.message}
+                  >
+                    <Select
+                      disabled={!divisionId}
+                      invalid={!!errors.districtId}
+                      {...register("districtId")}
+                    >
+                      <option value="">Select district</option>
+                      {districts.data?.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                </div>
+
+                <BilingualRow
+                  en={
+                    <Field
+                      label="Address"
+                      required
+                      error={errors.address?.message}
+                    >
+                      <Input
+                        invalid={!!errors.address}
+                        {...register("address")}
+                      />
+                    </Field>
+                  }
+                  bn={
+                    <Field label="Address (Bangla)">
+                      <Input {...register("addressBN")} />
+                    </Field>
+                  }
+                />
+              </>
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               <Field
-                label="Division"
-                required
-                error={errors.divisionId?.message}
+                label="Consultation fee (৳)"
+                hint={
+                  doctorDetail.data
+                    ? `Blank uses the doctor's fee, ${doctorDetail.data.fee}`
+                    : undefined
+                }
+                error={errors.fee?.message}
               >
-                <Select
-                  invalid={!!errors.divisionId}
-                  {...register("divisionId", {
-                    onChange: () => setValue("districtId", ""),
-                  })}
-                >
-                  <option value="">Select division</option>
-                  {divisions.data?.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name}
-                    </option>
-                  ))}
-                </Select>
+                <Input inputMode="numeric" {...register("fee")} />
               </Field>
               <Field
-                label="District"
-                required
-                error={errors.districtId?.message}
+                label="Follow-up fee (৳)"
+                hint={
+                  doctorDetail.data
+                    ? `Blank uses the doctor's fee, ${doctorDetail.data.followupFee}`
+                    : undefined
+                }
+                error={errors.followupFee?.message}
               >
-                <Select
-                  disabled={!divisionId}
-                  invalid={!!errors.districtId}
-                  {...register("districtId")}
-                >
-                  <option value="">Select district</option>
-                  {districts.data?.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name}
-                    </option>
-                  ))}
-                </Select>
+                <Input inputMode="numeric" {...register("followupFee")} />
               </Field>
             </div>
-
-            <BilingualRow
-              en={
-                <Field label="Address" required error={errors.address?.message}>
-                  <Input invalid={!!errors.address} {...register("address")} />
-                </Field>
-              }
-              bn={
-                <Field label="Address (Bangla)">
-                  <Input {...register("addressBN")} />
-                </Field>
-              }
-            />
             <BilingualRow
               en={
                 <Field label="Description">
@@ -546,7 +657,8 @@ function ChamberForm({
             onChange={setDays}
             defaultSlot={defaultSlot}
             errors={scheduleErrors}
-            showErrors={showScheduleErrors}
+            // Clashes show as they are typed.
+            showErrors={showScheduleErrors || clash.clashes > 0}
           />
         </Card>
 

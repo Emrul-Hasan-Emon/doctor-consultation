@@ -1,4 +1,4 @@
-import { ChamberFormView } from "@/features/chambers/chamber-form";
+import { ChamberFormView } from "@/apps/admin/features/chambers/chamber-form";
 
 export const metadata = { title: "Edit chamber" };
 
