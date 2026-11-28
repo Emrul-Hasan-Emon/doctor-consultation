@@ -1,6 +1,6 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import type { Relation } from 'typeorm';
-import { AppBaseEntity } from './base/app-base.entity';
+import { AppBaseEntity } from '../base/app-base.entity';
 import { UserAccount } from './user-account.entity';
 
 /** Refresh-token store, one row per session. Hash only. */

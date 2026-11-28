@@ -1,6 +1,6 @@
 import { Column, Entity, Index } from 'typeorm';
-import { AppBaseEntity } from './base/app-base.entity';
-import { OtpPurpose } from '../enums';
+import { AppBaseEntity } from '../base/app-base.entity';
+import { OtpPurpose } from '../../enums';
 
 /** One-time code. Only the hash is stored. Short-lived, purge by expiresAt. */
 @Entity('otp_challenge')
