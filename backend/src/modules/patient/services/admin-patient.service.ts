@@ -5,12 +5,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Brackets, EntityManager, In } from 'typeorm';
-import { AuditService } from '../../../common/audit/audit.service';
-import { Paginated, paginated } from '../../../common/dto/paginated';
-import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
-import type { AuthActor } from '../../../common/types/auth-actor';
-import { todayDhaka } from '../../../common/utils/date';
-import { escapeLike } from '../../../common/utils/like';
+import { AuditService } from '../../shared/audit/audit.service';
+import { Paginated, paginated } from '../../shared/dto/paginated';
+import { PaginationQueryDto } from '../../shared/dto/pagination-query.dto';
+import type { AuthActor } from '../../auth/types/auth-actor';
+import { todayDhaka } from '../../shared/utils/date';
+import { refLookup } from '../../shared/utils/id-list';
+import { escapeLike } from '../../shared/utils/like';
 import { DatabaseService } from '../../../database/database.service';
 import {
   Appointment,
@@ -19,6 +20,7 @@ import {
   Doctor,
   DoctorPatient,
   Patient,
+  Speciality,
   UserAccount,
 } from '../../../database/entities';
 import {
@@ -27,7 +29,7 @@ import {
   UserType,
 } from '../../../database/enums';
 import { AccountService } from '../../auth/services/account.service';
-import { assertNotNull, pickDefined } from '../../doctor/utils/pick-defined';
+import { assertNotNull, pickDefined } from '../../shared/utils/pick-defined';
 import {
   CreatePatientDto,
   PatientDoctorItemDto,
@@ -128,8 +130,6 @@ export class AdminPatientService {
         repo.create({
           accountId: account.id,
           ...pickDefined(dto, PROFILE_FIELDS),
-          createdByType: ActorType.ADMIN,
-          createdById: actor.profileId,
         }),
       );
       const linkRepo = manager.getRepository(DoctorPatient);
@@ -138,8 +138,6 @@ export class AdminPatientService {
           linkRepo.create({
             doctorId,
             patientId: patient.id,
-            createdByType: ActorType.ADMIN,
-            createdById: actor.profileId,
           }),
         ),
       );
@@ -269,7 +267,6 @@ export class AdminPatientService {
       .createQueryBuilder('dp')
       .innerJoinAndSelect('dp.doctor', 'd')
       .innerJoinAndSelect('d.account', 'a')
-      .leftJoinAndSelect('d.speciality', 's')
       .where('dp.patientId = :id AND dp.isActive = true', { id });
     if (query.search?.trim()) {
       const like = `%${escapeLike(query.search.trim())}%`;
@@ -286,6 +283,11 @@ export class AdminPatientService {
       .skip((query.page - 1) * query.limit)
       .take(query.limit)
       .getManyAndCount();
+    const specialities = await refLookup(
+      this.db.manager,
+      Speciality,
+      rows.flatMap((l) => l.doctor.specialityIds.slice(0, 1)),
+    );
     return paginated(
       rows.map((l) => ({
         linkId: l.id,
@@ -293,13 +295,8 @@ export class AdminPatientService {
         name: l.doctor.name,
         nameBN: l.doctor.nameBN,
         mobile: l.doctor.account.mobile,
-        speciality: l.doctor.speciality
-          ? {
-              id: l.doctor.speciality.id,
-              name: l.doctor.speciality.name,
-              nameBN: l.doctor.speciality.nameBN,
-            }
-          : null,
+        // The primary speciality.
+        speciality: specialities(l.doctor.specialityIds)[0] ?? null,
         isActive: l.doctor.isActive,
         linkedAt: l.createdAt,
       })),
@@ -326,8 +323,6 @@ export class AdminPatientService {
             repo.create({
               doctorId,
               patientId: id,
-              createdByType: ActorType.ADMIN,
-              createdById: actor.profileId,
             }),
           ),
         );
@@ -377,8 +372,6 @@ export class AdminPatientService {
           repo.create({
             doctorId,
             patientId: id,
-            createdByType: ActorType.ADMIN,
-            createdById: actor.profileId,
           }),
         );
       }
@@ -527,7 +520,7 @@ export class AdminPatientService {
       address: p.address,
       addressBN: p.addressBN,
       isActive: p.isActive,
-      createdByType: p.createdByType,
+      createdByType: p.creatorType as ActorType,
       doctors,
       createdAt: p.createdAt,
       updatedAt: p.updatedAt,

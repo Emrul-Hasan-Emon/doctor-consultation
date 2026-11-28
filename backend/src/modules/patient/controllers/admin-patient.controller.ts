@@ -1,3 +1,4 @@
+import { AdminGuard } from '../../auth/guards/admin.guard';
 import {
   Body,
   Controller,
@@ -10,6 +11,7 @@ import {
   Post,
   Put,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -19,12 +21,10 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { Actor } from '../../../common/decorators/actor.decorator';
-import { Roles } from '../../../common/decorators/roles.decorator';
-import { ApiPaginatedResponse } from '../../../common/dto/paginated';
-import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
-import type { AuthActor } from '../../../common/types/auth-actor';
-import { UserType } from '../../../database/enums';
+import { Actor } from '../../auth/decorators/actor.decorator';
+import { ApiPaginatedResponse } from '../../shared/dto/paginated';
+import { PaginationQueryDto } from '../../shared/dto/pagination-query.dto';
+import type { AuthActor } from '../../auth/types/auth-actor';
 import {
   AddPatientDoctorDto,
   CreatePatientDto,
@@ -38,7 +38,7 @@ import { AdminPatientService } from '../services/admin-patient.service';
 
 @ApiTags('Admin / Patient')
 @ApiBearerAuth()
-@Roles(UserType.ADMIN)
+@UseGuards(AdminGuard)
 @Controller('api/admin/patient')
 export class AdminPatientController {
   constructor(private readonly service: AdminPatientService) {}
