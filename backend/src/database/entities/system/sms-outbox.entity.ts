@@ -1,6 +1,6 @@
 import { Column, Entity, Index } from 'typeorm';
-import { AppBaseEntity } from './base/app-base.entity';
-import { SmsStatus } from '../enums';
+import { AppBaseEntity } from '../base/app-base.entity';
+import { SmsStatus } from '../../enums';
 
 /**
  * Outbox for SMS. Requests write a row in their transaction; a worker sends.
