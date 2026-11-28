@@ -7,13 +7,13 @@ import {
   OneToMany,
 } from 'typeorm';
 import type { Relation } from 'typeorm';
-import { AppBaseEntity } from './base/app-base.entity';
-import { DiagnosisStatus } from '../enums';
-import { Appointment } from './appointment.entity';
-import { Doctor } from './doctor.entity';
+import { AppBaseEntity } from '../base/app-base.entity';
+import { DiagnosisStatus } from '../../enums';
+import { Appointment } from '../appointment/appointment.entity';
+import { Doctor } from '../doctor/doctor.entity';
 import { DiagnosisItem } from './diagnosis-item.entity';
 import { DiagnosisMedicine } from './diagnosis-medicine.entity';
-import type { MealInstruction } from '../interfaces/prescription';
+import type { MealInstruction } from '../../interfaces/prescription';
 
 /**
  * The prescription header. One per appointment. Created as an empty draft,
