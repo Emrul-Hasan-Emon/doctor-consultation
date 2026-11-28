@@ -1,3 +1,4 @@
+import { AdminGuard } from '../../auth/guards/admin.guard';
 import {
   Body,
   Controller,
@@ -8,6 +9,7 @@ import {
   ParseIntPipe,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -17,10 +19,8 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { Actor } from '../../../common/decorators/actor.decorator';
-import { Roles } from '../../../common/decorators/roles.decorator';
-import type { AuthActor } from '../../../common/types/auth-actor';
-import { UserType } from '../../../database/enums';
+import { Actor } from '../../auth/decorators/actor.decorator';
+import type { AuthActor } from '../../auth/types/auth-actor';
 import { CreateOffDateDto } from '../dtos/create-off-date.dto';
 import {
   DailyScheduleQueryDto,
@@ -36,7 +36,7 @@ import { AdminScheduleService } from '../services/admin-schedule.service';
 
 @ApiTags('Admin / Schedule')
 @ApiBearerAuth()
-@Roles(UserType.ADMIN)
+@UseGuards(AdminGuard)
 @Controller('api/admin/schedule')
 export class AdminScheduleController {
   constructor(private readonly service: AdminScheduleService) {}

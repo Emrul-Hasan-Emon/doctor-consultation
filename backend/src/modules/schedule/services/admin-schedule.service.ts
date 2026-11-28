@@ -5,17 +5,24 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Brackets, In } from 'typeorm';
-import { AuditService } from '../../../common/audit/audit.service';
-import type { AuthActor } from '../../../common/types/auth-actor';
-import { isValidDate, todayDhaka, weekdayOf } from '../../../common/utils/date';
-import { escapeLike } from '../../../common/utils/like';
+import { AuditService } from '../../shared/audit/audit.service';
+import type { AuthActor } from '../../auth/types/auth-actor';
+import { isValidDate, todayDhaka, weekdayOf } from '../../shared/utils/date';
+import { refLookup } from '../../shared/utils/id-list';
+import { escapeLike } from '../../shared/utils/like';
 import { DatabaseService } from '../../../database/database.service';
 import {
   Appointment,
   AppointmentStatusLog,
+  Doctor,
   DoctorOffDate,
+  Speciality,
 } from '../../../database/entities';
-import { ActorType, AppointmentStatus } from '../../../database/enums';
+import {
+  ActorType,
+  AppointmentStatus,
+  DoctorStatus,
+} from '../../../database/enums';
 import { ChamberScheduleService } from '../../chamber/services/chamber-schedule.service';
 import { CreateOffDateDto } from '../dtos/create-off-date.dto';
 import {
@@ -59,23 +66,25 @@ export class AdminScheduleService {
       .createQueryBuilder('day')
       .innerJoinAndSelect('day.chamber', 'c')
       .innerJoinAndSelect('c.doctor', 'd')
-      .leftJoinAndSelect('d.speciality', 'sp')
       .leftJoinAndSelect('c.hospital', 'h')
       .leftJoinAndSelect('day.turns', 't', 't.isActive = true')
       .where('day.weekday = :weekday', { weekday })
       .andWhere('c.isActive = true')
-      .andWhere('d.isActive = true')
+      .andWhere('d.isActive = true AND d.status = :approved', {
+        approved: DoctorStatus.APPROVED,
+      })
       .andWhere('(day.isOff = true OR t.id IS NOT NULL)');
     const offQb = this.db.doctorOffDateRepository
       .createQueryBuilder('o')
       .innerJoinAndSelect('o.doctor', 'd')
-      .leftJoinAndSelect('d.speciality', 'sp')
       .where('o.date = :date', { date: query.date })
-      .andWhere('d.isActive = true');
+      .andWhere('d.isActive = true AND d.status = :approved', {
+        approved: DoctorStatus.APPROVED,
+      });
     for (const qb of [dayQb, offQb]) {
       if (query.doctorId) qb.andWhere('d.id = :doctorId', query);
       if (query.specialityId) {
-        qb.andWhere('d.specialityId = :specialityId', query);
+        qb.andWhere('d.specialityIds @> ARRAY[:specialityId]::int[]', query);
       }
       if (query.search) {
         qb.andWhere(
@@ -108,12 +117,20 @@ export class AdminScheduleService {
       bookedRows.map((r) => [Number(r.turnId), Number(r.booked)]),
     );
 
+    const specialities = await refLookup(
+      this.db.manager,
+      Speciality,
+      [
+        ...days.map((d) => d.chamber.doctor),
+        ...offDates.map((o) => o.doctor),
+      ].flatMap((d) => d.specialityIds.slice(0, 1)),
+    );
     const doctors = new Map<number, DailyDoctorDto>();
     const ensure = (d: {
       id: number;
       name: string;
       nameBN: string | null;
-      speciality: { id: number; name: string; nameBN: string | null } | null;
+      specialityIds: number[];
     }): DailyDoctorDto => {
       let entry = doctors.get(d.id);
       if (!entry) {
@@ -122,13 +139,8 @@ export class AdminScheduleService {
             id: d.id,
             name: d.name,
             nameBN: d.nameBN,
-            speciality: d.speciality
-              ? {
-                  id: d.speciality.id,
-                  name: d.speciality.name,
-                  nameBN: d.speciality.nameBN,
-                }
-              : null,
+            // The primary speciality.
+            speciality: specialities(d.specialityIds)[0] ?? null,
           },
           offDate: null,
           chambers: [],
@@ -148,7 +160,7 @@ export class AdminScheduleService {
           turnId: t.id,
           startTime: t.startTime,
           endTime: t.endTime,
-          fee: t.fee,
+          fee: c.fee,
           slotDurationMinutes: t.slotDurationMinutes,
           capacity,
           booked: count,
@@ -252,6 +264,11 @@ export class AdminScheduleService {
     await this.getDoctor(doctorId);
 
     return this.db.transaction(async (manager) => {
+      // Excludes bookings (they share-lock the doctor) until this commits.
+      await manager.getRepository(Doctor).findOne({
+        where: { id: doctorId },
+        lock: { mode: 'pessimistic_write' },
+      });
       const offRepo = manager.getRepository(DoctorOffDate);
       if (await offRepo.existsBy({ doctorId, date: dto.date })) {
         throw new ConflictException('Doctor is already off on this date');
