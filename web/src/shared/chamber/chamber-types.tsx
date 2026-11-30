@@ -1,5 +1,5 @@
 import { Badge } from "@/shared/ui/badge";
-import type { ChamberType } from "@/apps/admin/lib/types";
+import type { ChamberType } from "@/shared/lib/types";
 
 export const CHAMBER_TYPES = {
   HOSPITAL: {

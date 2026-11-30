@@ -1,5 +1,5 @@
 import { Badge, type Tone } from "@/shared/ui/badge";
-import type { AppointmentStatus } from "@/apps/admin/lib/types";
+import type { AppointmentStatus } from "@/shared/lib/types";
 
 export const STATUS_LABEL: Record<AppointmentStatus, string> = {
   SCHEDULED: "Scheduled",

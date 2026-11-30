@@ -1,12 +1,22 @@
 /** Mirrors docs/api/admin-api-contract.md. Keep in sync with the backend. */
-import type { Ref } from "@/shared/lib/types";
+import type { AppointmentStatus, ChamberType, Ref } from "@/shared/lib/types";
 
-export type { PageMeta, Paginated, Ref } from "@/shared/lib/types";
+export type {
+  Chamber,
+  ChamberDay,
+  DoctorScheduleOverview,
+  OffDate,
+  Turn,
+} from "@/shared/chamber/types";
+export type {
+  AppointmentStatus,
+  ChamberType,
+  PageMeta,
+  Paginated,
+  Ref,
+} from "@/shared/lib/types";
 
 export type PrescriptionType = "GENERAL" | "NUTRITIONIST" | "OTHER";
-export type ChamberType = "SELF" | "HOSPITAL" | "ONLINE";
-export type AppointmentStatus =
-  "SCHEDULED" | "CANCELLED" | "COMPLETED" | "NO_SHOW";
 export type ActorType = "ADMIN" | "DOCTOR" | "DOCTOR_STAFF" | "PATIENT";
 
 export interface AdminMe {
@@ -238,23 +248,6 @@ export interface PatientDoctorLink {
   linkedAt: string;
 }
 
-export interface Turn {
-  id?: number;
-  startTime: string;
-  endTime: string;
-  maxPatients: number;
-  slotDurationMinutes?: number;
-  isActive?: boolean;
-  sortOrder?: number;
-  slotCapacity?: number;
-}
-
-export interface ChamberDay {
-  weekday: number;
-  isOff: boolean;
-  turns: Turn[];
-}
-
 export interface ChamberListItem {
   id: number;
   name: string | null;
@@ -269,39 +262,6 @@ export interface ChamberListItem {
   followupFee: number;
   isActive: boolean;
   openDays: number[];
-}
-
-export interface Chamber {
-  id: number;
-  doctorId: number;
-  doctor: Ref;
-  name: string | null;
-  nameBN: string | null;
-  chamberType: ChamberType;
-  hospitalId: number | null;
-  hospital: Ref | null;
-  divisionId: number | null;
-  districtId: number | null;
-  division: Ref | null;
-  district: Ref | null;
-  address: string | null;
-  fee: number;
-  followupFee: number;
-  addressBN: string | null;
-  description: string | null;
-  descriptionBN: string | null;
-  advanceBookingDays: number;
-  isActive: boolean;
-  days: ChamberDay[];
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface OffDate {
-  id: number;
-  date: string;
-  reason: string | null;
-  reasonBN: string | null;
 }
 
 export interface TurnAvailability {
@@ -340,12 +300,6 @@ export interface DailySchedule {
   date: string;
   weekday: number;
   doctors: DailyDoctor[];
-}
-
-export interface DoctorScheduleOverview {
-  doctor: Ref & { consultationDurationMinutes: number };
-  chambers: Chamber[];
-  offDates: OffDate[];
 }
 
 export type ClosedReason =

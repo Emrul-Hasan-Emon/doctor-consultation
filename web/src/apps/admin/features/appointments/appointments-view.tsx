@@ -29,12 +29,9 @@ import type {
   AppointmentStatus,
   Paginated,
 } from "@/apps/admin/lib/types";
-import { ChamberTypeBadge } from "@/apps/admin/features/chambers/chamber-types";
+import { ChamberTypeBadge } from "@/shared/chamber/chamber-types";
 import { chamberLabel, fetchDoctorOptions } from "./shared";
-import {
-  STATUS_LABEL,
-  StatusBadge,
-} from "@/apps/admin/components/status-badge";
+import { STATUS_LABEL, StatusBadge } from "@/shared/ui/status-badge";
 
 const LIMIT = 20;
 

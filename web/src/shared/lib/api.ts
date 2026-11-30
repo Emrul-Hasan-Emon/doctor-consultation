@@ -29,6 +29,9 @@ interface Options {
   signal?: AbortSignal;
 }
 
+/** A portal's `api` function, for screens shared between portals. */
+export type Api = ReturnType<typeof createApi>["api"];
+
 /**
  * A portal's client for the backend, through its own same-origin proxy.
  * `basePath` is that proxy, `loginPath` is where a lost session goes.

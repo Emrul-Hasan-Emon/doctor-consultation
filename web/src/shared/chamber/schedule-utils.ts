@@ -1,5 +1,5 @@
 import { toInputTime, WEEKDAYS } from "@/shared/lib/format";
-import type { Chamber, ChamberDay } from "@/apps/admin/lib/types";
+import type { Chamber, ChamberDay } from "@/shared/chamber/types";
 
 /** Editable (string based) copy of a turn. `id` is kept for existing turns. */
 export interface TurnDraft {

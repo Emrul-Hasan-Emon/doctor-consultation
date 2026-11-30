@@ -15,7 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Person } from "@/shared/ui/avatar";
-import { StatusBadge } from "@/apps/admin/components/status-badge";
+import { StatusBadge } from "@/shared/ui/status-badge";
 import { Card, CardBody, CardHeader } from "@/shared/ui/card";
 import { DataTable, type Column } from "@/shared/ui/data-table";
 import { api, errorMessage } from "@/apps/admin/lib/api";

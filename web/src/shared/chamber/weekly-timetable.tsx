@@ -1,11 +1,18 @@
 import Link from "next/link";
 import { cn } from "@/shared/lib/cn";
 import { formatTime, WEEKDAYS } from "@/shared/lib/format";
-import type { Chamber } from "@/apps/admin/lib/types";
+import type { Chamber } from "@/shared/chamber/types";
 import { CHAMBER_TYPES, ChamberTypeBadge } from "./chamber-types";
 
 /** A doctor's whole week: every chamber and online hours on one grid. */
-export function WeeklyTimetable({ chambers }: { chambers: Chamber[] }) {
+export function WeeklyTimetable({
+  chambers,
+  editHref,
+}: {
+  chambers: Chamber[];
+  /** Where a block leads. */
+  editHref: (chamberId: number) => string;
+}) {
   const active = chambers.filter((c) => c.isActive);
   return (
     <div className="flex flex-col gap-4">
@@ -37,7 +44,7 @@ export function WeeklyTimetable({ chambers }: { chambers: Chamber[] }) {
                   {blocks.map(({ chamber, turn }) => (
                     <Link
                       key={`${chamber.id}-${turn.id}`}
-                      href={`/admin/chambers/${chamber.id}/edit`}
+                      href={editHref(chamber.id)}
                       className={cn(
                         "rounded-md border px-3 py-1.5 text-xs transition-shadow hover:shadow-card",
                         CHAMBER_TYPES[chamber.chamberType].block,

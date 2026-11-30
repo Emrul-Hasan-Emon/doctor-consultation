@@ -7,7 +7,7 @@ import { Card, CardHeader } from "@/shared/ui/card";
 import { DataTable, type Column } from "@/shared/ui/data-table";
 import { Pagination } from "@/shared/ui/pagination";
 import { ActiveBadge } from "@/shared/ui/badge";
-import { ChamberTypeBadge } from "@/apps/admin/features/chambers/chamber-types";
+import { ChamberTypeBadge } from "@/shared/chamber/chamber-types";
 import { Button } from "@/shared/ui/button";
 import { api, errorMessage } from "@/apps/admin/lib/api";
 import { bilingual, formatMoney, weekdayName } from "@/shared/lib/format";

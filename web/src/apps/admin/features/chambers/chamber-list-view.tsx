@@ -16,7 +16,7 @@ import { AsyncSelect, type Option } from "@/shared/forms/async-select";
 import { useDivisions } from "@/apps/admin/components/select-options";
 import { api, errorMessage } from "@/apps/admin/lib/api";
 import { bilingual, formatMoney, WEEKDAYS } from "@/shared/lib/format";
-import { ChamberTypeBadge } from "@/apps/admin/features/chambers/chamber-types";
+import { ChamberTypeBadge } from "@/shared/chamber/chamber-types";
 import { useListParams } from "@/shared/lib/use-list-params";
 import type {
   ChamberListItem,

@@ -6,7 +6,7 @@ import { Modal } from "@/shared/ui/modal";
 import { Spinner } from "@/shared/ui/spinner";
 import { ErrorState } from "@/shared/ui/empty-state";
 import { Badge } from "@/shared/ui/badge";
-import { StatusBadge } from "@/apps/admin/components/status-badge";
+import { StatusBadge } from "@/shared/ui/status-badge";
 import { api, errorMessage } from "@/apps/admin/lib/api";
 import { formatTime } from "@/shared/lib/format";
 import type { SlotInfo } from "@/apps/admin/lib/types";

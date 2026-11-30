@@ -22,7 +22,7 @@ import {
   weekdayName,
 } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/cn";
-import { ChamberTypeBadge } from "@/apps/admin/features/chambers/chamber-types";
+import { ChamberTypeBadge } from "@/shared/chamber/chamber-types";
 import { useListParams } from "@/shared/lib/use-list-params";
 import type {
   DailyDoctor,
