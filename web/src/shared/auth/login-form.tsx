@@ -6,7 +6,14 @@ import { Button } from "@/shared/ui/button";
 import { Field } from "@/shared/ui/field";
 import { Input } from "@/shared/ui/input";
 
-export function LoginForm() {
+export interface LoginTarget {
+  /** The portal's own login route, e.g. `/admin/api/auth/login`. */
+  endpoint: string;
+  /** The portal's prefix. Sign-in only leads to pages under it. */
+  home: string;
+}
+
+export function LoginForm({ endpoint, home }: LoginTarget) {
   const router = useRouter();
   const next = useSearchParams().get("next");
   const [error, setError] = useState<string | null>(null);
@@ -17,7 +24,7 @@ export function LoginForm() {
     setLoading(true);
     setError(null);
     const form = new FormData(e.currentTarget);
-    const res = await fetch("/admin/api/auth/login", {
+    const res = await fetch(endpoint, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -26,8 +33,12 @@ export function LoginForm() {
       }),
     });
     if (res.ok) {
-      // Only follow same-site admin paths.
-      router.replace(next && next.startsWith("/admin") ? next : "/admin");
+      const within =
+        next &&
+        (next === home ||
+          next.startsWith(`${home}/`) ||
+          next.startsWith(`${home}?`));
+      router.replace(within ? next : home);
       return;
     }
     const body = await res.json().catch(() => null);
