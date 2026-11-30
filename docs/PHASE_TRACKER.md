@@ -4,7 +4,7 @@ Single source of truth for progress. Tick a box only when the work is done **and
 Each phase has a detail file in [`phases/`](phases/) describing what was done and how.
 Update both in the same change.
 
-Last updated: 2026-10-08
+Last updated: 2026-12-01
 
 ## Overview
 
@@ -17,12 +17,12 @@ Last updated: 2026-10-08
 | 4 | Appointment booking engine | 6 / 8 | 75% | [phase-04](phases/phase-04-appointment-engine.md) |
 | 5 | Prescription | 1 / 9 | 11% | [phase-05](phases/phase-05-prescription.md) |
 | 6 | Admin portal (web) | 10 / 10 | 100% | [phase-06](phases/phase-06-admin-portal.md) |
-| 7 | Doctor web portal | 0 / 9 | 0% | [phase-07](phases/phase-07-doctor-web.md) |
+| 7 | Doctor web portal | 4 / 9 | 44% | [phase-07](phases/phase-07-doctor-web.md) |
 | 8 | Doctor app (Flutter) | 0 / 11 | 0% | [phase-08](phases/phase-08-doctor-app.md) |
 | 9 | Patient app (Flutter) | 0 / 8 | 0% | [phase-09](phases/phase-09-patient-app.md) |
 | 10 | Hardening and release | 0 / 7 | 0% | [phase-10](phases/phase-10-hardening-and-release.md) |
 
-Overall: 56 / 109 tasks (51%). Backend admin API and the whole admin portal are done and verified in a browser. Doctor, staff and patient actors, prescription and the mobile apps remain.
+Overall: 60 / 109 tasks (55%). Backend admin API and the whole admin portal are done and verified in a browser. The doctor portal has sign-in, dashboard, appointments, patients, chambers and schedule. Staff and patient actors, the rest of the doctor portal, prescription and the mobile apps remain.
 
 ---
 
@@ -62,7 +62,7 @@ Overall: 56 / 109 tasks (51%). Backend admin API and the whole admin portal are 
 - [x] 2.1 Config and env validation (`JWT_SECRET` length check)
 - [x] 2.2 Validation pipe (whitelist, forbid unknown), DB error filter (unique, FK, check to 409/400), pagination shape, Swagger at `/api/docs`
 - [x] 2.3 Auth: admin login, refresh with rotation, logout, me; lockout after 5 failures; rate limits
-- [ ] 2.4 Auth: doctor login, refresh, password reset
+- [ ] 2.4 Auth: doctor login, refresh, password reset (login and refresh done; reset pending)
 - [ ] 2.5 Auth: doctor-staff login
 - [ ] 2.6 Auth: patient lookup, OTP, login with doctor selection
 - [x] 2.7 Guards: JWT guard with revocation check, fail-closed roles guard, actor carries `doctorId` (own, staff's doctor, or patient's selected doctor)
@@ -84,7 +84,7 @@ Overall: 56 / 109 tasks (51%). Backend admin API and the whole admin portal are 
 - [x] 3.6 Schedule overview for one doctor
 - [x] 3.7 Admin daily schedule view with occupancy
 - [x] 3.8 Turn edit rules when bookings exist
-- [ ] 3.9 Doctor and staff routes for own chambers, schedule and off-dates (reuse the shared chamber service)
+- [ ] 3.9 Doctor and staff routes for own chambers, schedule and off-dates (doctor done; staff sign-in pending)
 
 
 ## Phase 4: Appointment booking engine (75%)
@@ -94,7 +94,7 @@ Overall: 56 / 109 tasks (51%). Backend admin API and the whole admin portal are 
 - [x] 4.3 Booking in one transaction with a turn row lock and capacity check
 - [x] 4.4 Booking rules (doctor link, open day, off-date, window, past, one live booking per patient per turn)
 - [x] 4.5 Cancel and status transitions with status log
-- [ ] 4.6 Per-actor listing: admin done, doctor and patient pending
+- [ ] 4.6 Per-actor listing: admin and doctor done, patient pending
 - [x] 4.7 Concurrency test: 10 parallel bookings of the last slot, one wins
 - [ ] 4.8 Asia/Dhaka boundary tests (midnight, `nowMinutesDhaka`)
 
@@ -127,13 +127,13 @@ Overall: 56 / 109 tasks (51%). Backend admin API and the whole admin portal are 
 
 ## Phase 7: Doctor web portal (0%)
 
-- [ ] 7.1 Auth (doctor and staff), route protection under `/doctor`
+- [ ] 7.1 Auth (doctor and staff), route protection under `/doctor` (doctor, protection and dashboard done; staff pending)
 - [ ] 7.2 Profile and signature
-- [ ] 7.3 Patients: create, list, read-only details
-- [ ] 7.4 Chambers and turns
-- [ ] 7.5 Schedule and off-dates
+- [x] 7.3 Patients: create, list, read-only details
+- [x] 7.4 Chambers and turns
+- [x] 7.5 Schedule and off-dates
 - [ ] 7.6 Staff management
-- [ ] 7.7 Appointments list and details
+- [x] 7.7 Appointments list and details
 - [ ] 7.8 Prescription editor
 - [ ] 7.9 Prescription view, PDF, send
 

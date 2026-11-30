@@ -1,6 +1,6 @@
 # Phase 2: Backend core
 
-Status: admin part done. Doctor, staff and patient actors pending.
+Status: admin part done. Doctor sign-in done; the rest of the doctor, staff and patient actors pending.
 
 ## Goal
 Auth, guards and the shared master data and people modules, implemented per actor.
@@ -29,6 +29,8 @@ Built for the admin actor. Doctor, staff and patient login and routes are the re
 - **Admin modules**, each with its own controller and service per the actor convention: location, speciality, hospital, doctor, doctor-staff, patient. Every write is audited, and acting on behalf of a doctor records `onBehalfOfDoctorId`.
 - **Patients:** at least one active doctor is enforced in the service. Removing a doctor link deactivates it. Deleting a patient soft-deletes the patient and account, refused while future appointments exist. A deleted patient's mobile can be registered again.
 - **Swagger** at `/api/docs`, generated from the DTOs by the Nest plugin. Contract: `docs/api/admin-api-contract.md`.
+
+- **Doctor sign-in** (`/api/auth/doctor`): the same core as admin. The first doctor routes are the profile and the dashboard summary, guarded by `DoctorPortalGuard` and scoped to the doctor id in the token.
 
 ### Verified
 End-to-end through HTTP against PostgreSQL: create hospital, doctor, staff, patient, chamber, booking, duplicate refused (409), cancel, summary, 401 without token. 55 unit tests.

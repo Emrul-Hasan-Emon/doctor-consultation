@@ -1,6 +1,6 @@
 # Phase 7: Doctor web portal
 
-Status: not started. Route skeleton exists.
+Status: in progress. Sign-in, dashboard, appointments, patients, chambers and schedule are done.
 
 ## Goal
 Doctors and doctor staff use the same features as the Doctor app from a browser.
@@ -14,4 +14,18 @@ Doctors and doctor staff use the same features as the Doctor app from a browser.
 - Do the doctor web portal before the Flutter doctor app, so the API contract is proven first.
 
 ## Done
-Skeleton pages and sidebar: dashboard, patients, patient details, appointments, appointment details, prescribe, prescription, chambers, schedule, staff, medicines, profile, login.
+- Sign-in with mobile or email, its own session (cookies limited to `/doctor`), route gate and `/doctor/api` proxy. Routes: [doctor API](../api/doctor-api-contract.md).
+- Layout with a sidebar badge for the visits still to be seen today.
+- Dashboard: today and next 7 days, completed visits, patients, chambers, today's appointments and the next five.
+- The sign-in screen and sidebar layout are shared with admin (`shared/auth`, `shared/layout`).
+- Verified over HTTP on a copy of the database (28 checks: roles kept apart, own data only, token rotation, suspension ends a session) and in the browser.
+- Appointments: Today, Upcoming, Past and All tabs with search and status filters; detail with history; complete, no-show and cancel; booking own patients.
+- Patients: list with search, add, read-only details with their appointments with this doctor.
+- Their routes were checked on a copy of the database (39 checks, mostly that one doctor cannot reach another's data). In the browser: booking and cancelling, the patient list and details, and the refused duplicate patient. Marking completed or no-show was checked over the API only.
+- Chambers and online consultation: list, create, edit, delete, fees, and the weekly turn editor with overlap warnings. Schedule: the whole week on one view, days off.
+- The chamber editor, weekly view and days-off card are shared with admin (`shared/chamber`).
+- Their routes were checked on a copy of the database (33 checks). In the browser: the lists, saving the online hours unchanged, adding and removing a day off, and the overlap warning. Creating and deleting a chamber was checked over the API only.
+- The other screens are placeholders. The reference portal for ideas is `shukhee-doctor-web`.
+
+## Next
+The prescription editor. Staff, medicines and profile screens are also open.

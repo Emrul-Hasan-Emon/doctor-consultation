@@ -23,8 +23,7 @@ session handling and formatting. It knows nothing about any portal.
 - `proxy.ts` only passes a request to the gate of its portal. Next allows one
   proxy per project.
 
-Doctor and patient have no sign-in yet, so their pages are placeholders and are
-not protected.
+Patient has no sign-in yet, so its page is a placeholder and is not protected.
 
 ## Moving a portal out
 

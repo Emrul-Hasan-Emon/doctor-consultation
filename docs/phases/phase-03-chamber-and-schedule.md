@@ -30,3 +30,7 @@ Two admins saving the same schedule at the same moment (row locks are in place, 
 
 ## Later changes: online consultation
 Online hours are a chamber of type `ONLINE`, so booking, slots and off-dates work as for physical chambers. Fees moved from turns to chambers. Overlap across a doctor's chambers is rejected, with one advisory lock per doctor so two saves cannot both pass. Not built: the video call, payment, and doctor-side screens.
+
+## Doctor routes
+
+Doctors now manage their own chambers, weekly hours and days off. The write rules moved into `chamber-common.service.ts` and `schedule-common.service.ts`, used by both admin and doctor.
