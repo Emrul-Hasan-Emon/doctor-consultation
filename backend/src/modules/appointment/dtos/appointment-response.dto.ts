@@ -114,6 +114,29 @@ export class AppointmentSummaryDto {
   recent: AppointmentListItemDto[];
 }
 
+/** The doctor dashboard: only the signed in doctor's own numbers. */
+export class DoctorSummaryDto {
+  @ApiProperty() patients: number;
+  @ApiProperty({ description: 'Active chambers, online included' })
+  chambers: number;
+  @ApiProperty() completedTotal: number;
+  @ApiProperty({ type: AppointmentTodayDto }) today: AppointmentTodayDto;
+  @ApiProperty({
+    description: 'SCHEDULED appointments from tomorrow to +7 days',
+  })
+  next7Days: number;
+  @ApiProperty({
+    type: [AppointmentListItemDto],
+    description: "Today's appointments in time order",
+  })
+  appointments: AppointmentListItemDto[];
+  @ApiProperty({
+    type: [AppointmentListItemDto],
+    description: 'The next five SCHEDULED appointments after today',
+  })
+  upcoming: AppointmentListItemDto[];
+}
+
 export class AvailabilityTurnDto {
   @ApiProperty() turnId: number;
   @ApiProperty({ example: '10:00:00' }) startTime: string;

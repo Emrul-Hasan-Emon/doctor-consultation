@@ -1,7 +1,177 @@
 import { Injectable } from '@nestjs/common';
+import { Between, IsNull } from 'typeorm';
+import type { AuthActor } from '../../auth/types/auth-actor';
 import { DatabaseService } from '../../../database/database.service';
+import {
+  ActorType,
+  AppointmentStatus,
+  UserType,
+} from '../../../database/enums';
+import { Paginated } from '../../shared/dto/paginated';
+import { addDays, todayDhaka } from '../../shared/utils/date';
+import {
+  CancelAppointmentDto,
+  UpdateAppointmentStatusDto,
+} from '../dtos/appointment-body.dto';
+import {
+  AppointmentDetailDto,
+  AppointmentListItemDto,
+  AvailabilityDto,
+  DoctorSummaryDto,
+} from '../dtos/appointment-response.dto';
+import {
+  DoctorAppointmentListQueryDto,
+  DoctorAvailabilityQueryDto,
+  DoctorBookAppointmentDto,
+} from '../dtos/doctor-appointment.dto';
+import { AppointmentAvailabilityService } from './appointment-availability.service';
+import {
+  AppointmentBookingService,
+  BookingActor,
+} from './appointment-booking.service';
+import {
+  AppointmentCommonService,
+  toListItem,
+} from './appointment-common.service';
 
+/** The doctor, or a member of staff acting for them. */
+const toActor = (actor: AuthActor): BookingActor => ({
+  type:
+    actor.type === UserType.DOCTOR_STAFF
+      ? ActorType.DOCTOR_STAFF
+      : ActorType.DOCTOR,
+  id: actor.profileId,
+});
+
+/** Every read and write here is limited to `doctorId`, taken from the token. */
 @Injectable()
 export class DoctorAppointmentService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly common: AppointmentCommonService,
+    private readonly availability: AppointmentAvailabilityService,
+    private readonly booking: AppointmentBookingService,
+  ) {}
+
+  list(
+    doctorId: number,
+    { order, ...query }: DoctorAppointmentListQueryDto,
+  ): Promise<Paginated<AppointmentListItemDto>> {
+    return this.common.list(
+      { ...query, doctorId },
+      order === 'asc' ? 'ASC' : 'DESC',
+    );
+  }
+
+  get(doctorId: number, id: number): Promise<AppointmentDetailDto> {
+    return this.common.get(id, doctorId);
+  }
+
+  getAvailability(
+    doctorId: number,
+    query: DoctorAvailabilityQueryDto,
+  ): Promise<AvailabilityDto> {
+    return this.availability.availability({ ...query, doctorId });
+  }
+
+  async book(
+    actor: AuthActor,
+    doctorId: number,
+    dto: DoctorBookAppointmentDto,
+  ): Promise<AppointmentDetailDto> {
+    const id = await this.booking.book(
+      toActor(actor),
+      { ...dto, doctorId },
+      { restrictToDoctorId: doctorId },
+    );
+    return this.common.get(id, doctorId);
+  }
+
+  async cancel(
+    actor: AuthActor,
+    doctorId: number,
+    id: number,
+    dto: CancelAppointmentDto,
+  ): Promise<AppointmentDetailDto> {
+    await this.booking.cancel(toActor(actor), id, dto.reason ?? null, {
+      restrictToDoctorId: doctorId,
+    });
+    return this.common.get(id, doctorId);
+  }
+
+  async changeStatus(
+    actor: AuthActor,
+    doctorId: number,
+    id: number,
+    dto: UpdateAppointmentStatusDto,
+  ): Promise<AppointmentDetailDto> {
+    await this.booking.changeStatus(toActor(actor), id, dto.status, {
+      restrictToDoctorId: doctorId,
+    });
+    return this.common.get(id, doctorId);
+  }
+
+  async summary(doctorId: number): Promise<DoctorSummaryDto> {
+    const today = todayDhaka();
+    const repo = this.db.appointmentRepository;
+    const [
+      patients,
+      chambers,
+      completedTotal,
+      counts,
+      next7Days,
+      appointments,
+      upcoming,
+    ] = await Promise.all([
+      this.db.doctorPatientRepository.count({
+        where: {
+          doctorId,
+          isActive: true,
+          patient: { isActive: true, deletedAt: IsNull() },
+        },
+      }),
+      this.db.chamberRepository.count({
+        where: { doctorId, isActive: true },
+      }),
+      repo.count({
+        where: { doctorId, status: AppointmentStatus.COMPLETED },
+      }),
+      this.common.countsForDate(today, doctorId),
+      repo.count({
+        where: {
+          doctorId,
+          status: AppointmentStatus.SCHEDULED,
+          appointmentDate: Between(addDays(today, 1), addDays(today, 7)),
+        },
+      }),
+      this.common
+        .baseQuery()
+        .andWhere('a.doctorId = :doctorId', { doctorId })
+        .andWhere('a.appointmentDate = :today', { today })
+        .orderBy('a.slotStartTime', 'ASC')
+        .addOrderBy('a.id', 'ASC')
+        .getMany(),
+      this.common
+        .baseQuery()
+        .andWhere('a.doctorId = :doctorId', { doctorId })
+        .andWhere('a.appointmentDate > :today', { today })
+        .andWhere('a.status = :status', {
+          status: AppointmentStatus.SCHEDULED,
+        })
+        .orderBy('a.appointmentDate', 'ASC')
+        .addOrderBy('a.slotStartTime', 'ASC')
+        .addOrderBy('a.id', 'ASC')
+        .take(5)
+        .getMany(),
+    ]);
+    return {
+      patients,
+      chambers,
+      completedTotal,
+      today: counts,
+      next7Days,
+      appointments: appointments.map(toListItem),
+      upcoming: upcoming.map(toListItem),
+    };
+  }
 }
