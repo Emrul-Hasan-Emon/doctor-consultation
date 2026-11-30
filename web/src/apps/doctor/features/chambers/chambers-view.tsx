@@ -1,0 +1,93 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { Plus, Video } from "lucide-react";
+import { ChamberTypeBadge } from "@/shared/chamber/chamber-types";
+import type { Chamber } from "@/shared/chamber/types";
+import { ActiveBadge } from "@/shared/ui/badge";
+import { Button } from "@/shared/ui/button";
+import { Card } from "@/shared/ui/card";
+import { DataTable, type Column } from "@/shared/ui/data-table";
+import { PageHeader } from "@/shared/ui/page-header";
+import { chamberLabel } from "@/shared/lib/chamber";
+import { formatMoney, WEEKDAYS } from "@/shared/lib/format";
+import { api, errorMessage } from "@/apps/doctor/lib/api";
+
+const openDays = (c: Chamber) =>
+  WEEKDAYS.filter((w) => {
+    const day = c.days.find((d) => d.weekday === w.value);
+    return day && !day.isOff && day.turns.some((t) => t.isActive !== false);
+  })
+    .map((w) => w.en.slice(0, 3))
+    .join(", ");
+
+const columns: Column<Chamber>[] = [
+  {
+    header: "Chamber",
+    cell: (c) => (
+      <Link href={`/doctor/chambers/${c.id}/edit`} className="block">
+        <span className="block font-semibold text-zinc-900">
+          {chamberLabel(c)}
+        </span>
+        <span className="block text-xs text-zinc-500">
+          {c.chamberType === "HOSPITAL" ? c.hospital?.name : c.address}
+        </span>
+      </Link>
+    ),
+  },
+  { header: "Type", cell: (c) => <ChamberTypeBadge type={c.chamberType} /> },
+  { header: "Fee", cell: (c) => formatMoney(c.fee) },
+  { header: "Follow-up", cell: (c) => formatMoney(c.followupFee) },
+  { header: "Open days", cell: (c) => openDays(c) || "No hours yet" },
+  { header: "Status", cell: (c) => <ActiveBadge active={c.isActive} /> },
+];
+
+export function ChambersView() {
+  const router = useRouter();
+  const { data, error, isLoading, refetch } = useQuery({
+    queryKey: ["chambers"],
+    queryFn: () => api<Chamber[]>("doctor/chamber"),
+  });
+  const hasOnline = data?.some((c) => c.chamberType === "ONLINE");
+
+  return (
+    <>
+      <PageHeader
+        title="Chambers"
+        description="Where you see patients, with the hours and fees of each."
+        actions={
+          <>
+            {data && !hasOnline && (
+              <Link href="/doctor/chambers/new?type=ONLINE">
+                <Button variant="secondary">
+                  <Video className="size-4" aria-hidden />
+                  Add online consultation
+                </Button>
+              </Link>
+            )}
+            <Link href="/doctor/chambers/new">
+              <Button>
+                <Plus className="size-4" aria-hidden />
+                Add chamber
+              </Button>
+            </Link>
+          </>
+        }
+      />
+      <Card className="overflow-hidden">
+        <DataTable
+          columns={columns}
+          rows={data}
+          rowKey={(c) => c.id}
+          loading={isLoading}
+          error={error ? errorMessage(error) : null}
+          onRetry={() => refetch()}
+          empty={{ title: "No chambers yet" }}
+          onRowClick={(c) => router.push(`/doctor/chambers/${c.id}/edit`)}
+        />
+      </Card>
+    </>
+  );
+}
