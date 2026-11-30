@@ -1,0 +1,126 @@
+"use client";
+
+import Link from "next/link";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { CalendarPlus } from "lucide-react";
+import { Button } from "@/shared/ui/button";
+import { Card } from "@/shared/ui/card";
+import { Input, Select } from "@/shared/ui/input";
+import { PageHeader } from "@/shared/ui/page-header";
+import { Pagination } from "@/shared/ui/pagination";
+import { SearchInput } from "@/shared/ui/search-input";
+import { STATUS_LABEL } from "@/shared/ui/status-badge";
+import { Tabs } from "@/shared/ui/tabs";
+import { todayDhaka } from "@/shared/lib/format";
+import { useListParams } from "@/shared/lib/use-list-params";
+import type { Paginated } from "@/shared/lib/types";
+import { api, errorMessage } from "@/apps/doctor/lib/api";
+import type { DoctorAppointment } from "@/apps/doctor/lib/types";
+import { AppointmentTable } from "./appointment-table";
+
+const TABS = [
+  { key: "today", label: "Today" },
+  { key: "upcoming", label: "Upcoming" },
+  { key: "past", label: "Past" },
+  { key: "all", label: "All" },
+];
+
+const shift = (date: string, days: number) => {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+};
+
+/** The date range and day order behind each tab. */
+function range(tab: string, date: string) {
+  const today = todayDhaka();
+  if (tab === "today") return { date: today, order: "asc" };
+  if (tab === "upcoming") return { from: shift(today, 1), order: "asc" };
+  if (tab === "past") return { to: shift(today, -1), order: "desc" };
+  return { date, order: "desc" };
+}
+
+export function AppointmentsView() {
+  const { get, page, set } = useListParams({ tab: "today" });
+  const tab = get("tab");
+  const search = get("search");
+  const status = get("status");
+  const date = get("date");
+
+  const query = {
+    page,
+    limit: 20,
+    search,
+    status,
+    ...range(tab, date),
+  };
+  const { data, error, isFetching, refetch } = useQuery({
+    queryKey: ["appointments", query],
+    queryFn: () =>
+      api<Paginated<DoctorAppointment>>("doctor/appointment", { query }),
+    placeholderData: keepPreviousData,
+  });
+
+  return (
+    <>
+      <PageHeader
+        title="Appointments"
+        description="Your bookings, online and at your chambers."
+        actions={
+          <Link href="/doctor/appointments/new">
+            <Button>
+              <CalendarPlus className="size-4" aria-hidden />
+              Book appointment
+            </Button>
+          </Link>
+        }
+      />
+      <Tabs
+        items={TABS}
+        active={tab}
+        onChange={(key) => set({ tab: key, date: null })}
+      />
+      <Card className="overflow-hidden">
+        <div className="flex flex-wrap items-center gap-3 border-b border-zinc-100 px-5 py-4">
+          <SearchInput
+            value={search}
+            onChange={(v) => set({ search: v })}
+            placeholder="Patient name or mobile"
+          />
+          <Select
+            aria-label="Status"
+            className="w-44"
+            value={status}
+            onChange={(e) => set({ status: e.target.value })}
+          >
+            <option value="">All statuses</option>
+            {Object.entries(STATUS_LABEL).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+          {tab === "all" && (
+            <Input
+              type="date"
+              aria-label="Date"
+              className="w-44"
+              value={date}
+              onChange={(e) => set({ date: e.target.value })}
+            />
+          )}
+        </div>
+        <AppointmentTable
+          rows={data?.items}
+          loading={isFetching}
+          error={error ? errorMessage(error) : null}
+          onRetry={() => refetch()}
+          emptyTitle="No appointments here"
+        />
+        {data && (
+          <Pagination meta={data.meta} onPage={(p) => set({ page: p })} />
+        )}
+      </Card>
+    </>
+  );
+}

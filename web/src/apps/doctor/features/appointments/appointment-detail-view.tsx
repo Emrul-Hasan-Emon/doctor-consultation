@@ -1,0 +1,288 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/shared/ui/button";
+import { Card, CardBody, CardHeader } from "@/shared/ui/card";
+import { DescriptionList } from "@/shared/ui/description-list";
+import { ErrorState } from "@/shared/ui/empty-state";
+import { Field } from "@/shared/ui/field";
+import { Textarea } from "@/shared/ui/input";
+import { ConfirmDialog, Modal } from "@/shared/ui/modal";
+import { PageHeader } from "@/shared/ui/page-header";
+import { Spinner } from "@/shared/ui/spinner";
+import { STATUS_LABEL, StatusBadge } from "@/shared/ui/status-badge";
+import { useToast } from "@/shared/ui/toast";
+import { FormError } from "@/shared/forms/form-error";
+import { chamberLabel } from "@/shared/lib/chamber";
+import {
+  bilingual,
+  formatDate,
+  formatDateTime,
+  formatMoney,
+  formatTime,
+  todayDhaka,
+} from "@/shared/lib/format";
+import { api, errorMessage } from "@/apps/doctor/lib/api";
+import type {
+  ActorType,
+  DoctorAppointmentDetail,
+} from "@/apps/doctor/lib/types";
+
+const ACTOR: Record<ActorType, string> = {
+  ADMIN: "Admin",
+  DOCTOR: "You",
+  DOCTOR_STAFF: "Your staff",
+  PATIENT: "Patient",
+};
+
+/** "HH:mm:ss" now in Dhaka, to compare with slot times. */
+const timeDhaka = () =>
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Dhaka",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date());
+
+/** Everything a status change touches. */
+const useRefresh = () => {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all(
+      ["appointment", "appointments", "summary", "availability"].map((key) =>
+        queryClient.invalidateQueries({ queryKey: [key] }),
+      ),
+    );
+};
+
+function CancelModal({
+  id,
+  open,
+  onClose,
+}: {
+  id: number;
+  open: boolean;
+  onClose: () => void;
+}) {
+  const toast = useToast();
+  const refresh = useRefresh();
+  const [reason, setReason] = useState("");
+  const mutation = useMutation({
+    mutationFn: () =>
+      api(`doctor/appointment/${id}/cancel`, {
+        method: "POST",
+        body: reason.trim() ? { reason: reason.trim() } : {},
+      }),
+    onSuccess: async () => {
+      toast.success("Appointment cancelled");
+      await refresh();
+      onClose();
+    },
+  });
+
+  return (
+    <Modal open={open} title="Cancel appointment" onClose={onClose} size="sm">
+      <div className="space-y-4">
+        <p className="text-sm text-zinc-600">
+          The slot becomes free again and the appointment is marked as
+          cancelled. This cannot be undone.
+        </p>
+        <Field label="Reason (optional)">
+          <Textarea
+            value={reason}
+            maxLength={255}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </Field>
+        <FormError error={mutation.error} />
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>
+            Keep appointment
+          </Button>
+          <Button
+            variant="danger"
+            loading={mutation.isPending}
+            onClick={() => mutation.mutate()}
+          >
+            Cancel appointment
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+export function AppointmentDetailView({ id }: { id: number }) {
+  const toast = useToast();
+  const refresh = useRefresh();
+  const [confirm, setConfirm] = useState<"COMPLETED" | "NO_SHOW" | null>(null);
+  const [cancelOpen, setCancelOpen] = useState(false);
+
+  const { data, error, isLoading, refetch } = useQuery({
+    queryKey: ["appointment", id],
+    queryFn: () => api<DoctorAppointmentDetail>(`doctor/appointment/${id}`),
+  });
+
+  const mark = useMutation({
+    mutationFn: (status: "COMPLETED" | "NO_SHOW") =>
+      api(`doctor/appointment/${id}/status`, {
+        method: "PATCH",
+        body: { status },
+      }),
+    onSuccess: async (_r, status) => {
+      toast.success(
+        status === "COMPLETED" ? "Marked as completed" : "Marked as no-show",
+      );
+      await refresh();
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+    onSettled: () => setConfirm(null),
+  });
+
+  const back = { href: "/doctor/appointments", label: "Appointments" };
+  if (isLoading) return <Spinner />;
+  if (error || !data)
+    return (
+      <>
+        <PageHeader title="Appointment" back={back} />
+        <ErrorState message={errorMessage(error)} onRetry={() => refetch()} />
+      </>
+    );
+
+  const today = todayDhaka();
+  const scheduled = data.status === "SCHEDULED";
+  // The server has the final say; these only hide what it would refuse.
+  const canComplete = scheduled && data.appointmentDate <= today;
+  const canNoShow =
+    scheduled &&
+    (data.appointmentDate < today ||
+      (data.appointmentDate === today && data.slotStartTime <= timeDhaka()));
+  const online = data.chamber.chamberType === "ONLINE";
+
+  return (
+    <>
+      <PageHeader
+        title={bilingual(data.patient.name, data.patient.nameBN)}
+        description={`${formatDate(data.appointmentDate)}, ${formatTime(data.slotStartTime)}`}
+        back={back}
+        actions={
+          scheduled && (
+            <>
+              {canComplete && (
+                <Button onClick={() => setConfirm("COMPLETED")}>
+                  Mark completed
+                </Button>
+              )}
+              {canNoShow && (
+                <Button
+                  variant="secondary"
+                  onClick={() => setConfirm("NO_SHOW")}
+                >
+                  No show
+                </Button>
+              )}
+              <Button variant="danger" onClick={() => setCancelOpen(true)}>
+                Cancel
+              </Button>
+            </>
+          )
+        }
+      />
+
+      <div className="space-y-6">
+        <Card>
+          <CardHeader
+            title="Visit"
+            actions={<StatusBadge status={data.status} />}
+          />
+          <CardBody>
+            <DescriptionList
+              items={[
+                {
+                  label: "Patient",
+                  value: (
+                    <Link
+                      href={`/doctor/patients/${data.patient.id}`}
+                      className="text-teal-700 hover:underline"
+                    >
+                      {data.patient.name}
+                    </Link>
+                  ),
+                },
+                { label: "Mobile", value: data.patient.mobile },
+                {
+                  label: "Type",
+                  value: online ? "Online" : "At the chamber",
+                },
+                { label: "Chamber", value: chamberLabel(data.chamber) },
+                ...(online
+                  ? []
+                  : [
+                      {
+                        label: "Address",
+                        value: bilingual(
+                          data.chamber.address,
+                          data.chamber.addressBN,
+                        ),
+                      },
+                    ]),
+                {
+                  label: "Time",
+                  value: `${formatTime(data.slotStartTime)} to ${formatTime(data.slotEndTime)}`,
+                },
+                { label: "Serial", value: data.slotNumber },
+                { label: "Fee", value: formatMoney(data.fee) },
+                {
+                  label: "Category",
+                  value: data.category === "NEW" ? "New" : "Follow-up",
+                },
+                { label: "Booked by", value: ACTOR[data.bookedByType] },
+                ...(data.status === "CANCELLED"
+                  ? [{ label: "Cancel reason", value: data.cancelReason }]
+                  : []),
+              ]}
+            />
+          </CardBody>
+        </Card>
+
+        <Card>
+          <CardHeader title="History" />
+          <ul className="divide-y divide-zinc-100">
+            {data.statusLog.map((l) => (
+              <li key={l.createdAt} className="px-6 py-3 text-sm">
+                <p className="font-semibold text-zinc-800">
+                  {l.fromStatus
+                    ? `${STATUS_LABEL[l.fromStatus]} to ${STATUS_LABEL[l.toStatus]}`
+                    : "Booked"}
+                </p>
+                <p className="text-xs text-zinc-500">
+                  {ACTOR[l.actorType]}, {formatDateTime(l.createdAt)}
+                  {l.reason && `: ${l.reason}`}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+
+      <ConfirmDialog
+        open={confirm !== null}
+        title={confirm === "NO_SHOW" ? "Mark as no-show" : "Mark as completed"}
+        message={
+          confirm === "NO_SHOW"
+            ? "The patient did not come. This cannot be undone."
+            : "The visit took place. This cannot be undone."
+        }
+        loading={mark.isPending}
+        onConfirm={() => confirm && mark.mutate(confirm)}
+        onClose={() => setConfirm(null)}
+      />
+      {cancelOpen && (
+        <CancelModal id={id} open onClose={() => setCancelOpen(false)} />
+      )}
+    </>
+  );
+}

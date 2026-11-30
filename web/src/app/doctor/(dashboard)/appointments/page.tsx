@@ -1,8 +1,12 @@
+import { Suspense } from "react";
+import { AppointmentsView } from "@/apps/doctor/features/appointments/appointments-view";
+
+export const metadata = { title: "Appointments" };
+
 export default function Page() {
   return (
-    <section>
-      <h1 className="text-2xl font-semibold">Appointments</h1>
-      <p className="mt-2 text-zinc-600">Appointment list by date and status.</p>
-    </section>
+    <Suspense>
+      <AppointmentsView />
+    </Suspense>
   );
 }
