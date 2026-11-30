@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -15,9 +14,6 @@ import { escapeLike } from '../../shared/utils/like';
 import { DatabaseService } from '../../../database/database.service';
 import {
   Appointment,
-  District,
-  Division,
-  Doctor,
   DoctorPatient,
   Patient,
   Speciality,
@@ -38,15 +34,7 @@ import {
   UpdatePatientDto,
 } from '../dtos/admin-patient.dto';
 import { diffLinks } from '../utils/link-diff';
-
-const PROFILE_FIELDS = [
-  'name',
-  'nameBN',
-  'divisionId',
-  'districtId',
-  'address',
-  'addressBN',
-] as const;
+import { PROFILE_FIELDS, PatientCommonService } from './patient-common.service';
 
 @Injectable()
 export class AdminPatientService {
@@ -54,6 +42,7 @@ export class AdminPatientService {
     private readonly db: DatabaseService,
     private readonly accounts: AccountService,
     private readonly audit: AuditService,
+    private readonly common: PatientCommonService,
   ) {}
 
   async list(
@@ -118,54 +107,7 @@ export class AdminPatientService {
     dto: CreatePatientDto,
     actor: AuthActor,
   ): Promise<PatientResponseDto> {
-    const id = await this.db.transaction(async (manager) => {
-      await this.assertLocation(manager, dto.divisionId, dto.districtId);
-      await this.assertActiveDoctors(manager, dto.doctorIds);
-      const account = await this.accounts.create(manager, {
-        type: UserType.PATIENT,
-        mobile: dto.mobile,
-      });
-      const repo = manager.getRepository(Patient);
-      const patient = await repo.save(
-        repo.create({
-          accountId: account.id,
-          ...pickDefined(dto, PROFILE_FIELDS),
-        }),
-      );
-      const linkRepo = manager.getRepository(DoctorPatient);
-      await linkRepo.save(
-        dto.doctorIds.map((doctorId) =>
-          linkRepo.create({
-            doctorId,
-            patientId: patient.id,
-          }),
-        ),
-      );
-      await this.audit.log(
-        actor,
-        {
-          action: 'PATIENT_CREATE',
-          entityType: 'Patient',
-          entityId: patient.id,
-          changes: {
-            ...pickDefined(dto, PROFILE_FIELDS),
-            mobile: account.mobile,
-            doctorIds: dto.doctorIds,
-          },
-        },
-        manager,
-      );
-      for (const doctorId of dto.doctorIds) {
-        await this.logLink(
-          actor,
-          'PATIENT_DOCTOR_LINK',
-          patient.id,
-          doctorId,
-          manager,
-        );
-      }
-      return patient.id;
-    });
+    const id = await this.common.create(dto, actor);
     return this.get(id);
   }
 
@@ -186,7 +128,7 @@ export class AdminPatientService {
       const patient = await repo.findOne({ where: { id } });
       if (!patient) throw new NotFoundException('Patient not found');
       if (dto.divisionId !== undefined || dto.districtId !== undefined) {
-        await this.assertLocation(
+        await this.common.assertLocation(
           manager,
           dto.divisionId ?? patient.divisionId,
           dto.districtId ?? patient.districtId,
@@ -313,7 +255,7 @@ export class AdminPatientService {
   ): Promise<PatientResponseDto> {
     await this.db.transaction(async (manager) => {
       await this.lockPatient(manager, id);
-      await this.assertActiveDoctors(manager, doctorIds);
+      await this.common.assertActiveDoctors(manager, doctorIds);
       const repo = manager.getRepository(DoctorPatient);
       const existing = await repo.find({ where: { patientId: id } });
       const diff = diffLinks(existing, doctorIds);
@@ -340,9 +282,15 @@ export class AdminPatientService {
         );
       }
       for (const doctorId of [...diff.toCreate, ...diff.toReactivate])
-        await this.logLink(actor, 'PATIENT_DOCTOR_LINK', id, doctorId, manager);
+        await this.common.logLink(
+          actor,
+          'PATIENT_DOCTOR_LINK',
+          id,
+          doctorId,
+          manager,
+        );
       for (const doctorId of diff.toDeactivate)
-        await this.logLink(
+        await this.common.logLink(
           actor,
           'PATIENT_DOCTOR_UNLINK',
           id,
@@ -360,7 +308,7 @@ export class AdminPatientService {
   ): Promise<PatientResponseDto> {
     await this.db.transaction(async (manager) => {
       await this.lockPatient(manager, id);
-      await this.assertActiveDoctors(manager, [doctorId]);
+      await this.common.assertActiveDoctors(manager, [doctorId]);
       const repo = manager.getRepository(DoctorPatient);
       const link = await repo.findOne({ where: { patientId: id, doctorId } });
       if (link?.isActive)
@@ -375,7 +323,13 @@ export class AdminPatientService {
           }),
         );
       }
-      await this.logLink(actor, 'PATIENT_DOCTOR_LINK', id, doctorId, manager);
+      await this.common.logLink(
+        actor,
+        'PATIENT_DOCTOR_LINK',
+        id,
+        doctorId,
+        manager,
+      );
     });
     return this.get(id);
   }
@@ -403,28 +357,14 @@ export class AdminPatientService {
         isActive: false,
         deactivatedAt: new Date(),
       });
-      await this.logLink(actor, 'PATIENT_DOCTOR_UNLINK', id, doctorId, manager);
+      await this.common.logLink(
+        actor,
+        'PATIENT_DOCTOR_UNLINK',
+        id,
+        doctorId,
+        manager,
+      );
     });
-  }
-
-  private logLink(
-    actor: AuthActor,
-    action: string,
-    patientId: number,
-    doctorId: number,
-    manager: EntityManager,
-  ) {
-    return this.audit.log(
-      actor,
-      {
-        action,
-        entityType: 'Patient',
-        entityId: patientId,
-        changes: { doctorId },
-        onBehalfOfDoctorId: doctorId,
-      },
-      manager,
-    );
   }
 
   private async assertExists(id: number) {
@@ -440,39 +380,6 @@ export class AdminPatientService {
     });
     if (!patient) throw new NotFoundException('Patient not found');
     return patient;
-  }
-
-  private async assertLocation(
-    manager: EntityManager,
-    divisionId: number,
-    districtId: number,
-  ) {
-    const division = await manager
-      .getRepository(Division)
-      .exists({ where: { id: divisionId } });
-    if (!division) throw new BadRequestException('Division not found');
-    const district = await manager.getRepository(District).findOne({
-      where: { id: districtId },
-      select: { id: true, divisionId: true },
-    });
-    if (!district) throw new BadRequestException('District not found');
-    if (district.divisionId !== divisionId)
-      throw new BadRequestException('District does not belong to the division');
-  }
-
-  private async assertActiveDoctors(manager: EntityManager, ids: number[]) {
-    const unique = [...new Set(ids)];
-    const doctors = await manager.getRepository(Doctor).find({
-      where: { id: In(unique) },
-      select: { id: true, isActive: true },
-    });
-    const ok = new Set(doctors.filter((d) => d.isActive).map((d) => d.id));
-    const bad = unique.filter((id) => !ok.has(id));
-    if (bad.length) {
-      throw new BadRequestException(
-        `Doctors not found or not active: ${bad.join(', ')}`,
-      );
-    }
   }
 
   private async activeDoctorsFor(ids: number[]) {

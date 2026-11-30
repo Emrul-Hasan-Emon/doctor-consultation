@@ -5,6 +5,7 @@ import { PatientPatientController } from './controllers/patient-patient.controll
 import { AdminPatientService } from './services/admin-patient.service';
 import { DoctorPatientService } from './services/doctor-patient.service';
 import { PatientPatientService } from './services/patient-patient.service';
+import { PatientCommonService } from './services/patient-common.service';
 
 @Module({
   controllers: [
@@ -12,7 +13,12 @@ import { PatientPatientService } from './services/patient-patient.service';
     DoctorPatientController,
     PatientPatientController,
   ],
-  providers: [AdminPatientService, DoctorPatientService, PatientPatientService],
+  providers: [
+    PatientCommonService,
+    AdminPatientService,
+    DoctorPatientService,
+    PatientPatientService,
+  ],
   exports: [AdminPatientService, DoctorPatientService, PatientPatientService],
 })
 export class PatientModule {}
