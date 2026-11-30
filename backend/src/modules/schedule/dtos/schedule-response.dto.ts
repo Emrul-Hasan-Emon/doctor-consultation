@@ -67,6 +67,8 @@ export class DailyScheduleDto {
 
 export class ScheduleDoctorDto extends ChamberRefDto {
   @ApiProperty() consultationDurationMinutes: number;
+  @ApiProperty() fee: number;
+  @ApiProperty() followupFee: number;
 }
 
 export class DoctorScheduleOverviewDto {

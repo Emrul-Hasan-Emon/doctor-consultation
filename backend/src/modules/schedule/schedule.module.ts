@@ -6,6 +6,7 @@ import { PatientScheduleController } from './controllers/patient-schedule.contro
 import { AdminScheduleService } from './services/admin-schedule.service';
 import { DoctorScheduleService } from './services/doctor-schedule.service';
 import { PatientScheduleService } from './services/patient-schedule.service';
+import { ScheduleCommonService } from './services/schedule-common.service';
 
 @Module({
   imports: [ChamberModule],
@@ -15,6 +16,7 @@ import { PatientScheduleService } from './services/patient-schedule.service';
     PatientScheduleController,
   ],
   providers: [
+    ScheduleCommonService,
     AdminScheduleService,
     DoctorScheduleService,
     PatientScheduleService,

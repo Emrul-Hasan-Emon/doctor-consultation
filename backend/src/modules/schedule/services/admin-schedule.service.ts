@@ -1,29 +1,12 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
-import { Brackets, In } from 'typeorm';
-import { AuditService } from '../../shared/audit/audit.service';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { Brackets } from 'typeorm';
 import type { AuthActor } from '../../auth/types/auth-actor';
-import { isValidDate, todayDhaka, weekdayOf } from '../../shared/utils/date';
+import { isValidDate, weekdayOf } from '../../shared/utils/date';
 import { refLookup } from '../../shared/utils/id-list';
 import { escapeLike } from '../../shared/utils/like';
 import { DatabaseService } from '../../../database/database.service';
-import {
-  Appointment,
-  AppointmentStatusLog,
-  Doctor,
-  DoctorOffDate,
-  Speciality,
-} from '../../../database/entities';
-import {
-  ActorType,
-  AppointmentStatus,
-  DoctorStatus,
-} from '../../../database/enums';
-import { ChamberScheduleService } from '../../chamber/services/chamber-schedule.service';
+import { Speciality } from '../../../database/entities';
+import { AppointmentStatus, DoctorStatus } from '../../../database/enums';
 import { CreateOffDateDto } from '../dtos/create-off-date.dto';
 import {
   CreatedOffDateDto,
@@ -38,22 +21,13 @@ import {
   OffDateQueryDto,
 } from '../dtos/schedule-query.dto';
 import { slotCapacity } from '../utils/slots';
-
-const CANCEL_REASON = 'Doctor unavailable';
-
-const toOffDate = (o: DoctorOffDate): OffDateDto => ({
-  id: o.id,
-  date: o.date,
-  reason: o.reason,
-  reasonBN: o.reasonBN,
-});
+import { ScheduleCommonService, toOffDate } from './schedule-common.service';
 
 @Injectable()
 export class AdminScheduleService {
   constructor(
     private readonly db: DatabaseService,
-    private readonly audit: AuditService,
-    private readonly chambers: ChamberScheduleService,
+    private readonly common: ScheduleCommonService,
   ) {}
 
   async daily(query: DailyScheduleQueryDto): Promise<DailyScheduleDto> {
@@ -205,27 +179,8 @@ export class AdminScheduleService {
     return { date: query.date, weekday, doctors: sorted };
   }
 
-  async doctorOverview(doctorId: number): Promise<DoctorScheduleOverviewDto> {
-    const doctor = await this.getDoctor(doctorId);
-    const [chambers, offDates] = await Promise.all([
-      this.chambers.getResources({ doctorId }),
-      this.db.doctorOffDateRepository
-        .createQueryBuilder('o')
-        .where('o.doctorId = :doctorId', { doctorId })
-        .andWhere('o.date >= :today', { today: todayDhaka() })
-        .orderBy('o.date', 'ASC')
-        .getMany(),
-    ]);
-    return {
-      doctor: {
-        id: doctor.id,
-        name: doctor.name,
-        nameBN: doctor.nameBN,
-        consultationDurationMinutes: doctor.consultationDurationMinutes,
-      },
-      chambers,
-      offDates: offDates.map(toOffDate),
-    };
+  doctorOverview(doctorId: number): Promise<DoctorScheduleOverviewDto> {
+    return this.common.doctorOverview(doctorId);
   }
 
   async listOffDates(
@@ -240,7 +195,7 @@ export class AdminScheduleService {
         throw new BadRequestException(`${key} must be a valid YYYY-MM-DD date`);
       }
     }
-    await this.getDoctor(doctorId);
+    await this.common.getDoctor(doctorId);
     const qb = this.db.doctorOffDateRepository
       .createQueryBuilder('o')
       .where('o.doctorId = :doctorId', { doctorId });
@@ -250,121 +205,15 @@ export class AdminScheduleService {
     return rows.map(toOffDate);
   }
 
-  async createOffDate(
+  createOffDate(
     actor: AuthActor,
     doctorId: number,
     dto: CreateOffDateDto,
   ): Promise<CreatedOffDateDto> {
-    if (!isValidDate(dto.date)) {
-      throw new BadRequestException('date must be a valid YYYY-MM-DD date');
-    }
-    if (dto.date < todayDhaka()) {
-      throw new BadRequestException('date must be today or later');
-    }
-    await this.getDoctor(doctorId);
-
-    return this.db.transaction(async (manager) => {
-      // Excludes bookings (they share-lock the doctor) until this commits.
-      await manager.getRepository(Doctor).findOne({
-        where: { id: doctorId },
-        lock: { mode: 'pessimistic_write' },
-      });
-      const offRepo = manager.getRepository(DoctorOffDate);
-      if (await offRepo.existsBy({ doctorId, date: dto.date })) {
-        throw new ConflictException('Doctor is already off on this date');
-      }
-      const apptRepo = manager.getRepository(Appointment);
-      const scheduled = await apptRepo.find({
-        where: {
-          doctorId,
-          appointmentDate: dto.date,
-          status: AppointmentStatus.SCHEDULED,
-        },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (scheduled.length > 0 && !dto.cancelAppointments) {
-        throw new ConflictException(
-          `${scheduled.length} scheduled appointment(s) exist on this date; set cancelAppointments to cancel them`,
-        );
-      }
-      const off = await offRepo.save(
-        offRepo.create({
-          doctorId,
-          date: dto.date,
-          reason: dto.reason ?? null,
-          reasonBN: dto.reasonBN ?? null,
-        }),
-      );
-      if (scheduled.length > 0) {
-        await apptRepo.update(
-          { id: In(scheduled.map((a) => a.id)) },
-          {
-            status: AppointmentStatus.CANCELLED,
-            cancelledAt: new Date(),
-            cancelledByType: ActorType.ADMIN,
-            cancelledById: actor.profileId,
-            cancelReason: CANCEL_REASON,
-          },
-        );
-        const logRepo = manager.getRepository(AppointmentStatusLog);
-        await logRepo.insert(
-          scheduled.map((a) => ({
-            appointmentId: a.id,
-            fromStatus: AppointmentStatus.SCHEDULED,
-            toStatus: AppointmentStatus.CANCELLED,
-            actorType: ActorType.ADMIN,
-            actorId: actor.profileId,
-            reason: CANCEL_REASON,
-          })),
-        );
-      }
-      await this.audit.log(
-        actor,
-        {
-          action: 'DOCTOR_OFF_DATE_CREATE',
-          entityType: 'DoctorOffDate',
-          entityId: off.id,
-          changes: {
-            date: dto.date,
-            reason: dto.reason ?? null,
-            reasonBN: dto.reasonBN ?? null,
-            cancelledAppointments: scheduled.length,
-          },
-          onBehalfOfDoctorId: doctorId,
-        },
-        manager,
-      );
-      return { ...toOffDate(off), cancelledAppointments: scheduled.length };
-    });
+    return this.common.createOffDate(actor, doctorId, dto);
   }
 
-  async removeOffDate(
-    actor: AuthActor,
-    doctorId: number,
-    id: number,
-  ): Promise<void> {
-    await this.db.transaction(async (manager) => {
-      const repo = manager.getRepository(DoctorOffDate);
-      const off = await repo.findOneBy({ id, doctorId });
-      if (!off) throw new NotFoundException('Off date not found');
-      await repo.delete(id);
-      await this.audit.log(
-        actor,
-        {
-          action: 'DOCTOR_OFF_DATE_DELETE',
-          entityType: 'DoctorOffDate',
-          entityId: id,
-          changes: { date: off.date },
-          onBehalfOfDoctorId: doctorId,
-        },
-        manager,
-      );
-    });
-  }
-
-  private async getDoctor(doctorId: number) {
-    const doctor = await this.db.doctorRepository.findOneBy({ id: doctorId });
-    if (!doctor) throw new NotFoundException('Doctor not found');
-    return doctor;
+  removeOffDate(actor: AuthActor, doctorId: number, id: number): Promise<void> {
+    return this.common.removeOffDate(actor, doctorId, id);
   }
 }
