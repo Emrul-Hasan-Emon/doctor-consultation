@@ -1,10 +1,20 @@
-export default function Page() {
+import { Suspense } from "react";
+import { PatientDetailView } from "@/apps/doctor/features/patients/patient-detail-view";
+import { Spinner } from "@/shared/ui/spinner";
+
+export const metadata = { title: "Patient" };
+
+type Params = Promise<{ id: string }>;
+
+async function Content({ params }: { params: Params }) {
+  const { id } = await params;
+  return <PatientDetailView id={Number(id)} />;
+}
+
+export default function Page({ params }: { params: Params }) {
   return (
-    <section>
-      <h1 className="text-2xl font-semibold">Patient</h1>
-      <p className="mt-2 text-zinc-600">
-        Read-only patient details and prescription history.
-      </p>
-    </section>
+    <Suspense fallback={<Spinner />}>
+      <Content params={params} />
+    </Suspense>
   );
 }
