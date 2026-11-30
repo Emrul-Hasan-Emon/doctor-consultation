@@ -1,10 +1,12 @@
+import { ComingSoon } from "@/apps/doctor/components/coming-soon";
+
+export const metadata = { title: "Medicines" };
+
 export default function Page() {
   return (
-    <section>
-      <h1 className="text-2xl font-semibold">Medicines</h1>
-      <p className="mt-2 text-zinc-600">
-        Saved medicines with default frequency, duration and instruction.
-      </p>
-    </section>
+    <ComingSoon
+      title="Medicines"
+      description="Search the catalog and keep your own list."
+    />
   );
 }

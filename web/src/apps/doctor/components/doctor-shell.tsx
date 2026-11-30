@@ -1,34 +1,68 @@
-import Link from "next/link";
-import type { ReactNode } from "react";
+"use client";
 
-const NAV = [
-  { label: "Dashboard", href: "/doctor" },
-  { label: "Patients", href: "/doctor/patients" },
-  { label: "Appointments", href: "/doctor/appointments" },
-  { label: "Chambers", href: "/doctor/chambers" },
-  { label: "Schedule", href: "/doctor/schedule" },
-  { label: "Staff", href: "/doctor/staff" },
-  { label: "Medicines", href: "/doctor/medicines" },
-  { label: "Profile", href: "/doctor/profile" },
+import type { ReactNode } from "react";
+import {
+  Building2,
+  CalendarDays,
+  ClipboardList,
+  LayoutDashboard,
+  Pill,
+  UserCog,
+  UserRound,
+  Users,
+} from "lucide-react";
+import { PortalShell, type NavGroup } from "@/shared/layout/portal-shell";
+import { useProfile, useSummary } from "@/apps/doctor/lib/queries";
+
+const nav = (waiting: number | undefined): NavGroup[] => [
+  {
+    group: "Overview",
+    items: [
+      { label: "Dashboard", href: "/doctor", icon: LayoutDashboard },
+      {
+        label: "Appointments",
+        href: "/doctor/appointments",
+        icon: ClipboardList,
+        badge: waiting,
+      },
+      { label: "Schedule", href: "/doctor/schedule", icon: CalendarDays },
+    ],
+  },
+  {
+    group: "Practice",
+    items: [
+      { label: "Patients", href: "/doctor/patients", icon: Users },
+      { label: "Chambers", href: "/doctor/chambers", icon: Building2 },
+      { label: "Medicines", href: "/doctor/medicines", icon: Pill },
+    ],
+  },
+  {
+    group: "Account",
+    items: [
+      { label: "Staff", href: "/doctor/staff", icon: UserCog },
+      { label: "Profile", href: "/doctor/profile", icon: UserRound },
+    ],
+  },
 ];
 
 export function DoctorShell({ children }: { children: ReactNode }) {
+  const { data: profile } = useProfile();
+  const { data: summary } = useSummary();
+
   return (
-    <div className="flex min-h-screen">
-      <aside className="w-56 shrink-0 border-r border-zinc-200 p-4">
-        <nav className="flex flex-col gap-1">
-          {NAV.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="rounded px-3 py-2 hover:bg-zinc-100"
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-      </aside>
-      <main className="flex-1 p-6">{children}</main>
-    </div>
+    <PortalShell
+      home="/doctor"
+      title="Doctor portal"
+      // The badge is the number of today's visits still to be seen.
+      nav={nav(summary?.today.scheduled)}
+      user={{
+        name: profile?.name ?? "Doctor",
+        detail: profile?.specialities[0]?.name ?? profile?.mobile,
+        imageUrl: profile?.profilePicUrl,
+      }}
+      logoutEndpoint="/doctor/api/auth/logout"
+    >
+      {children}
+    </PortalShell>
   );
 }
