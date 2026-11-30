@@ -1,19 +1,26 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { adminSession } from "@/apps/admin/server/session";
+import { doctorSession } from "@/apps/doctor/server/session";
+
+const PORTALS = { "/admin": adminSession, "/doctor": doctorSession };
 
 /**
  * Next allows one proxy per project, so this file only passes each request to
- * the gate of the portal it belongs to. Doctor and patient get their own gate
- * here when their sign-in exists.
+ * the gate of the portal it belongs to. Patient gets its own gate here when its
+ * sign-in exists.
  */
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
-    return adminSession.gate(request);
+  for (const [prefix, session] of Object.entries(PORTALS)) {
+    if (pathname === prefix || pathname.startsWith(`${prefix}/`)) {
+      return session.gate(request);
+    }
   }
   return NextResponse.next();
 }
 
-// The portal's own /api routes check the session themselves.
-export const config = { matcher: ["/admin", "/admin/((?!api/).*)"] };
+// Each portal's own /api routes check the session themselves.
+export const config = {
+  matcher: ["/admin", "/admin/((?!api/).*)", "/doctor", "/doctor/((?!api/).*)"],
+};
