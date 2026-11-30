@@ -1,6 +1,14 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { Area, District, Division, SubArea } from '../../../database/entities';
+import { toRef } from '../../shared/dto/ref.dto';
+import { GeoParentQueryDto } from '../dtos/geo.dto';
+import {
+  GEO_ENTITIES,
+  GEO_LEVELS,
+  GeoLevel,
+  ParentKey,
+} from '../utils/geo-level';
 
 export interface GeoSelection {
   divisionId?: number | null;
@@ -9,9 +17,36 @@ export interface GeoSelection {
   subAreaId?: number | null;
 }
 
+type OptionRow = {
+  id: number;
+  name: string;
+  nameBN: string | null;
+} & Partial<Record<ParentKey, number>>;
+
 /** Location rules shared by every module that stores an address. */
 @Injectable()
 export class GeoCommonService {
+  /** Active rows for pickers, optionally of one parent. */
+  async options(
+    manager: EntityManager,
+    level: GeoLevel,
+    query: GeoParentQueryDto,
+  ) {
+    const where: Record<string, unknown> = { isActive: true };
+    for (const key of GEO_LEVELS[level].ancestors) {
+      if (query[key]) where[key] = query[key];
+    }
+    const rows = (await manager.getRepository(GEO_ENTITIES[level]).find({
+      where,
+      order: { name: 'ASC' },
+    })) as OptionRow[];
+    const parent = GEO_LEVELS[level].parent;
+    return rows.map((r) => ({
+      ...toRef(r),
+      ...(parent ? { [parent]: r[parent] } : {}),
+    }));
+  }
+
   /**
    * Each chosen level must exist and sit inside the level above it. `label`
    * prefixes messages, e.g. "Present address".

@@ -6,7 +6,6 @@ import {
 } from '@nestjs/common';
 import { EntityManager, ObjectLiteral, Repository } from 'typeorm';
 import { DatabaseService } from '../../../database/database.service';
-import { Area, District, Division, SubArea } from '../../../database/entities';
 import type { AuthActor } from '../../auth/types/auth-actor';
 import { AuditService } from '../../shared/audit/audit.service';
 import { paginated, Paginated } from '../../shared/dto/paginated';
@@ -19,7 +18,13 @@ import {
   GeoParentQueryDto,
   UpdateGeoDto,
 } from '../dtos/geo.dto';
-import { GEO_LEVELS, GeoLevel, ParentKey } from '../utils/geo-level';
+import {
+  GEO_ENTITIES,
+  GEO_LEVELS,
+  GeoLevel,
+  ParentKey,
+} from '../utils/geo-level';
+import { GeoCommonService } from './geo-common.service';
 
 interface GeoRow extends ObjectLiteral {
   id: number;
@@ -36,13 +41,6 @@ interface GeoRow extends ObjectLiteral {
   updatedAt: Date;
 }
 
-const ENTITIES = {
-  [GeoLevel.DIVISION]: Division,
-  [GeoLevel.DISTRICT]: District,
-  [GeoLevel.AREA]: Area,
-  [GeoLevel.SUB_AREA]: SubArea,
-};
-
 /** The level a parent key points at. */
 const PARENT_LEVEL: Record<ParentKey, GeoLevel> = {
   divisionId: GeoLevel.DIVISION,
@@ -57,6 +55,7 @@ export class AdminGeoService {
   constructor(
     private readonly db: DatabaseService,
     private readonly audit: AuditService,
+    private readonly common: GeoCommonService,
   ) {}
 
   async list(
@@ -93,21 +92,8 @@ export class AdminGeoService {
     );
   }
 
-  /** Active rows for pickers, optionally of one parent. */
-  async options(level: GeoLevel, query: GeoParentQueryDto) {
-    const where: Record<string, unknown> = { isActive: true };
-    for (const key of GEO_LEVELS[level].ancestors) {
-      if (query[key]) where[key] = query[key];
-    }
-    const rows = await this.repo(level).find({
-      where,
-      order: { name: 'ASC' },
-    });
-    const parent = GEO_LEVELS[level].parent;
-    return rows.map((r) => ({
-      ...toRef(r),
-      ...(parent ? { [parent]: r[parent] } : {}),
-    }));
+  options(level: GeoLevel, query: GeoParentQueryDto) {
+    return this.common.options(this.db.manager, level, query);
   }
 
   async get(level: GeoLevel, id: number, m?: EntityManager): Promise<GeoDto> {
@@ -193,7 +179,7 @@ export class AdminGeoService {
   }
 
   private repo(level: GeoLevel, m?: EntityManager): Repository<GeoRow> {
-    return (m ?? this.db.manager).getRepository<GeoRow>(ENTITIES[level]);
+    return (m ?? this.db.manager).getRepository<GeoRow>(GEO_ENTITIES[level]);
   }
 
   private notFound(level: GeoLevel) {

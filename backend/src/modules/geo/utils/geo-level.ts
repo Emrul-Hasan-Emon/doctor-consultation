@@ -1,9 +1,18 @@
+import { Area, District, Division, SubArea } from '../../../database/entities';
+
 export enum GeoLevel {
   DIVISION = 'division',
   DISTRICT = 'district',
   AREA = 'area',
   SUB_AREA = 'sub-area',
 }
+
+export const GEO_ENTITIES = {
+  [GeoLevel.DIVISION]: Division,
+  [GeoLevel.DISTRICT]: District,
+  [GeoLevel.AREA]: Area,
+  [GeoLevel.SUB_AREA]: SubArea,
+};
 
 export type ParentKey = 'divisionId' | 'districtId' | 'areaId';
 
