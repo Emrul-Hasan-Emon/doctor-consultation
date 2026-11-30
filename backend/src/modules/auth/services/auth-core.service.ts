@@ -1,5 +1,9 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { IsNull, MoreThan } from 'typeorm';
@@ -7,10 +11,10 @@ import { DatabaseService } from '../../../database/database.service';
 import { UserAccount } from '../../../database/entities';
 import { UserType } from '../../../database/enums';
 import { canSignIn } from '../../doctor/utils/doctor-status';
-import { JwtPayload } from '../types/auth-actor';
+import type { AuthActor, JwtPayload } from '../types/auth-actor';
 import { tryNormalizeMobile } from '../../shared/utils/mobile';
 import { hashPassword, verifyPassword } from '../../shared/utils/password';
-import { AuthResponseDto } from '../dtos/auth-response.dto';
+import { AuthResponseDto, AuthUserDto } from '../dtos/auth-response.dto';
 
 const MAX_FAILED_LOGINS = 5;
 const LOCK_MINUTES = 15;
@@ -123,6 +127,24 @@ export class AuthCoreService {
       { accountId, revokedAt: IsNull() },
       { revokedAt: new Date() },
     );
+  }
+
+  /** The signed in user, read fresh from the database. */
+  async currentUser(actor: AuthActor): Promise<AuthUserDto> {
+    const account = await this.db.userAccountRepository.findOne({
+      where: { id: actor.accountId },
+    });
+    if (!account) throw new NotFoundException();
+    const profile = await this.resolveProfile(account);
+    return {
+      accountId: account.id,
+      type: account.type,
+      profileId: profile.profileId,
+      name: profile.name,
+      mobile: account.mobile,
+      email: account.email,
+      doctorId: profile.doctorId,
+    };
   }
 
   async resolveProfile(account: UserAccount): Promise<Profile> {
