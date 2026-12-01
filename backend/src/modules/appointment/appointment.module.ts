@@ -26,6 +26,7 @@ import { PatientAppointmentService } from './services/patient-appointment.servic
   exports: [
     AppointmentAvailabilityService,
     AppointmentBookingService,
+    AppointmentCommonService,
     AdminAppointmentService,
     DoctorAppointmentService,
     PatientAppointmentService,

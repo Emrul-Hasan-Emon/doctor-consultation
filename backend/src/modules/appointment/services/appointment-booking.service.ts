@@ -60,6 +60,8 @@ export interface BookingOptions {
   /** Doctor and patient actors pass the doctor they are allowed to touch. */
   restrictToDoctorId?: number;
   now?: Date;
+  /** Joins the caller's transaction for a status change. */
+  manager?: EntityManager;
 }
 
 const CLOSED_MESSAGES: Record<ClosedReason, (days: number) => string> = {
@@ -165,7 +167,7 @@ export class AppointmentBookingService {
     opts: BookingOptions,
     apply: (a: Appointment) => string | null,
   ): Promise<void> {
-    await this.db.transaction(async (m) => {
+    const run = async (m: EntityManager) => {
       const repo = m.getRepository(Appointment);
       const appointment = await repo
         .createQueryBuilder('a')
@@ -195,7 +197,8 @@ export class AppointmentBookingService {
         to: appointment.status,
         reason,
       });
-    });
+    };
+    await (opts.manager ? run(opts.manager) : this.db.transaction(run));
   }
 
   private async bookInTransaction(
