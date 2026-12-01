@@ -1,6 +1,6 @@
 # Phase 5: Prescription
 
-Status: writing, completing and printing are done for doctors (general form). Stored PDF and SMS are not.
+Status: writing, completing and printing are done for doctors (general form), drawn with a design per doctor or chamber. Stored PDF and SMS are not.
 
 ## Goal
 Doctors write prescriptions for appointments, copied from Shukhee's V2 diagnosis flow, minus payment, calls, instant consultation, B2B and marketing.
@@ -57,5 +57,23 @@ Admin CRUD plus `POST /api/admin/medicine/import`. Import validates each item on
 - Draft per appointment with autosave; history entries; saved texts and medicines; catalog search; earlier records beside the editor.
 - Preview, completion (with the visit, in one transaction) and a printable page: the browser prints or saves the PDF.
 - Decisions taken for now: only the doctor completes (open decision 4); the general form only (6); history is limited to the viewing doctor (7).
-- Verified: 47 API checks on a copy of the database; in the browser against a throwaway copy: write, autosave, vitals, preview and complete. The print layout itself was not checked.
+- Verified: 47 API checks on a copy of the database; in the browser against a throwaway copy: write, autosave, vitals, preview and complete. The print layout was checked later, with templates.
 - Still open: PDF storage, SMS, ICD-11, patient access.
+
+## Templates, step 1 (task 5.10)
+
+- A doctor, and optionally each chamber, has a design: A4 or A5, a background image of their pad (private), fields placed in millimetres, columns of sections, and a printer offset. Without one the built-in design applies.
+- Every save is a new row in `prescription_template`; a completed prescription stores `templateId`. Background files are never deleted. The doctor's printed name, degrees and signature are still read live.
+- Pagination measures each line in the browser and never cuts one (`web/src/shared/prescription`). Preview and print use the same component.
+- Admin designs it at `/admin/doctors/[id]/prescription`, with numbers and a live preview.
+- Verified: flow tests for versions, scopes, validation and the version lock; in the browser with a made-up pad, a long prescription over two pages, and its print output as a PDF from headless Edge. Not tried: a real pad, a physical printer, A5 on paper.
+- Background upload takes images only.
+
+## Templates, step 2: visual editor (task 5.11)
+
+- Drag and resize on the page itself; arrow keys move by 0.5 mm (5 mm with Shift), Delete removes; undo and redo (Ctrl+Z, Ctrl+Y). On a later page, dragging a column up or down changes where all columns start there.
+- Typeface (sans, serif, typewriter) and colours per field and column.
+- Copy a design from another doctor or chamber, with or without the pad images.
+- Every section (complaints, vitals, histories, diagnosis, investigations and the rest) can be picked on the page and styled on its own: heading or none, size, typeface, colours. Dragging one out of a column gives it its own spot (a column of one); it then no longer moves up when sections above it are empty.
+- Verified in the browser with real pointer drags, and by flow tests for copying and the new settings.
+- Next: PDF from the same renderer, then speciality blocks. Not built: snapping to other items, selecting several at once, uploading fonts.
