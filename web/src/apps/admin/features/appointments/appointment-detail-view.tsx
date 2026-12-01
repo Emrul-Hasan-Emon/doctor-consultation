@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { RescheduleModal } from "@/shared/appointments/reschedule-modal";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Card, CardBody, CardHeader } from "@/shared/ui/card";
@@ -27,7 +28,12 @@ import {
   formatTime,
   todayDhaka,
 } from "@/shared/lib/format";
-import type { ActorType, AppointmentDetail } from "@/apps/admin/lib/types";
+import type {
+  ActorType,
+  AppointmentDetail,
+  ChamberListItem,
+  Paginated,
+} from "@/apps/admin/lib/types";
 import { ChamberTypeBadge } from "@/shared/chamber/chamber-types";
 import { chamberLabel } from "./shared";
 import { STATUS_LABEL, StatusBadge } from "@/shared/ui/status-badge";
@@ -38,6 +44,17 @@ const ACTOR: Record<ActorType, string> = {
   DOCTOR_STAFF: "Doctor staff",
   PATIENT: "Patient",
 };
+
+const rescheduleChambers = async (doctorId: number) =>
+  (
+    await api<Paginated<ChamberListItem>>("admin/chamber", {
+      query: { doctorId, isActive: true, limit: 100 },
+    })
+  ).items.map((c) => ({
+    id: c.id,
+    label: `${chamberLabel(c)} (${formatMoney(c.fee)})`,
+    fee: c.fee,
+  }));
 
 const cancelSchema = z.object({
   reason: z.string().max(255, "Max 255 characters"),
@@ -122,6 +139,7 @@ export function AppointmentDetailView({ id }: { id: number }) {
   const toast = useToast();
   const [confirm, setConfirm] = useState<"COMPLETED" | "NO_SHOW" | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(false);
 
   const { data, error, isLoading, refetch } = useQuery({
     queryKey: ["appointment", id],
@@ -195,6 +213,9 @@ export function AppointmentDetailView({ id }: { id: number }) {
                   onClick={() => setConfirm("NO_SHOW")}
                 >
                   Mark no-show
+                </Button>
+                <Button variant="secondary" onClick={() => setMoveOpen(true)}>
+                  Reschedule
                 </Button>
                 <Button variant="danger" onClick={() => setCancelOpen(true)}>
                   Cancel
@@ -354,9 +375,11 @@ export function AppointmentDetailView({ id }: { id: number }) {
                     className="absolute -left-[26px] top-1.5 size-2.5 rounded-full bg-teal-600"
                   />
                   <p className="text-sm font-medium text-zinc-900">
-                    {l.fromStatus
-                      ? `${STATUS_LABEL[l.fromStatus]} to ${STATUS_LABEL[l.toStatus]}`
-                      : `Created as ${STATUS_LABEL[l.toStatus]}`}
+                    {!l.fromStatus
+                      ? `Created as ${STATUS_LABEL[l.toStatus]}`
+                      : l.fromStatus === l.toStatus
+                        ? "Rescheduled"
+                        : `${STATUS_LABEL[l.fromStatus]} to ${STATUS_LABEL[l.toStatus]}`}
                   </p>
                   <p className="text-xs text-zinc-500">
                     {formatDateTime(l.createdAt)} by {ACTOR[l.actorType]} #
@@ -389,6 +412,28 @@ export function AppointmentDetailView({ id }: { id: number }) {
         onConfirm={() => confirm && statusMutation.mutate(confirm)}
         onClose={() => setConfirm(null)}
       />
+      {moveOpen && (
+        <RescheduleModal
+          api={api}
+          portal="admin"
+          doctorId={a.doctor.id}
+          appointment={a}
+          loadChambers={() => rescheduleChambers(a.doctor.id)}
+          onClose={() => setMoveOpen(false)}
+          onMoved={() => {
+            toast.success("Appointment rescheduled");
+            return Promise.all(
+              [
+                "appointment",
+                "appointments",
+                "appointment-availability",
+                "appointment-slots",
+                "dashboard",
+              ].map((key) => qc.invalidateQueries({ queryKey: [key] })),
+            );
+          }}
+        />
+      )}
       <CancelModal
         id={id}
         open={cancelOpen}

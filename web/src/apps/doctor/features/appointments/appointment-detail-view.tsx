@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { FileText } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { RescheduleModal } from "@/shared/appointments/reschedule-modal";
 import { Button } from "@/shared/ui/button";
 import { Card, CardBody, CardHeader } from "@/shared/ui/card";
 import { DescriptionList } from "@/shared/ui/description-list";
@@ -29,6 +30,7 @@ import { api, errorMessage } from "@/apps/doctor/lib/api";
 import type { Prescription } from "@/apps/doctor/lib/prescription";
 import type {
   ActorType,
+  ChamberOption,
   DoctorAppointmentDetail,
 } from "@/apps/doctor/lib/types";
 
@@ -48,6 +50,13 @@ const timeDhaka = () =>
     second: "2-digit",
     hourCycle: "h23",
   }).format(new Date());
+
+const rescheduleChambers = async () =>
+  (await api<ChamberOption[]>("doctor/chamber/options")).map((c) => ({
+    id: c.id,
+    label: `${chamberLabel(c)} (${formatMoney(c.fee)})`,
+    fee: c.fee,
+  }));
 
 /** Everything a status change touches. */
 const useRefresh = () => {
@@ -122,6 +131,7 @@ export function AppointmentDetailView({ id }: { id: number }) {
   const refresh = useRefresh();
   const [confirm, setConfirm] = useState<"COMPLETED" | "NO_SHOW" | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(false);
 
   const { data, error, isLoading, refetch } = useQuery({
     queryKey: ["appointment", id],
@@ -210,6 +220,11 @@ export function AppointmentDetailView({ id }: { id: number }) {
                 </Button>
               )}
               {scheduled && (
+                <Button variant="secondary" onClick={() => setMoveOpen(true)}>
+                  Reschedule
+                </Button>
+              )}
+              {scheduled && (
                 <Button variant="danger" onClick={() => setCancelOpen(true)}>
                   Cancel
                 </Button>
@@ -281,9 +296,11 @@ export function AppointmentDetailView({ id }: { id: number }) {
             {data.statusLog.map((l) => (
               <li key={l.createdAt} className="px-6 py-3 text-sm">
                 <p className="font-semibold text-zinc-800">
-                  {l.fromStatus
-                    ? `${STATUS_LABEL[l.fromStatus]} to ${STATUS_LABEL[l.toStatus]}`
-                    : "Booked"}
+                  {!l.fromStatus
+                    ? "Booked"
+                    : l.fromStatus === l.toStatus
+                      ? "Rescheduled"
+                      : `${STATUS_LABEL[l.fromStatus]} to ${STATUS_LABEL[l.toStatus]}`}
                 </p>
                 <p className="text-xs text-zinc-500">
                   {ACTOR[l.actorType]}, {formatDateTime(l.createdAt)}
@@ -307,6 +324,19 @@ export function AppointmentDetailView({ id }: { id: number }) {
         onConfirm={() => confirm && mark.mutate(confirm)}
         onClose={() => setConfirm(null)}
       />
+      {moveOpen && (
+        <RescheduleModal
+          api={api}
+          portal="doctor"
+          appointment={data}
+          loadChambers={rescheduleChambers}
+          onClose={() => setMoveOpen(false)}
+          onMoved={() => {
+            toast.success("Appointment rescheduled");
+            return refresh();
+          }}
+        />
+      )}
       {cancelOpen && (
         <CancelModal id={id} open onClose={() => setCancelOpen(false)} />
       )}

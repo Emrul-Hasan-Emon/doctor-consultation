@@ -71,6 +71,7 @@ export interface DoctorAppointmentDetail extends DoctorAppointment {
     addressBN: string | null;
   };
   durationMinutes: number;
+  chamberTurn: { id: number; startTime: string; endTime: string };
   cancelReason: string | null;
   cancelledByType: ActorType | null;
   bookedByType: ActorType;
