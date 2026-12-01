@@ -37,7 +37,9 @@ export function HomeView() {
               className="block h-full rounded-xl border border-zinc-200 bg-white p-6 transition hover:border-teal-300"
             >
               <Icon className="size-6 text-teal-700" aria-hidden />
-              <span className="mt-4 block font-bold text-zinc-900">{title}</span>
+              <span className="mt-4 block font-bold text-zinc-900">
+                {title}
+              </span>
               <span className="mt-1 block text-sm text-zinc-500">{text}</span>
             </Link>
           </li>
