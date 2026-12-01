@@ -8,6 +8,7 @@ import { EntityManager, QueryFailedError } from 'typeorm';
 import { AppointmentBookingService } from '../../appointment/services/appointment-booking.service';
 import { AppointmentCommonService } from '../../appointment/services/appointment-common.service';
 import type { AuthActor } from '../../auth/types/auth-actor';
+import { PrescriptionTemplateCommonService } from '../../prescription-template/services/prescription-template-common.service';
 import { AuditService } from '../../shared/audit/audit.service';
 import { UploadService } from '../../shared/upload/upload.service';
 import { addDays } from '../../shared/utils/date';
@@ -40,6 +41,7 @@ export class DoctorDiagnosisService {
     private readonly uploads: UploadService,
     private readonly booking: AppointmentBookingService,
     private readonly appointments: AppointmentCommonService,
+    private readonly templates: PrescriptionTemplateCommonService,
   ) {}
 
   /** The prescription of an appointment, creating the empty draft if needed. */
@@ -174,7 +176,14 @@ export class DoctorDiagnosisService {
           { restrictToDoctorId: doctorId, manager: m },
         );
       }
+      // From now on it is always drawn with this version of the design.
+      const template = await this.templates.effective(
+        doctorId,
+        appointment.chamberId,
+        m,
+      );
       await m.getRepository(Diagnosis).update(id, {
+        templateId: template?.id ?? null,
         status: DiagnosisStatus.COMPLETED,
         completedAt: new Date(),
         followUpDate: diagnosis.followUpDay
@@ -259,6 +268,7 @@ export class DoctorDiagnosisService {
       followUpComment: d.followUpComment,
       appointment,
       doctor,
+      template: await this.templateOf(d, appointment.chamber.id),
       items: items.map((x) => ({ kind: x.kind, text: x.text, code: x.code })),
       medicines: medicines.map((x) => ({
         medicineId: x.medicineId,
@@ -275,6 +285,17 @@ export class DoctorDiagnosisService {
       })),
       history,
     };
+  }
+
+  /** A draft follows the current design; a completed one keeps its own. */
+  private async templateOf(d: Diagnosis, chamberId: number) {
+    const row =
+      d.status === DiagnosisStatus.COMPLETED
+        ? d.templateId
+          ? await this.templates.version(d.templateId)
+          : null
+        : await this.templates.effective(d.doctorId, chamberId);
+    return this.templates.view(row);
   }
 
   private async historyOf(diagnosisId: number) {
