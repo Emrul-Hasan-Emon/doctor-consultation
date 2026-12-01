@@ -6,6 +6,7 @@ import { DoctorDiagnosisController } from './controllers/doctor-diagnosis.contro
 import { AdminDiagnosisService } from './services/admin-diagnosis.service';
 import { DoctorDiagnosisService } from './services/doctor-diagnosis.service';
 import { DoctorHistoryService } from './services/doctor-history.service';
+import { DoctorPrescriptionPdfService } from './services/doctor-prescription-pdf.service';
 import { DoctorSavedItemService } from './services/doctor-saved-item.service';
 
 @Module({
@@ -15,6 +16,7 @@ import { DoctorSavedItemService } from './services/doctor-saved-item.service';
     AdminDiagnosisService,
     DoctorDiagnosisService,
     DoctorHistoryService,
+    DoctorPrescriptionPdfService,
     DoctorSavedItemService,
   ],
   exports: [AdminDiagnosisService, DoctorDiagnosisService],

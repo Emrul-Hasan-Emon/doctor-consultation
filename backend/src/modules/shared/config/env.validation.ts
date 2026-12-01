@@ -15,5 +15,11 @@ export function validateEnv(config: Record<string, unknown>) {
   ) {
     throw new Error('STORAGE_DRIVER=s3 needs AWS_S3_BUCKET and AWS_REGION');
   }
+  if (
+    config.WEB_URL &&
+    !/^https?:\/\/[^/]+\/?$/.test(config.WEB_URL as string)
+  ) {
+    throw new Error('WEB_URL must be an address such as https://example.com');
+  }
   return config;
 }

@@ -29,6 +29,7 @@ import {
 import { SaveItemDto, SavedItemQueryDto } from '../dtos/saved-item.dto';
 import { DoctorDiagnosisService } from '../services/doctor-diagnosis.service';
 import { DoctorHistoryService } from '../services/doctor-history.service';
+import { DoctorPrescriptionPdfService } from '../services/doctor-prescription-pdf.service';
 import { DoctorSavedItemService } from '../services/doctor-saved-item.service';
 
 // The guard only lets doctors and their staff in, so doctorId is always set.
@@ -44,6 +45,7 @@ export class DoctorDiagnosisController {
     private readonly service: DoctorDiagnosisService,
     private readonly history: DoctorHistoryService,
     private readonly saved: DoctorSavedItemService,
+    private readonly pdfs: DoctorPrescriptionPdfService,
   ) {}
 
   @Get('saved')
@@ -91,8 +93,17 @@ export class DoctorDiagnosisController {
   @Post(':id/complete')
   @HttpCode(200)
   @ApiOperation({ summary: 'Complete the prescription and the visit' })
-  complete(@Actor() actor: AuthActor, @Id() id: number) {
-    return this.service.complete(actor, own(actor), id);
+  async complete(@Actor() actor: AuthActor, @Id() id: number) {
+    const done = await this.service.complete(actor, own(actor), id);
+    this.pdfs.prepare(own(actor), id);
+    return done;
+  }
+
+  @Post(':id/pdf')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Short-lived link to the PDF, made if missing' })
+  pdf(@Actor() actor: AuthActor, @Id() id: number) {
+    return this.pdfs.link(own(actor), id);
   }
 
   @Get(':id/past')

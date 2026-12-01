@@ -46,6 +46,13 @@ export class UploadService {
     return { path, url: this.driver.objectUrl(path) };
   }
 
+  /** A file this server made itself, kept private. Returns its key. */
+  async savePdf(file: Buffer, folder: string): Promise<string> {
+    const path = `private/${folder}/${randomUUID()}.pdf`;
+    await this.driver.put(path, file, 'application/pdf');
+    return path;
+  }
+
   /**
    * Best effort: a file that cannot be removed is logged and left behind rather
    * than failing a request whose database change already happened.
