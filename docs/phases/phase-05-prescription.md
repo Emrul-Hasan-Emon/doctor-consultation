@@ -77,3 +77,9 @@ Admin CRUD plus `POST /api/admin/medicine/import`. Import validates each item on
 - Every section (complaints, vitals, histories, diagnosis, investigations and the rest) can be picked on the page and styled on its own: heading or none, size, typeface, colours. Dragging one out of a column gives it its own spot (a column of one); it then no longer moves up when sections above it are empty.
 - Verified in the browser with real pointer drags, and by flow tests for copying and the new settings.
 - Next: PDF from the same renderer, then speciality blocks. Not built: snapping to other items, selecting several at once, uploading fonts.
+
+## Tests (task 5.9)
+
+- `npm run test:flows` now covers writing: one draft per visit and resuming it, another doctor, staff, admin and signed out callers, input limits, history, completing, the cancelled and missed visit, earlier records, saved lists and the catalog.
+- A failed completion is forced with a database trigger on the last write, in the throwaway test database; the visit and the draft stay as they were.
+- Found and fixed: history entries were accepted on the draft of a cancelled or missed visit. Every change now starts with the same check (`lockWritable`).
