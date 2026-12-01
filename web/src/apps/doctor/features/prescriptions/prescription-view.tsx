@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Pencil, Printer } from "lucide-react";
 import { Button } from "@/shared/ui/button";
-import { Card } from "@/shared/ui/card";
 import { ErrorState } from "@/shared/ui/empty-state";
 import { PageHeader } from "@/shared/ui/page-header";
 import { Spinner } from "@/shared/ui/spinner";
@@ -55,9 +54,7 @@ export function PrescriptionView({ appointmentId }: { appointmentId: number }) {
           }
         />
       </div>
-      <Card className="print:border-0 print:shadow-none">
-        <PrescriptionSheet prescription={data} draft={draftOf(data)} />
-      </Card>
+      <PrescriptionSheet prescription={data} draft={draftOf(data)} />
     </>
   );
 }

@@ -1,6 +1,7 @@
 /** Shapes of /api/doctor/diagnosis and /api/doctor/medicine. */
 import type { DoctorAppointmentDetail } from "@/apps/doctor/lib/types";
 import type { Ref } from "@/shared/lib/types";
+import type { TemplateView } from "@/shared/prescription/types";
 
 export type ItemKind = "CHIEF_COMPLAINT" | "DIAGNOSIS" | "LAB_TEST" | "ADVICE";
 
@@ -104,6 +105,8 @@ export interface Prescription {
   items: Item[];
   medicines: MedicineLine[];
   history: History;
+  /** The design it is drawn with. */
+  template: TemplateView;
 }
 
 /** The part of a prescription that is saved as one document. */
