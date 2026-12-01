@@ -1,6 +1,6 @@
 # Phase 8: Doctor app
 
-Status: not started. Flutter project created.
+Status: started. Structure, theme and English/Bangla are done; no sign-in or data yet.
 
 ## Planned approach
 - Follow the reference app's concepts: Flutter, GetX, Dio, EN/BN translations.
@@ -10,7 +10,16 @@ Status: not started. Flutter project created.
 - One app for doctor and staff login.
 
 ## Done
-Default `flutter create` project.
+### 8.1 Structure, theme, EN/BN
+
+- Layout and rules: [`doctor/lib/README.md`](../../doctor/lib/README.md). `app/` (app, routes), `core/` (theme, i18n, widgets), `features/`.
+- Packages: `get` (state, navigation, words), `shared_preferences` (remembers the language), `flutter_localizations` and `intl` (Flutter's own widgets in Bangla).
+- Theme uses the web portals' teal and zinc.
+- Screens: a bottom bar (Dashboard, Appointments, Patients, More) and the More menu with the language switch. The screens behind them say "Coming soon".
+- Changing language redraws the widgets itself instead of `Get.updateLocale`, which reassembles the whole app, blocks touches meanwhile and could not be tested from a tap.
+- The app is named "Doctor Consultation" on Android and iOS.
+- Verified: `flutter analyze`, 8 widget tests (words match in both languages, switching, remembering, small phone with large text), and a web build of a scratch copy looked at in a browser. Not tried: an Android or iOS device or emulator, or an Android build.
+- Bangla uses the phone's own font.
 
 ## Prescription screens (from the reference audit)
 - One prescribe screen for all roles. Sections shown depend on `Speciality.prescriptionType` (GENERAL, NUTRITIONIST, OTHER), gender (menstrual history for female) and appointment category (no follow-up on a follow-up).
