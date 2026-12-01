@@ -79,6 +79,8 @@ No route takes a `doctorId` (sending one is a 400). Another doctor's appointment
 
 Booking, capacity, off-date and status rules are the same code as admin. A doctor who is not approved cannot book.
 
+Rescheduling: `GET slots?turnId&date` lists the serials of an own turn, and `POST :id/reschedule { chamberId, turnId, date, slotNumber?, reason? }` moves a scheduled appointment, as in the [admin API](admin-api-contract.md). Staff may do both.
+
 ## Patients `/api/doctor/patient`
 
 | Route | Notes |
