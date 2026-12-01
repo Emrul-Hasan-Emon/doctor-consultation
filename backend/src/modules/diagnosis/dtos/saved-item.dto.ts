@@ -7,13 +7,19 @@ import {
   MaxLength,
 } from 'class-validator';
 import { PrescriptionItemKind } from '../../../database/enums';
+import { Trimmed } from '../../shared/utils/trim';
 
 export class SaveItemDto {
   @ApiProperty({ enum: PrescriptionItemKind })
   @IsEnum(PrescriptionItemKind)
   kind: PrescriptionItemKind;
 
-  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(500) text: string;
+  @Trimmed()
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  text: string;
 }
 
 export class SavedItemQueryDto {

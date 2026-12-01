@@ -10,11 +10,27 @@ import {
   MaxLength,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../shared/dto/pagination-query.dto';
+import { Trimmed } from '../../shared/utils/trim';
 
 export class CreateMedicineDto {
-  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(255) manufacturer: string;
-  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(255) brandName: string;
-  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(1024) genericName: string;
+  @Trimmed()
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(255)
+  manufacturer: string;
+  @Trimmed()
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(255)
+  brandName: string;
+  @Trimmed()
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(1024)
+  genericName: string;
 
   @ApiPropertyOptional({ nullable: true, type: String })
   @IsOptional()
@@ -22,13 +38,19 @@ export class CreateMedicineDto {
   @MaxLength(1024)
   strength?: string | null;
 
+  @Trimmed()
   @ApiProperty({ example: 'Tablet' })
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
   dosage: string;
 
-  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(100) dar: string;
+  @Trimmed()
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  dar: string;
 
   @ApiPropertyOptional({ default: false })
   @IsOptional()

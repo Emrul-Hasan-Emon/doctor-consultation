@@ -17,6 +17,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PrescriptionItemKind } from '../../../database/enums';
+import { Trimmed } from '../../shared/utils/trim';
 
 export const GENDERS = ['Male', 'Female', 'Other'] as const;
 
@@ -25,7 +26,12 @@ export class PrescriptionItemInputDto {
   @IsEnum(PrescriptionItemKind)
   kind: PrescriptionItemKind;
 
-  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(500) text: string;
+  @Trimmed()
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  text: string;
 
   @ApiPropertyOptional({ nullable: true, type: String })
   @IsOptional()
@@ -42,7 +48,12 @@ export class MedicineInputDto {
   @Min(1)
   medicineId?: number | null;
 
-  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(255) brandName: string;
+  @Trimmed()
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(255)
+  brandName: string;
 
   @IsOptional() @IsString() @MaxLength(1024) genericName?: string | null;
   @IsOptional() @IsString() @MaxLength(255) manufacturer?: string | null;
@@ -56,7 +67,12 @@ export class MedicineInputDto {
 }
 
 export class PatientDetailsInputDto {
-  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(255) fullName: string;
+  @Trimmed()
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(255)
+  fullName: string;
 
   @IsOptional() @IsString() @MaxLength(20) mobile?: string;
 

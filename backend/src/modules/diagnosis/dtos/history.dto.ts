@@ -5,14 +5,13 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
-  Matches,
   Max,
   MaxLength,
   Min,
 } from 'class-validator';
 import { MenstrualCycle, ReportedBy } from '../../../database/enums';
-
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
+import { Trimmed } from '../../shared/utils/trim';
+import { IsCalendarDate } from '../../shared/validators/is-calendar-date.decorator';
 
 export enum HistoryType {
   VITALS = 'vitals',
@@ -23,20 +22,41 @@ export enum HistoryType {
 }
 
 export class VitalsDto {
+  @Trimmed()
   @ApiPropertyOptional({ example: '120/80' })
   @IsOptional()
   @IsString()
   @MaxLength(20)
   bloodPressure?: string;
 
-  @IsOptional() @IsString() @MaxLength(20) pulseRate?: string;
-  @IsOptional() @IsString() @MaxLength(20) temperature?: string;
-  @IsOptional() @IsString() @MaxLength(20) respiratoryRate?: string;
-  @IsOptional() @IsString() @MaxLength(20) spo2?: string;
+  @Trimmed()
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  pulseRate?: string;
+  @Trimmed()
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  temperature?: string;
+  @Trimmed()
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  respiratoryRate?: string;
+  @Trimmed()
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  spo2?: string;
 }
 
 export class PastIllnessDto {
-  @IsString() @IsNotEmpty() @MaxLength(1000) illness: string;
+  @Trimmed()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(1000)
+  illness: string;
 
   @ApiPropertyOptional({ enum: ReportedBy })
   @IsOptional()
@@ -45,7 +65,11 @@ export class PastIllnessDto {
 }
 
 export class DrugHistoryDto {
-  @IsString() @IsNotEmpty() @MaxLength(1000) drug: string;
+  @Trimmed()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(1000)
+  drug: string;
 
   @ApiPropertyOptional({ enum: ReportedBy })
   @IsOptional()
@@ -54,24 +78,40 @@ export class DrugHistoryDto {
 }
 
 export class FamilyHistoryDto {
-  @IsString() @IsNotEmpty() @MaxLength(1000) history: string;
+  @Trimmed()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(1000)
+  history: string;
 }
 
 export class MenstrualHistoryDto {
   @ApiPropertyOptional({ description: 'Last menstrual period' })
   @IsOptional()
-  @Matches(DATE, { message: 'lmp must be YYYY-MM-DD' })
+  @IsCalendarDate()
   lmp?: string;
 
   @ApiPropertyOptional({ description: 'Expected delivery date' })
   @IsOptional()
-  @Matches(DATE, { message: 'edd must be YYYY-MM-DD' })
+  @IsCalendarDate()
   edd?: string;
 
-  @IsOptional() @IsString() @MaxLength(50) para?: string;
+  @Trimmed()
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  para?: string;
   @IsOptional() @IsInt() @Min(0) @Max(30) gravida?: number;
-  @IsOptional() @IsString() @MaxLength(50) alc?: string;
-  @IsOptional() @IsString() @MaxLength(100) marriedFor?: string;
+  @Trimmed()
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  alc?: string;
+  @Trimmed()
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  marriedFor?: string;
 
   @ApiPropertyOptional({ enum: MenstrualCycle })
   @IsOptional()
