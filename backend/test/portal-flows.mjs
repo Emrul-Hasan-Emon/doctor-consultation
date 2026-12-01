@@ -1,6 +1,6 @@
 // End to end checks of doctor, staff, hospital, location and schedule
 // management from the admin, doctor and staff side, and of prescription
-// templates and writing. Run with
+// templates and writing, and of rescheduling. Run with
 // `npm run test:flows`; run-flows.mjs gives it an empty database.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -1180,6 +1180,99 @@ await check('search, switching off and renaming a catalog medicine', async () =>
   const result = status(await A('POST', 'medicine/import', { items: [good, good, { brandName: 'Bad' }] }), 200);
   assert.deepEqual([result.created, result.skipped], [1, 1]);
   assert.equal(result.errors[0].index, 2);
+});
+
+// ---------------------------------------------------------- rescheduling
+section('Rescheduling');
+const mover = await newDoctor('Dr. Mover');
+const moverToken = await tokenOf('doctor', mover.mobile);
+const everyDay = (start, end) =>
+  week(Object.fromEntries(anyDay.map((d) => [d, [turn(start, end, 3)]])));
+const morning = await created('chamber', { doctorId: mover.id, chamberType: 'ONLINE', fee: 500, days: everyDay('09:00', '10:00') });
+const evening = await created('chamber', { doctorId: mover.id, chamberType: 'SELF', ...place, address: 'x', name: 'Evening', fee: 800, days: everyDay('18:00', '19:00') });
+const helperMobile = mobile();
+await created('doctor-staff', { doctorId: mover.id, name: 'Mover Staff', mobile: helperMobile, password: PASSWORD });
+const helperToken = await tokenOf('doctor-staff', helperMobile);
+
+const at = (chamber, ahead, slotNumber) => ({
+  chamberId: chamber.id,
+  turnId: chamber.days[weekdayOf(day(ahead))].turns[0].id,
+  date: day(ahead),
+  ...(slotNumber ? { slotNumber } : {}),
+});
+const moverPatient = (name) =>
+  created('patient', { name, mobile: mobile(), ...place, doctorIds: [mover.id] });
+const bookFor = async (patient, chamber, ahead, slotNumber) =>
+  created('appointment', { patientId: patient.id, doctorId: mover.id, ...at(chamber, ahead, slotNumber) });
+const move = (booked, body, token = moverToken) =>
+  D('POST', `appointment/${booked.id}/reschedule`, body, token);
+
+const anna = await moverPatient('Anna');
+const bela = await moverPatient('Bela');
+const first_ = await bookFor(anna, morning, 2, 1);
+const second_ = await bookFor(bela, morning, 2, 2);
+
+await check('moves the same appointment, keeping its fee, and says so in the history', async () => {
+  const row = status(await move(first_, { ...at(morning, 3, 2), reason: 'Asked to' }), 200);
+  assert.equal(row.id, first_.id);
+  assert.deepEqual([row.status, row.appointmentDate, row.slotNumber, row.fee], ['SCHEDULED', day(3), 2, 500]);
+  assert.equal(row.slotStartTime, '09:15:00');
+  assert.equal(row.statusLog.at(-1).reason, `Moved from ${day(2)} 09:00: Asked to`);
+});
+await check('frees the old serial', async () => {
+  const other = await moverPatient('Chaya');
+  const booked = await bookFor(other, morning, 2, 1);
+  status(await D('POST', `appointment/${booked.id}/cancel`, {}, moverToken), 200);
+});
+await check('takes the fee of another chamber, from admin and staff too', async () => {
+  const row = status(await A('POST', `appointment/${first_.id}/reschedule`, at(evening, 3)), 200);
+  assert.deepEqual([row.fee, row.chamber.id, row.slotNumber], [800, evening.id, 1]);
+  const back = status(await move(first_, at(morning, 4), helperToken), 200);
+  assert.equal(back.fee, 500);
+  assert.equal(back.statusLog.at(-1).actorType, 'DOCTOR_STAFF');
+});
+await check('keeps the booking rules', async () => {
+  status(await move(first_, at(morning, 4, 1)), 400, /different/);
+  status(await move(first_, at(morning, 2, 2)), 409, /already booked/i);
+  status(await move(first_, at(morning, -1)), 400, /past/i);
+  status(await move(first_, at(morning, 90)), 400, /advance booking/i);
+  status(await move(first_, at(morning, 2, 99)), 400, /between 1 and/);
+  status(await move(first_, { ...at(morning, 5), patientId: bela.id }), 400);
+  const off = status(await D('POST', 'schedule/off-dates', { date: day(6) }, moverToken), 201);
+  status(await move(first_, at(morning, 6)), 400, /off/i);
+  status(await D('DELETE', `schedule/off-dates/${off.id}`, undefined, moverToken), 204);
+  const twice = await bookFor(anna, morning, 5);
+  status(await move(first_, at(morning, 5)), 409, /already has an appointment/);
+  status(await D('POST', `appointment/${twice.id}/cancel`, {}, moverToken), 200);
+  assert.equal(status(await A('GET', `appointment/${first_.id}`), 200).appointmentDate, day(4));
+});
+await check('may change only the serial within a turn', async () => {
+  assert.equal(status(await move(first_, at(morning, 4, 3)), 200).slotNumber, 3);
+});
+await check("another doctor cannot move it, see its serials or move it to their chamber", async () => {
+  status(await move(first_, at(morning, 5), strangerToken), 404);
+  status(await D('GET', `appointment/slots?turnId=${at(morning, 4).turnId}&date=${day(4)}`, undefined, strangerToken), 404);
+  const own_ = status(await D('GET', `appointment/slots?turnId=${at(morning, 4).turnId}&date=${day(4)}`, undefined, helperToken), 200);
+  assert.equal(own_.slots[2].status, 'BOOKED');
+  const theirs = await created('chamber', { doctorId: (await newDoctor('Dr. Elsewhere')).id, chamberType: 'ONLINE', days: everyDay('09:00', '10:00') });
+  status(await move(first_, at(theirs, 5)), 404);
+});
+await check('two moved to one serial at once: only one gets it', async () => {
+  const results = await Promise.all([move(first_, at(morning, 7, 1)), move(second_, at(morning, 7, 1))]);
+  assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
+});
+await check('takes a started prescription with it', async () => {
+  const booked = await bookFor(await moverPatient('Dina'), morning, 8);
+  const draft = status(await D('POST', `diagnosis/appointment/${booked.id}`, undefined, moverToken), 200);
+  status(await move(booked, at(evening, 9)), 200);
+  const again = status(await D('GET', `diagnosis/appointment/${booked.id}`, undefined, moverToken), 200);
+  assert.equal(again.id, draft.id);
+  assert.equal(again.appointment.appointmentDate, day(9));
+});
+await check('only a scheduled appointment moves', async () => {
+  status(await D('POST', `appointment/${second_.id}/cancel`, {}, moverToken), 200);
+  status(await move(second_, at(morning, 10)), 409, /scheduled/);
+  status(await move(firstVisit, at(morning, 10), writerToken), 409, /scheduled/);
 });
 
 await database.end();
