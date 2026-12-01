@@ -523,7 +523,7 @@ Raise **max patients** if the time allows, or lower the slot minutes (only when 
 Open their appointment → **Reschedule** → today, if a serial with a later time is free.
 
 ### Situation 9: A walk-in while the turn is running
-Only serials whose time has **not** passed can be given. If all remaining free serials have passed, the booking is refused, even though the screen may still show free places. Add a later turn if the doctor will keep seeing patients.
+Only serials whose time has **not** passed can be given, and the free count shows only those. When none is left, today is not offered (the daily schedule says "Time passed"). Add a later turn if the doctor will keep seeing patients.
 
 ### Situation 10: The patient missed the visit and calls next day
 If it is still Scheduled, **Reschedule** it. If someone already marked No-show, book a new appointment.
@@ -590,7 +590,6 @@ Refused while they have scheduled appointments from today onward. A doctor also 
 
 Also note:
 
-- The free-place count includes serials whose time has already passed today (see situation 9).
 - The admin screen may offer **Mark no-show** before the serial time; the system then refuses it.
 
 ---
@@ -630,6 +629,8 @@ The system does not check this. Please check yourself.
 ---
 
 ## 17. Test cases
+
+For the full step-by-step list, use [test scenarios](test-scenarios.md). The tables below are the short version.
 
 **Checked** column:
 - **Auto** = a computer test checks it each time the tests run (on the server, not by clicking).
@@ -678,10 +679,10 @@ Use **test data only**. Write Pass or Fail in your own copy.
 | C3 | Book a cancelled serial again | Allowed | Auto |
 | C4 | Book on an off date | Refused | Auto |
 | C5 | Book with a pending doctor | Refused | Auto |
-| C6 | Ten people try for the last place at once | One succeeds | Once |
+| C6 | Many people try for the last places at once | Exactly that many succeed | Auto |
 | C7 | Book a past date, or beyond the booking days | Refused | Auto (rules), by hand (screen) |
-| C8 | Book today after the serial time | Refused | By hand |
-| C9 | Book a patient not linked to the doctor | Refused | By hand |
+| C8 | Book today after the serial time | Refused; the time is not counted as free | Auto |
+| C9 | Book a patient not linked to the doctor | Refused | Auto |
 | C10 | Admin: from Schedules, press a free slot | Booking form filled | By hand |
 | C11 | Doctor books from a patient's page | Patient already chosen | By hand |
 
@@ -726,3 +727,15 @@ Use **test data only**. Write Pass or Fail in your own copy.
 | F3 | Suspend a doctor | Doctor and staff are signed out | Auto |
 | F4 | Delete a doctor with upcoming bookings | Refused | Auto |
 | F5 | Delete a patient with upcoming bookings | Refused | By hand |
+
+### G. Two things at the same moment
+
+| ID | Do this | You should see | Checked |
+|---|---|---|---|
+| G1 | One person presses Book several times | One booking | Auto |
+| G2 | Cancel several times, or complete and cancel together | Only one takes effect | Auto |
+| G3 | Book while the chamber is deleted or switched off | No booking is left in a removed chamber | Auto |
+| G4 | Book while the patient or doctor is deleted | No booking is left for them | Auto |
+| G5 | Book while the weekly hours are saved | Both answer properly; nothing breaks | Auto |
+| G6 | Book while a day off is added | No booking is left on that day | Auto |
+| G7 | Two appointments swap times at once | Both move | Auto |
