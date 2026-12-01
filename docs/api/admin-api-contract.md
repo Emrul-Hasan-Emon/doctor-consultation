@@ -83,6 +83,20 @@ Source of truth for the backend admin routes and the admin web portal. Swagger a
 - `POST /` book on behalf: `{ patientId, doctorId, chamberId, turnId, date, slotNumber? }` (first free slot if omitted). Rules: active patient linked (active link) to the doctor; chamber belongs to the doctor and is active; day open, not a doctor off date, not in the past (today: slot must start later than now), within `advanceBookingDays`; turn active and on that weekday; slot within capacity; patient has no other live appointment in the same turn and date (409); slot free (409 "Slot already booked", also when the DB unique index fires). Snapshots slot times, duration and fee. Status log written. All in one transaction.
 - `POST /:id/cancel { reason? }` (SCHEDULED only). `PATCH /:id/status { status: COMPLETED|NO_SHOW }` (from SCHEDULED only; 409 if COMPLETED before the appointment date, or NO_SHOW before the slot starts, Asia/Dhaka). Both write a status log with the admin as actor.
 
+## Prescription templates `/api/admin/prescription-template/:doctorId`
+Each route takes an optional `chamberId` query; without it, the design for every chamber that has none of its own.
+
+| Route | Notes |
+|---|---|
+| `GET` | the design in use: `{ source: "default"\|"doctor"\|"chamber", templateId, layout, printBackground, backgroundUrl, nextBackgroundUrl }` |
+| `PUT` | `{ layout, printBackground }`; stored as a new version |
+| `POST background?page=first\|next` | multipart `file`, JPG, PNG or WebP up to 2 MB, private; a new version |
+| `DELETE background?page=first\|next` | a new version without that image |
+| `DELETE` | removes this scope's design (204); completed prescriptions keep theirs |
+| `POST copy` | `{ fromDoctorId, fromChamberId?, withBackgrounds }`: takes over what applies there, as a new version |
+
+`layout`: `{ page: { size: A4|A5, offsetX, offsetY }, next: { top, height }, fields: [], columns: [] }`. Lengths are millimetres from the top left, font sizes points. A field is one value at a fixed spot; a column is a stack of sections that continues on later pages from `next.top`. Both may set `font` (`sans`, `serif`, `mono`) and `color`; a column also `headingColor`. A section entry is `{ key, title?, hideTitle?, fontSize?, font?, color?, headingColor? }`, and its values win over the column's. Up to 12 columns, so each section can have its own spot. Shapes: `backend/src/database/interfaces/prescription-layout.ts`.
+
 ## Not in this contract (later phases)
 Doctor and doctor-staff routes ([doctor API](doctor-api-contract.md)), patient actor routes, patient OTP login.
 
