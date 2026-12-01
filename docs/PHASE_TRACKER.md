@@ -14,15 +14,15 @@ Last updated: 2026-12-01
 | 1 | Database design | 13 / 16 | 81% | [phase-01](phases/phase-01-database-design.md) |
 | 2 | Backend core | 10 / 13 | 77% | [phase-02](phases/phase-02-backend-core.md) |
 | 3 | Chamber and schedule | 9 / 9 | 100% | [phase-03](phases/phase-03-chamber-and-schedule.md) |
-| 4 | Appointment booking engine | 7 / 9 | 78% | [phase-04](phases/phase-04-appointment-engine.md) |
+| 4 | Appointment booking engine | 8 / 9 | 89% | [phase-04](phases/phase-04-appointment-engine.md) |
 | 5 | Prescription | 10 / 11 | 91% | [phase-05](phases/phase-05-prescription.md) |
 | 6 | Admin portal (web) | 10 / 10 | 100% | [phase-06](phases/phase-06-admin-portal.md) |
 | 7 | Doctor web portal | 8 / 9 | 89% | [phase-07](phases/phase-07-doctor-web.md) |
-| 8 | Doctor app (Flutter) | 0 / 11 | 0% | [phase-08](phases/phase-08-doctor-app.md) |
+| 8 | Doctor app (Flutter) | 1 / 11 | 9% | [phase-08](phases/phase-08-doctor-app.md) |
 | 9 | Patient app (Flutter) | 0 / 8 | 0% | [phase-09](phases/phase-09-patient-app.md) |
 | 10 | Hardening and release | 0 / 7 | 0% | [phase-10](phases/phase-10-hardening-and-release.md) |
 
-Overall: 76 / 112 tasks (68%). Backend admin API and the whole admin portal are done and verified in a browser. The doctor portal serves doctors and their staff: dashboard, appointments, patients, chambers, schedule, prescriptions and staff management. The patient actor, password reset, prescription SMS, and the mobile apps remain.
+Overall: 78 / 112 tasks (70%). Backend admin API and the whole admin portal are done and verified in a browser. The doctor portal serves doctors and their staff: dashboard, appointments, patients, chambers, schedule, prescriptions and staff management. The patient actor, password reset, prescription SMS, and the mobile apps remain.
 
 ---
 
@@ -87,7 +87,7 @@ Overall: 76 / 112 tasks (68%). Backend admin API and the whole admin portal are 
 - [x] 3.9 Doctor and staff routes for own chambers, schedule and off-dates
 
 
-## Phase 4: Appointment booking engine (78%)
+## Phase 4: Appointment booking engine (89%)
 
 - [x] 4.1 Server-side slot generation (`modules/schedule/utils/slots.ts`)
 - [x] 4.2 Availability by chamber and date range, slots per turn
@@ -96,7 +96,7 @@ Overall: 76 / 112 tasks (68%). Backend admin API and the whole admin portal are 
 - [x] 4.5 Cancel and status transitions with status log
 - [ ] 4.6 Per-actor listing: admin and doctor done, patient pending
 - [x] 4.7 Concurrency test: 10 parallel bookings of the last slot, one wins
-- [ ] 4.8 Asia/Dhaka boundary tests (midnight, `nowMinutesDhaka`)
+- [x] 4.8 Asia/Dhaka boundary tests (midnight, `nowMinutesDhaka`)
 - [x] 4.9 Reschedule from the admin and doctor portals
 
 
@@ -140,9 +140,9 @@ Overall: 76 / 112 tasks (68%). Backend admin API and the whole admin portal are 
 - [x] 7.8 Prescription editor
 - [ ] 7.9 Prescription view, PDF, send
 
-## Phase 8: Doctor app (0%)
+## Phase 8: Doctor app (9%)
 
-- [ ] 8.1 Project structure, theme, EN/BN i18n
+- [x] 8.1 Project structure, theme, EN/BN i18n
 - [ ] 8.2 API layer and auth (doctor and staff login)
 - [ ] 8.3 Profile
 - [ ] 8.4 Patients: create, list
