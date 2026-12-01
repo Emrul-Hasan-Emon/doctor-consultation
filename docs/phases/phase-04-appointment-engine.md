@@ -29,6 +29,21 @@ Engine and admin routes done.
 ### Not verified
 The explicit "slot already booked" catch for a database unique violation never fires in practice because the turn lock serializes bookings first. Doctor and patient actor use of the services is untested.
 
+## Corner-case testing (1 December 2026)
+
+`backend/test/booking-flows.mjs` runs after the other flows: input, the booking window, same-day booking, capacity, closing, rescheduling, days off, requests arriving together, and a final check that the database holds nothing impossible.
+
+Faults it found, now fixed:
+
+| Fault | Fix |
+|---|---|
+| A booking made while its chamber was deleted or switched off, or its patient deleted, stayed scheduled | Booking and rescheduling share-lock the doctor, chamber and patient, in that order, before the turn |
+| Saving hours while someone booked could deadlock (500) | Same lock order |
+| Today's passed serials were counted as free, so a finished turn was still offered | `remaining` counts only free serials not yet begun, in availability and the daily schedule |
+| A huge id number answered 500 | Postgres "out of range" is a 400 |
+
+Also done: Asia/Dhaka midnight tests (task 4.8).
+
 ## Reschedule (task 4.9)
 
 - The same appointment row moves, so its number, history and any started prescription stay. Booking and rescheduling share one set of rules (`reserve`).
@@ -37,4 +52,4 @@ The explicit "slot already booked" catch for a database unique violation never f
 - Doctor and staff routes are now exercised by the flow tests.
 - Verified: flow tests for the rules, access, two moves to one serial at once and a started prescription; and one move each from the doctor and admin panels in the browser.
 - Not built: telling the patient (needs SMS).
-- Known gaps, not chosen for now: every booking is `NEW` at the full fee (the follow-up rule above is not applied); a serial whose time has passed cannot be booked even while its turn is running; only the admin screen picks a serial when booking.
+- Known gaps, not chosen for now: every booking is `NEW` at the full fee (the follow-up rule above is not applied); a serial whose time has passed cannot be booked even while its turn is running (by design for now); only the admin screen picks a serial when booking.
