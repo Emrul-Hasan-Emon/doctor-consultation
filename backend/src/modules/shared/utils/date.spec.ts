@@ -1,4 +1,10 @@
-import { addDays, isValidDate, weekdayOf } from './date';
+import {
+  addDays,
+  isValidDate,
+  nowMinutesDhaka,
+  todayDhaka,
+  weekdayOf,
+} from './date';
 import { normalizeMobile, tryNormalizeMobile } from './mobile';
 
 describe('date utils', () => {
@@ -13,6 +19,26 @@ describe('date utils', () => {
   it('validates calendar dates', () => {
     expect(isValidDate('2026-02-30')).toBe(false);
     expect(isValidDate('2026-02-28')).toBe(true);
+  });
+});
+
+// Dhaka is six hours ahead of UTC all year.
+describe('the Dhaka day boundary', () => {
+  const lastMinute = new Date('2026-10-01T17:59:59Z');
+  const midnight = new Date('2026-10-01T18:00:00Z');
+
+  it('changes the date at midnight in Dhaka, not in UTC', () => {
+    expect(todayDhaka(lastMinute)).toBe('2026-10-01');
+    expect(todayDhaka(midnight)).toBe('2026-10-02');
+    expect(todayDhaka(new Date('2026-10-02T00:00:00Z'))).toBe('2026-10-02');
+  });
+  it('counts minutes from midnight in Dhaka', () => {
+    expect(nowMinutesDhaka(lastMinute)).toBe(23 * 60 + 59);
+    expect(nowMinutesDhaka(midnight)).toBe(0);
+    expect(nowMinutesDhaka(new Date('2026-10-02T03:30:00Z'))).toBe(9 * 60 + 30);
+  });
+  it('rolls over the year', () => {
+    expect(todayDhaka(new Date('2026-12-31T18:00:00Z'))).toBe('2027-01-01');
   });
 });
 
