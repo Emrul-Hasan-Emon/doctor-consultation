@@ -1,4 +1,5 @@
 import { DoctorGuard } from '../guards/doctor.guard';
+import { DoctorPortalGuard } from '../guards/doctor-portal.guard';
 import {
   Body,
   Controller,
@@ -58,6 +59,15 @@ export class DoctorAuthController {
   @ApiOperation({ summary: 'Revoke a refresh token' })
   async logout(@Body() dto: RefreshTokenDto) {
     await this.service.logout(dto.refreshToken);
+  }
+
+  @UseGuards(DoctorPortalGuard)
+  @ApiBearerAuth()
+  @Get('session')
+  @ApiOperation({ summary: 'The signed in doctor or staff member' })
+  @ApiOkResponse({ type: AuthUserDto })
+  session(@Actor() actor: AuthActor) {
+    return this.service.me(actor);
   }
 
   @UseGuards(DoctorGuard)
