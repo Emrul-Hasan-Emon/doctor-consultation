@@ -125,7 +125,7 @@ export function ScheduleEditor({
                       variant="secondary"
                       onClick={() =>
                         patchDay(w.value, {
-                          turns: [...day.turns, emptyTurn()],
+                          turns: [...day.turns, emptyTurn(defaultSlot)],
                         })
                       }
                     >

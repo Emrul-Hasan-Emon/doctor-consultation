@@ -21,12 +21,14 @@ export interface DayDraft {
 let counter = 0;
 export const newKey = () => `t${Date.now().toString(36)}${counter++}`;
 
-export function emptyTurn(): TurnDraft {
+/** Ten patients, or fewer when fewer slots fit the default hours. */
+export function emptyTurn(defaultSlot: number | null): TurnDraft {
+  const fit = slotsThatFit("09:00", "12:00", defaultSlot);
   return {
     key: newKey(),
     startTime: "09:00",
     endTime: "12:00",
-    maxPatients: "10",
+    maxPatients: String(Math.min(10, fit || 10)),
     slotDurationMinutes: "",
   };
 }
