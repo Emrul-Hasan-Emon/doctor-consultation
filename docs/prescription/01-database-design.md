@@ -91,8 +91,8 @@ One row per appointment. It starts as an empty draft.
 | `completedAt` | timestamp tz | yes | | When the doctor completed it. |
 | `templateId` | integer | yes | | The design it was completed with. Empty on a draft, and empty on a completed one that used the built-in design. Points to `prescription_template.id`. |
 | `mealInstruction` | jsonb | yes | | Planned for a nutritionist's diet chart: a list of `{ mealType, instruction, duration }`. **Not used yet.** |
-| `pdfFileKey` | varchar(1024) | yes | | Planned: where the stored PDF is. **Not used yet.** |
-| `pdfGeneratedAt` | timestamp tz | yes | | **Not used yet.** |
+| `pdfFileKey` | varchar(1024) | yes | | Where the stored PDF is (a private file). Empty until it has been made |
+| `pdfGeneratedAt` | timestamp tz | yes | | When the PDF was made |
 | `smsSentAt` | timestamp tz | yes | | **Not used yet.** |
 | `textSmsSentAt` | timestamp tz | yes | | **Not used yet.** |
 
@@ -404,4 +404,4 @@ Index: (`status`, `createdAt`).
 
 ## 16. Not used yet
 
-`diagnosis.mealInstruction`, `pdfFileKey`, `pdfGeneratedAt`, `smsSentAt`, `textSmsSentAt`; `diagnosis_medicine.doctorMedicineId`; `diagnosis_item.code` (accepted by the API, never filled by the screens); the whole `sms_outbox` table.
+`diagnosis.mealInstruction`, `smsSentAt`, `textSmsSentAt`; `diagnosis_medicine.doctorMedicineId`; `diagnosis_item.code` (accepted by the API, never filled by the screens); the whole `sms_outbox` table.
