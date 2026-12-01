@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { Card } from "@/shared/ui/card";
 import { DataTable, type Column } from "@/shared/ui/data-table";
@@ -11,6 +12,8 @@ import { Pagination } from "@/shared/ui/pagination";
 import { SearchInput } from "@/shared/ui/search-input";
 import { ActiveBadge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
+import { ConfirmDialog } from "@/shared/ui/modal";
+import { useToast } from "@/shared/ui/toast";
 import { Select } from "@/shared/ui/input";
 import { AsyncSelect } from "@/shared/forms/async-select";
 import { Person } from "@/shared/ui/avatar";
@@ -33,6 +36,36 @@ const columns: Column<DoctorStaff>[] = [
 
 export function StaffListView() {
   const router = useRouter();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [removing, setRemoving] = useState<DoctorStaff | null>(null);
+  const remove = useMutation({
+    mutationFn: (id: number) =>
+      api<void>(`admin/doctor-staff/${id}`, { method: "DELETE" }),
+    onSuccess: async () => {
+      toast.success("Staff deleted");
+      await queryClient.invalidateQueries({ queryKey: ["staff"] });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+    onSettled: () => setRemoving(null),
+  });
+  const actions: Column<DoctorStaff> = {
+    header: "",
+    className: "text-right",
+    cell: (s) => (
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={(e) => {
+          // The row itself opens the editor.
+          e.stopPropagation();
+          setRemoving(s);
+        }}
+      >
+        Delete
+      </Button>
+    ),
+  };
   const p = useListParams();
   const search = p.get("search");
   const doctorId = p.get("doctorId");
@@ -97,7 +130,7 @@ export function StaffListView() {
           </Select>
         </div>
         <DataTable
-          columns={columns}
+          columns={[...columns, actions]}
           rows={data?.items}
           rowKey={(s) => s.id}
           loading={isLoading || isFetching}
@@ -110,6 +143,16 @@ export function StaffListView() {
           <Pagination meta={data.meta} onPage={(page) => p.set({ page })} />
         )}
       </Card>
+      <ConfirmDialog
+        open={!!removing}
+        title="Delete staff"
+        danger
+        confirmLabel="Delete"
+        loading={remove.isPending}
+        message={`${removing?.name ?? ""} can no longer sign in. Their mobile number can be used again.`}
+        onConfirm={() => removing && remove.mutate(removing.id)}
+        onClose={() => setRemoving(null)}
+      />
     </>
   );
 }

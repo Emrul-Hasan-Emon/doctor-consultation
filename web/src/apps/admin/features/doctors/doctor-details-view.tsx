@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardBody, CardHeader } from "@/shared/ui/card";
@@ -38,6 +39,20 @@ export function DoctorDetailsView({ id }: { id: number }) {
   const qc = useQueryClient();
   const [tab, setTab] = useState("overview");
   const [resetOpen, setResetOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const router = useRouter();
+  const remove = useMutation({
+    mutationFn: () => api<void>(`admin/doctor/${id}`, { method: "DELETE" }),
+    onSuccess: async () => {
+      toast.success("Doctor deleted");
+      await qc.invalidateQueries({ queryKey: ["doctors"] });
+      router.push("/admin/doctors");
+    },
+    onError: (e) => {
+      toast.error(errorMessage(e));
+      setDeleteOpen(false);
+    },
+  });
   const [toggleOpen, setToggleOpen] = useState(false);
 
   const {
@@ -97,8 +112,22 @@ export function DoctorDetailsView({ id }: { id: number }) {
             >
               {d.isActive ? "Deactivate" : "Activate"}
             </Button>
+            <Button variant="danger" onClick={() => setDeleteOpen(true)}>
+              Delete
+            </Button>
           </>
         }
+      />
+
+      <ConfirmDialog
+        open={deleteOpen}
+        title="Delete doctor"
+        danger
+        confirmLabel="Delete doctor"
+        loading={remove.isPending}
+        message="Their chambers and staff are removed and they can no longer sign in. Past appointments and prescriptions are kept. This is refused while they have upcoming bookings, or patients with no other doctor."
+        onConfirm={() => remove.mutate()}
+        onClose={() => setDeleteOpen(false)}
       />
 
       <Tabs
