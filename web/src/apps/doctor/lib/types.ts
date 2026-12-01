@@ -1,6 +1,23 @@
 /** Responses of the backend's /api/doctor routes. */
 import type { AppointmentStatus, ChamberType, Ref } from "@/shared/lib/types";
 
+export interface PortalUser {
+  type: "DOCTOR" | "DOCTOR_STAFF";
+  profileId: number;
+  name: string;
+  mobile: string;
+  doctorId: number;
+}
+
+export interface StaffMember {
+  id: number;
+  name: string;
+  nameBN: string | null;
+  mobile: string;
+  email: string | null;
+  isActive: boolean;
+}
+
 export interface DoctorProfile {
   id: number;
   name: string;
@@ -12,6 +29,25 @@ export interface DoctorProfile {
   profilePicUrl: string | null;
   specialities: Ref[];
   degrees: Ref[];
+  signatureUrl: string | null;
+  biography: string | null;
+  biographyBN: string | null;
+  workingAt: string | null;
+  workingAtBN: string | null;
+  experience: number | null;
+  consultationDurationMinutes: number;
+  fee: number;
+  followupFee: number;
+  presentDivisionId: number | null;
+  presentDistrictId: number | null;
+  presentAreaId: number | null;
+  presentSubAreaId: number | null;
+  presentAddress: string | null;
+  permanentDivisionId: number | null;
+  permanentDistrictId: number | null;
+  permanentAreaId: number | null;
+  permanentSubAreaId: number | null;
+  permanentAddress: string | null;
 }
 
 export interface DoctorAppointment {
@@ -21,7 +57,7 @@ export interface DoctorAppointment {
   slotStartTime: string;
   slotEndTime: string;
   status: AppointmentStatus;
-  category: "NEW" | "FOLLOWUP";
+  category: "NEW" | "FOLLOW_UP";
   fee: number;
   patient: Ref & { mobile: string };
   chamber: Ref & { chamberType: ChamberType; hospital: Ref | null };
