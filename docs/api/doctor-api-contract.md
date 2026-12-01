@@ -128,6 +128,7 @@ One per appointment, a draft until completed. Another doctor's is a 404. A compl
 | `GET appointment/:id` | reads it, 404 when none was started |
 | `PUT :id` | saves the whole draft: `{ items[], medicines[], followUpDay?, followUpComment?, patientDetails? }` replaces what is stored |
 | `POST :id/complete` | doctor only (not staff). Needs at least one item or medicine. Completes the visit in the same transaction, so a future visit is refused. Sets `followUpDate` |
+| `POST :id/pdf` | `{ url, generatedAt }`: a 10 minute link to the stored PDF of a completed prescription (409 on a draft), made now if missing. Staff may. 503 if it cannot be made; ask again |
 | `POST :id/vitals`, `past-illness`, `drug-history`, `family-history`, `menstrual-history` | one history entry, stored at once |
 | `DELETE :id/:type/:rowId` | removes an entry from a draft |
 | `GET :id/past` | this patient's earlier entries and completed prescriptions **by this doctor** |
@@ -141,4 +142,4 @@ One per appointment, a draft until completed. Another doctor's is a 404. A compl
 
 ## Not built yet
 
-Self-service password reset and change, stored PDF, sending by SMS, the nutritionist form, coded diagnoses.
+Self-service password reset and change, sending by SMS, the nutritionist form, coded diagnoses.
