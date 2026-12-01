@@ -9,6 +9,7 @@ import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 import { DatabaseService } from '../../../database/database.service';
 import { UserType } from '../../../database/enums';
+import { canSignIn } from '../../doctor/utils/doctor-status';
 import { AuthActor, JwtPayload } from '../types/auth-actor';
 
 /**
@@ -59,11 +60,24 @@ export abstract class RoleAuthGuard implements CanActivate {
       throw new UnauthorizedException('Session is no longer valid');
     }
 
+    let doctorId = payload.did;
+    if (payload.type === UserType.DOCTOR_STAFF) {
+      // Their account stays active when their doctor is suspended, so look.
+      const staff = await this.db.doctorStaffRepository.findOne({
+        where: { id: payload.pid },
+        relations: { doctor: true },
+      });
+      if (!staff?.isActive || !staff.doctor || !canSignIn(staff.doctor)) {
+        throw new UnauthorizedException('Session is no longer valid');
+      }
+      doctorId = staff.doctorId;
+    }
+
     request.actor = {
       accountId: payload.sub,
       type: payload.type,
       profileId: payload.pid,
-      doctorId: payload.did,
+      doctorId,
       name: payload.nm ?? null,
     };
     return true;
