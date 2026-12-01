@@ -334,8 +334,35 @@ export class AppointmentBookingService {
   ) {
     const { patientId, doctorId, chamberId, turnId, date } = input;
 
-    // Serializes concurrent bookings of the same turn; everything below is
-    // counted and written while holding this lock.
+    // The doctor, chamber and patient are share-locked: bookings do not block
+    // each other, but suspending, switching off, deleting, adding a day off or
+    // changing hours waits for them (and they for it), so every check below
+    // still holds when the booking is saved. The order is the one those changes
+    // use, doctor before chamber before turn, so they cannot deadlock.
+    // Sequential on purpose: one transaction is one connection.
+    const share = { mode: 'pessimistic_read' as const };
+    const doctor = await m.findOne(Doctor, {
+      where: { id: doctorId },
+      lock: share,
+    });
+    const chamber = await m.findOne(Chamber, {
+      where: { id: chamberId },
+      lock: share,
+    });
+    // Locked alone: a lock cannot cover the joined account.
+    const locked = await m.findOne(Patient, {
+      where: { id: patientId },
+      lock: share,
+    });
+    const patient =
+      locked &&
+      (await m.findOne(Patient, {
+        where: { id: patientId },
+        relations: { account: true },
+      }));
+
+    // Serializes concurrent bookings of the same turn; slots are counted and
+    // written while holding this lock.
     const turn = await m
       .getRepository(ChamberTurn)
       .createQueryBuilder('t')
@@ -344,20 +371,8 @@ export class AppointmentBookingService {
       .getOne();
     if (!turn) throw new NotFoundException('Turn not found');
 
-    // Sequential on purpose: one transaction is one connection.
     const day = await m.findOne(ChamberDay, {
       where: { id: turn.chamberDayId },
-    });
-    const chamber = await m.findOne(Chamber, { where: { id: chamberId } });
-    // Shared lock: bookings do not block each other, but adding an off date for
-    // this doctor waits for them (and they for it), so the check below holds.
-    const doctor = await m.findOne(Doctor, {
-      where: { id: doctorId },
-      lock: { mode: 'pessimistic_read' },
-    });
-    const patient = await m.findOne(Patient, {
-      where: { id: patientId },
-      relations: { account: true },
     });
     if (!doctor) throw new NotFoundException('Doctor not found');
     if (!patient) throw new NotFoundException('Patient not found');
