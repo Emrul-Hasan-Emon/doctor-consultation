@@ -21,7 +21,7 @@ A prescription is the paper a doctor gives a patient after seeing them. In this 
 - Every **visit** (appointment) can have **one** prescription.
 - It starts as a **draft**. A draft is not finished. You can change it as often as you like.
 - When the doctor presses **Complete**, it is finished. **A completed prescription can never be changed.**
-- You can print it, or save it as a PDF from the print window.
+- You can open it as a PDF, or print it.
 
 **Who can do what**
 
@@ -140,10 +140,10 @@ What happens:
 
 Staff see the words "The doctor completes it" instead of the button.
 
-### Step 7: Print
+### Step 7: PDF and print
 1. Open the finished prescription.
-2. Press **Print or save as PDF**.
-3. In the print window choose your printer, or "Save as PDF".
+2. Press **Open PDF** to get the file. It opens in a new tab, where you can save or send it. If your browser blocks the new tab, allow it.
+3. To print on paper, press **Print** and choose your printer.
 4. Set **paper size** to A4 (or A5 if your design is A5), **scale** to 100%, and **margins** to none or default.
 
 ---
@@ -189,7 +189,7 @@ History alone is not enough. Add a complaint, diagnosis, test, advice or medicin
 Not yet.
 
 **Where is the PDF stored?**
-The system does not store a PDF yet. Use "Save as PDF" in the print window.
+The system keeps one PDF for each finished prescription. Press **Open PDF**. Only the doctor and their staff can get it.
 
 **If the design changes, do old prescriptions change?**
 No. They keep the design used when completed. But the doctor's name, degrees and signature always show the current profile.
@@ -352,11 +352,15 @@ Results marked Auto or Once were checked on the server, not by clicking the scre
 | K1 | Preview a draft | "Draft, not valid" across the page; no signature | By hand (seen once on screen) |
 | K2 | View a completed one with a signature uploaded | Signature printed | By hand |
 | K3 | Add 15 medicines | Continues to page 2; no line is cut in half | Once (screen and PDF) |
-| K4 | Print or save as PDF | Only the prescription: no menu or buttons | Once (PDF from Edge) |
+| K4 | Press Print | Only the prescription: no menu or buttons | Once (PDF from Edge) |
 | K5 | Print on a real printer | Items sit where they should | **By hand — never done** |
 | K6 | Use an A5 design | Prints on A5 | By hand |
 | K7 | Pre-printed pad with "Print the background" off | Only the text prints, lined up with the paper | By hand |
 | K8 | Leave the page open 15 minutes, then print | Images still print; reload if one is missing | By hand |
+| K9 | Press Open PDF on a completed prescription | The PDF opens, with the pad and signature | Once (file checked); the new tab by hand |
+| K10 | Open the PDF again | The same file | Auto |
+| K11 | Another doctor asks for the PDF | Not found | Auto |
+| K12 | Make the PDF while the web app is switched off | A message to try again; the prescription stays completed | Auto (server) |
 
 ### L. Design (admin)
 
@@ -406,8 +410,8 @@ Results marked Auto or Once were checked on the server, not by clicking the scre
 | H Completing | 12 | | | | |
 | I Earlier records | 4 | | | | |
 | J Saved lists | 5 | | | | |
-| K Printing | 8 | | | | |
+| K Printing | 12 | | | | |
 | L Design | 10 | | | | |
 | M Catalog | 5 | | | | |
 | N Safety | 4 | | | | |
-| **Total** | **100** | | | | |
+| **Total** | **104** | | | | |
