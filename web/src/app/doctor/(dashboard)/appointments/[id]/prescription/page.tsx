@@ -1,10 +1,20 @@
-export default function Page() {
+import { Suspense } from "react";
+import { PrescriptionView } from "@/apps/doctor/features/prescriptions/prescription-view";
+import { Spinner } from "@/shared/ui/spinner";
+
+export const metadata = { title: "Prescription" };
+
+type Params = Promise<{ id: string }>;
+
+async function Content({ params }: { params: Params }) {
+  const { id } = await params;
+  return <PrescriptionView appointmentId={Number(id)} />;
+}
+
+export default function Page({ params }: { params: Params }) {
   return (
-    <section>
-      <h1 className="text-2xl font-semibold">Prescription</h1>
-      <p className="mt-2 text-zinc-600">
-        Completed prescription (PDF) with send options.
-      </p>
-    </section>
+    <Suspense fallback={<Spinner />}>
+      <Content params={params} />
+    </Suspense>
   );
 }

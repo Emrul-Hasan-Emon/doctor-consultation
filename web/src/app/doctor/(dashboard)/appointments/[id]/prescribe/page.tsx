@@ -1,11 +1,20 @@
-export default function Page() {
+import { Suspense } from "react";
+import { PrescriptionEditor } from "@/apps/doctor/features/prescriptions/prescription-editor";
+import { Spinner } from "@/shared/ui/spinner";
+
+export const metadata = { title: "Write prescription" };
+
+type Params = Promise<{ id: string }>;
+
+async function Content({ params }: { params: Params }) {
+  const { id } = await params;
+  return <PrescriptionEditor appointmentId={Number(id)} />;
+}
+
+export default function Page({ params }: { params: Params }) {
   return (
-    <section>
-      <h1 className="text-2xl font-semibold">Prescribe</h1>
-      <p className="mt-2 text-zinc-600">
-        Prescription editor: complaints, vitals, histories, diagnosis,
-        investigation, medicines, advice, follow-up.
-      </p>
-    </section>
+    <Suspense fallback={<Spinner />}>
+      <Content params={params} />
+    </Suspense>
   );
 }

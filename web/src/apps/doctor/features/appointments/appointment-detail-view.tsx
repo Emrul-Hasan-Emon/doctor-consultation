@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { FileText } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/shared/ui/button";
 import { Card, CardBody, CardHeader } from "@/shared/ui/card";
@@ -25,6 +26,7 @@ import {
   todayDhaka,
 } from "@/shared/lib/format";
 import { api, errorMessage } from "@/apps/doctor/lib/api";
+import type { Prescription } from "@/apps/doctor/lib/prescription";
 import type {
   ActorType,
   DoctorAppointmentDetail,
@@ -32,8 +34,8 @@ import type {
 
 const ACTOR: Record<ActorType, string> = {
   ADMIN: "Admin",
-  DOCTOR: "You",
-  DOCTOR_STAFF: "Your staff",
+  DOCTOR: "Doctor",
+  DOCTOR_STAFF: "Staff",
   PATIENT: "Patient",
 };
 
@@ -142,6 +144,12 @@ export function AppointmentDetailView({ id }: { id: number }) {
     onSettled: () => setConfirm(null),
   });
 
+  // 404 until a prescription is started.
+  const prescription = useQuery({
+    queryKey: ["prescription", id],
+    queryFn: () => api<Prescription>(`doctor/diagnosis/appointment/${id}`),
+  });
+
   const back = { href: "/doctor/appointments", label: "Appointments" };
   if (isLoading) return <Spinner />;
   if (error || !data)
@@ -154,6 +162,8 @@ export function AppointmentDetailView({ id }: { id: number }) {
 
   const today = todayDhaka();
   const scheduled = data.status === "SCHEDULED";
+  const written = data.status === "SCHEDULED" || data.status === "COMPLETED";
+  const finished = prescription.data?.status === "COMPLETED";
   // The server has the final say; these only hide what it would refuse.
   const canComplete = scheduled && data.appointmentDate <= today;
   const canNoShow =
@@ -169,10 +179,25 @@ export function AppointmentDetailView({ id }: { id: number }) {
         description={`${formatDate(data.appointmentDate)}, ${formatTime(data.slotStartTime)}`}
         back={back}
         actions={
-          scheduled && (
+          written && (
             <>
+              <Link
+                href={`/doctor/appointments/${id}/${finished ? "prescription" : "prescribe"}`}
+              >
+                <Button>
+                  <FileText className="size-4" aria-hidden />
+                  {finished
+                    ? "View prescription"
+                    : prescription.data
+                      ? "Continue prescription"
+                      : "Write prescription"}
+                </Button>
+              </Link>
               {canComplete && (
-                <Button onClick={() => setConfirm("COMPLETED")}>
+                <Button
+                  variant="secondary"
+                  onClick={() => setConfirm("COMPLETED")}
+                >
                   Mark completed
                 </Button>
               )}
@@ -184,9 +209,11 @@ export function AppointmentDetailView({ id }: { id: number }) {
                   No show
                 </Button>
               )}
-              <Button variant="danger" onClick={() => setCancelOpen(true)}>
-                Cancel
-              </Button>
+              {scheduled && (
+                <Button variant="danger" onClick={() => setCancelOpen(true)}>
+                  Cancel
+                </Button>
+              )}
             </>
           )
         }

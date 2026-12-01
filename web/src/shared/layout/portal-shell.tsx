@@ -161,7 +161,7 @@ export function PortalShell({
 
   return (
     <div className="flex min-h-screen bg-zinc-50">
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 lg:block">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 lg:block print:hidden">
         <Sidebar portal={portal} pathname={pathname} onLogout={logout} />
       </aside>
 
@@ -191,7 +191,7 @@ export function PortalShell({
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-zinc-200/80 bg-white/80 px-4 backdrop-blur-md md:px-8">
+        <header className="print:hidden sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-zinc-200/80 bg-white/80 px-4 backdrop-blur-md md:px-8">
           <button
             aria-label="Open menu"
             onClick={() => setMenuOpen(true)}
@@ -215,7 +215,7 @@ export function PortalShell({
           )}
           {action}
         </header>
-        <main className="mx-auto w-full max-w-[1320px] flex-1 p-4 md:p-8">
+        <main className="mx-auto w-full max-w-[1320px] flex-1 p-4 md:p-8 print:p-0">
           {children}
         </main>
       </div>
