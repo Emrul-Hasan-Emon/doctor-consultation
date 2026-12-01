@@ -123,6 +123,16 @@ export class ChamberCommonService {
             ? dto.address
             : chamber.address,
       };
+      // Switched off, its hours no longer block others, so the doctor could
+      // be booked twice for the same time.
+      if (dto.isActive === false && chamber.isActive) {
+        const booked = await this.schedule.countFutureScheduled(manager, id);
+        if (booked > 0) {
+          throw new ConflictException(
+            `Chamber has ${booked} scheduled appointment(s) from today onward; cancel them before switching it off`,
+          );
+        }
+      }
       await this.schedule.assertChamberInfo(
         manager,
         { chamberType, hospitalId, ...place },
