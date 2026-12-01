@@ -23,6 +23,7 @@ export function SignInScreen({
   help,
   endpoint,
   home,
+  roles,
 }: Props) {
   return (
     <main className="grid min-h-screen bg-white lg:grid-cols-[1.1fr_1fr]">
@@ -81,7 +82,7 @@ export function SignInScreen({
           <p className="mt-2 text-sm text-zinc-500">{subtitle}</p>
           <div className="mt-2">
             <Suspense>
-              <LoginForm endpoint={endpoint} home={home} />
+              <LoginForm endpoint={endpoint} home={home} roles={roles} />
             </Suspense>
           </div>
           {help && <p className="mt-4 text-[13px] text-zinc-500">{help}</p>}

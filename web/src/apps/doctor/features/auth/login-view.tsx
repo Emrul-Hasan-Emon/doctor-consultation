@@ -25,11 +25,15 @@ export function LoginView() {
       headline="More time for patients, less for"
       accent="paperwork."
       features={FEATURES}
-      footnote="For registered doctors"
+      footnote="For registered doctors and their staff"
       subtitle="Sign in to the Doctor Consultation doctor portal."
-      help="Forgot your password? Ask the administrator to reset it."
+      help="Forgot your password? Doctors ask the administrator, staff ask their doctor."
       endpoint="/doctor/api/auth/login"
       home="/doctor"
+      roles={[
+        { value: "DOCTOR", label: "I am a doctor" },
+        { value: "STAFF", label: "I am staff" },
+      ]}
     />
   );
 }

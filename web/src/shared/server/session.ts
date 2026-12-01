@@ -20,6 +20,11 @@ interface Config {
   cookiePrefix: string;
   /** Backend auth routes under /api, e.g. `auth/admin`. */
   authPath: string;
+  /**
+   * For a portal that two kinds of account use: the auth routes of each, by
+   * the `role` sent at sign in. `authPath` serves when none is sent.
+   */
+  roles?: Record<string, string>;
   /** Which backend paths (under /api) the portal's proxy may call. */
   allows: (path: string[]) => boolean;
 }
@@ -44,12 +49,16 @@ export function createSession({
   basePath,
   cookiePrefix,
   authPath,
+  roles,
   allows,
 }: Config) {
   const ACCESS = `${cookiePrefix}_at`;
   const REFRESH = `${cookiePrefix}_rt`;
+  const ROLE = `${cookiePrefix}_role`;
   const loginPath = `${basePath}/login`;
   const backend = (path: string) => `${BACKEND_URL}/api/${path}`;
+  const authOf = (role: string | undefined) =>
+    (role && roles && Object.hasOwn(roles, role) && roles[role]) || authPath;
 
   const cookie = {
     httpOnly: true,
@@ -73,6 +82,7 @@ export function createSession({
     // A cookie is only removed when the path matches the one it was set with.
     res.cookies.delete({ name: ACCESS, path: basePath });
     res.cookies.delete({ name: REFRESH, path: basePath });
+    if (roles) res.cookies.delete({ name: ROLE, path: basePath });
   }
 
   /**
@@ -84,10 +94,11 @@ export function createSession({
   function refreshSession(
     refreshToken: string,
     client: Record<string, string>,
+    auth: string,
   ): Promise<Tokens | null> {
     const existing = inflight.get(refreshToken);
     if (existing) return existing;
-    const p = fetch(backend(`${authPath}/refresh`), {
+    const p = fetch(backend(`${auth}/refresh`), {
       method: "POST",
       headers: { ...client, "content-type": "application/json" },
       body: JSON.stringify({ refreshToken }),
@@ -120,13 +131,23 @@ export function createSession({
   }
 
   async function login(req: NextRequest) {
-    const res = await fetch(backend(`${authPath}/login`), {
+    let body = await req.text();
+    let role: string | undefined;
+    if (roles) {
+      // The role picks the backend route; it is not part of what is sent on.
+      const { role: sent, ...rest } = JSON.parse(body || "{}") as {
+        role?: string;
+      };
+      role = sent;
+      body = JSON.stringify(rest);
+    }
+    const res = await fetch(backend(`${authOf(role)}/login`), {
       method: "POST",
       headers: {
         ...clientHeaders(req.headers),
         "content-type": "application/json",
       },
-      body: await req.text(),
+      body,
       cache: "no-store",
     });
     const data = await res.json().catch(() => ({}));
@@ -135,6 +156,12 @@ export function createSession({
     const { user, ...tokens } = data as { user: unknown } & Tokens;
     const out = NextResponse.json({ user });
     setCookies(out, tokens);
+    if (roles) {
+      out.cookies.set(ROLE, role ?? "", {
+        ...cookie,
+        maxAge: 30 * 24 * 60 * 60,
+      });
+    }
     return out;
   }
 
@@ -142,7 +169,7 @@ export function createSession({
     const access = req.cookies.get(ACCESS)?.value;
     const refresh = req.cookies.get(REFRESH)?.value;
     if (access && refresh) {
-      await fetch(backend(`${authPath}/logout`), {
+      await fetch(backend(`${authOf(req.cookies.get(ROLE)?.value)}/logout`), {
         method: "POST",
         headers: {
           ...clientHeaders(req.headers),
@@ -201,7 +228,11 @@ export function createSession({
     let res = access ? await call(access) : undefined;
     let renewed: Tokens | null = null;
     if ((!res || res.status === 401) && refresh) {
-      renewed = await refreshSession(refresh, client);
+      renewed = await refreshSession(
+        refresh,
+        client,
+        authOf(req.cookies.get(ROLE)?.value),
+      );
       if (renewed) res = await call(renewed.accessToken);
     }
     res ??= new Response(
