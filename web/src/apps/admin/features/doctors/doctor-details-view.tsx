@@ -103,6 +103,9 @@ export function DoctorDetailsView({ id }: { id: number }) {
             <Link href={`/admin/doctors/${id}/edit`}>
               <Button variant="secondary">Edit</Button>
             </Link>
+            <Link href={`/admin/doctors/${id}/prescription`}>
+              <Button variant="secondary">Prescription design</Button>
+            </Link>
             <Button variant="secondary" onClick={() => setResetOpen(true)}>
               Reset password
             </Button>
