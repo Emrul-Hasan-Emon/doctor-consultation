@@ -103,7 +103,7 @@ export class ScheduleCommonService {
       });
       if (scheduled.length > 0 && !dto.cancelAppointments) {
         throw new ConflictException(
-          `${scheduled.length} scheduled appointment(s) exist on this date; set cancelAppointments to cancel them`,
+          `${scheduled.length} scheduled appointment(s) exist on this date; cancel them to add the day off`,
         );
       }
       const off = await offRepo.save(
