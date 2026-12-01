@@ -2,14 +2,15 @@
 
 State on 1 December 2026.
 
-## Faults found while writing these documents
+## Faults found while writing these documents and tests
 
-Both are **fixed**, with automatic tests.
+All are **fixed**, with automatic tests.
 
 | # | Fault | Fix |
 |---|---|---|
 | 1 | An impossible date (for example 2026-02-30) in period or delivery date answered 500 | The date must now be a real calendar day; otherwise 400 |
 | 2 | A line or medicine name of only spaces was accepted and stored empty | Texts are trimmed before they are checked, for lines, medicines, history, saved lines and the catalog |
+| 3 | History entries could still be added to or removed from the draft of a cancelled or missed visit | Refused with 409, like saving and completing |
 
 ## Behaviour that may surprise
 
@@ -39,19 +40,17 @@ Both are **fixed**, with automatic tests.
 
 ## Testing gaps
 
-- Prescription writing and completion have **few automatic tests**: input checks and the design version lock. Most cases in the [test list](03-guide-and-test-cases.md) were checked once or need a person.
+- Writing and completing are checked on the server by the automatic tests. Nothing checks the screens: autosave, preview and the buttons need a person (see the [test list](03-guide-and-test-cases.md)).
 - No physical printer and no real doctor's pad has been tried.
 - A5 has not been printed.
-- Task 5.9 in the tracker covers these tests.
 
 ## Suggested order
 
-1. Add automatic tests for opening, saving, history and completing.
-2. Try a real pad on paper.
-3. Server-made PDF.
-4. Copy the doctor's header at completion.
-5. SMS.
-6. Speciality blocks.
+1. Try a real pad on paper.
+2. Server-made PDF.
+3. Copy the doctor's header at completion.
+4. SMS.
+5. Speciality blocks.
 
 ## Open decisions
 
