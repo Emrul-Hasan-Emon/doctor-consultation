@@ -2,10 +2,11 @@
 //
 // Creates an empty database, runs every migration and the seed, starts the API
 // on it, runs portal-flows.mjs and drops the database again. The development
-// database is not touched.
+// database is not touched. Making PDFs needs Chrome or Edge on this machine.
 import { execSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdtempSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,6 +36,27 @@ const env = {
 };
 const run = (command) =>
   execSync(command, { cwd: root, env, stdio: ['ignore', 'ignore', 'inherit'] });
+
+// Stands in for the web app's print page, so the API's browser step runs
+// without the web app. A patient called "No PDF" gets a picture that cannot
+// load, which must fail the rendering.
+const PRINT_PAGE = `<!doctype html><meta charset="utf-8"><body><script>
+  window.renderPrescription = (p) => {
+    const page = document.createElement('section');
+    page.className = 'rx-page';
+    page.textContent = p.items.map((x) => x.text).join(', ');
+    document.body.append(page);
+    if (p.appointment.patientDetails?.fullName === 'No PDF') {
+      page.append(Object.assign(new Image(), { src: 'data:image/png;base64,AAAA' }));
+    }
+  };
+</script>`;
+const web = createServer((request, response) => {
+  response.setHeader('content-type', 'text/html');
+  response.end(PRINT_PAGE);
+});
+await new Promise((resolve) => web.listen(0, '127.0.0.1', resolve));
+env.WEB_URL = `http://127.0.0.1:${web.address().port}`;
 
 const server = new Client({
   host: env.DB_HOST,
@@ -82,6 +104,7 @@ try {
   }
   await server.query(`DROP DATABASE IF EXISTS ${NAME} WITH (FORCE)`);
   await server.end();
+  web.close();
   rmSync(uploads, { recursive: true, force: true });
 }
 process.exit(code ?? 1);

@@ -1041,6 +1041,36 @@ await check('pressing complete twice at once completes once', async () => {
   assert.equal(row.followUpDate, day(7));
   assert.equal(await visitStatus(firstVisit), 'COMPLETED');
 });
+const pdf = (id, token) => W('POST', `diagnosis/${id}/pdf`, undefined, token);
+const keyOf = (response) => new URL(status(response, 200).url).searchParams.get('key');
+await check('has a private PDF, made once and then reused', async () => {
+  const results = await Promise.all([pdf(draft.id), pdf(draft.id), pdf(draft.id, assistantToken)]);
+  assert.equal(new Set(results.map(keyOf)).size, 1);
+  assert.match(keyOf(results[0]), /^private\/prescription\/.+\.pdf$/);
+  const { url } = results[0].data;
+  const file = await fetch(url);
+  assert.equal(file.headers.get('content-type'), 'application/pdf');
+  assert.equal(Buffer.from(await file.arrayBuffer()).subarray(0, 4).toString(), '%PDF');
+  assert.notEqual((await fetch(url.split('?')[0])).status, 200);
+  assert.equal(keyOf(await pdf(draft.id)), keyOf(results[0]));
+});
+await check('gives the PDF to its doctor and staff only', async () => {
+  status(await pdf(draft.id, strangerToken), 404);
+  status(await pdf(draft.id, admin), 403);
+  status(await call('POST', `/doctor/diagnosis/${draft.id}/pdf`), 401);
+});
+await check('a failed PDF leaves the prescription completed, and can be retried', async () => {
+  const booked = await visit(await newPatient('Hard To Print'));
+  const row = status(await open(booked), 200);
+  status(await save(row, { patientDetails: { fullName: 'No PDF' } }), 200);
+  status(await pdf(row.id), 409, /completed/);
+  await moveTo(booked, 0);
+  console.log('        (the warnings about this PDF are forced on purpose)');
+  assert.equal(status(await finish(row), 200).status, 'COMPLETED');
+  status(await pdf(row.id), 503, /could not be made/);
+  await database.query('UPDATE appointment SET "patientDetails" = NULL WHERE id = $1', [booked.id]);
+  assert.ok(keyOf(await pdf(row.id)));
+});
 await check('a completed one can never change', async () => {
   status(await save(draft), 409, /cannot be changed/);
   status(await finish(draft), 409);
