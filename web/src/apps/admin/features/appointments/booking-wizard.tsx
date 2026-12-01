@@ -508,7 +508,9 @@ export function BookingWizard() {
                       : "Closed"
                     : open
                       ? null
-                      : "Fully booked";
+                      : d.date === today
+                        ? "None left"
+                        : "Fully booked";
                   const selected = d.date === state.date;
                   const dt = new Date(`${d.date}T00:00:00Z`);
                   return (

@@ -54,19 +54,25 @@ function shiftDate(date: string, days: number): string {
 function Occupancy({ turn }: { turn: TurnAvailability }) {
   const pct =
     turn.capacity > 0 ? Math.round((turn.booked / turn.capacity) * 100) : 0;
-  const full = turn.capacity > 0 && turn.remaining <= 0;
+  const full = turn.capacity > 0 && turn.booked >= turn.capacity;
+  // Places left over whose time has gone are neither free nor booked.
+  const over = !full && turn.remaining <= 0;
   const color = full
     ? "bg-red-500"
-    : pct >= 70
-      ? "bg-amber-500"
-      : "bg-emerald-500";
+    : over
+      ? "bg-zinc-400"
+      : pct >= 70
+        ? "bg-amber-500"
+        : "bg-emerald-500";
   return (
     <div className="min-w-40">
       <div className="flex justify-between text-xs text-zinc-600">
         <span>
           {turn.booked}/{turn.capacity} booked
         </span>
-        <span>{full ? "Full" : `${turn.remaining} left`}</span>
+        <span>
+          {full ? "Full" : over ? "Time passed" : `${turn.remaining} left`}
+        </span>
       </div>
       <div
         role="progressbar"
