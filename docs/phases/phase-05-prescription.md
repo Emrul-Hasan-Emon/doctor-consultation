@@ -1,6 +1,6 @@
 # Phase 5: Prescription
 
-Status: writing, completing and printing are done for doctors (general form), drawn with a design per doctor or chamber. Stored PDF and SMS are not.
+Status: writing, completing and printing are done for doctors (general form), drawn with a design per doctor or chamber. The PDF is stored. SMS is not built.
 
 ## Goal
 Doctors write prescriptions for appointments, copied from Shukhee's V2 diagnosis flow, minus payment, calls, instant consultation, B2B and marketing.
@@ -83,3 +83,12 @@ Admin CRUD plus `POST /api/admin/medicine/import`. Import validates each item on
 - `npm run test:flows` now covers writing: one draft per visit and resuming it, another doctor, staff, admin and signed out callers, input limits, history, completing, the cancelled and missed visit, earlier records, saved lists and the catalog.
 - A failed completion is forced with a database trigger on the last write, in the throwaway test database; the visit and the draft stay as they were.
 - Found and fixed: history entries were accepted on the draft of a cancelled or missed visit. Every change now starts with the same check (`lockWritable`).
+
+## Stored PDF (task 5.7)
+
+- Decided: made on our own server, with `puppeteer-core` driving an installed Chrome or Edge, from the same renderer as the preview (`/print/prescription`).
+- Made after completion, not inside its transaction, so a slow or broken browser cannot hold or undo a completion. `POST :id/pdf` returns a short-lived link and makes the file if it is missing.
+- Instead of a `prescriptionLink` stored on the appointment, the key is on `Diagnosis` and links are signed when asked for.
+- The visit's paper offsets are left out and the pad is always drawn.
+- Verified: flow tests with a stand-in print page, and one real two-page PDF from the running web app with a made-up pad, signature and Bangla text. Not tried: a Linux server, A5, a real pad. The new tab of **Open PDF** was not seen (the test browser blocks pop-ups).
+- Production needs `WEB_URL` and, if Chrome is somewhere unusual, `CHROME_PATH`.
