@@ -20,15 +20,15 @@ All are **fixed**, with automatic tests.
 | History entries are saved at once, the rest autosaves | Removing is also immediate |
 | `date` of a history entry is the day it was typed | Not the visit date |
 | Earlier records include history from unfinished prescriptions | Earlier **prescriptions** listed are completed ones only |
-| Doctor's name, degrees and signature on old prescriptions follow the current profile | Consider copying them at completion |
+| Doctor's name, degrees and signature on old prescriptions follow the current profile | The stored PDF keeps what it was made with. Consider copying them at completion |
+| The PDF always shows the pad, even when "Print the background" is off | That setting is for printing on pre-printed paper |
 | Staff share the doctor's saved lists | |
 
 ## Not built
 
 | Feature | Needs |
 |---|---|
-| Stored PDF | A browser engine on the server |
-| SMS of the prescription | An SMS company; the PDF first |
+| SMS of the prescription | An SMS company |
 | Patient view | Patient sign-in |
 | Admin view of prescriptions | A decision on who may read |
 | Amending a completed prescription | A policy: new version with the reason, old one kept |
@@ -43,20 +43,19 @@ All are **fixed**, with automatic tests.
 - Writing and completing are checked on the server by the automatic tests. Nothing checks the screens: autosave, preview and the buttons need a person (see the [test list](03-guide-and-test-cases.md)).
 - No physical printer and no real doctor's pad has been tried.
 - A5 has not been printed.
+- The PDF has been made on a Windows development machine only, not on a Linux server.
 
 ## Suggested order
 
 1. Try a real pad on paper.
-2. Server-made PDF.
-3. Copy the doctor's header at completion.
-4. SMS.
-5. Speciality blocks.
+2. Copy the doctor's header at completion.
+3. SMS.
+4. Speciality blocks.
 
 ## Open decisions
 
 | Question | Why it matters |
 |---|---|
-| Our own server or an outside service for PDF? | Cost, privacy of patient data |
 | Which SMS company? | |
 | May patients see prescriptions in the app, and which ones? | |
 | How should a mistake in a completed prescription be corrected? | Legal and clinical safety |
