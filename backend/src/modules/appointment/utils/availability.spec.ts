@@ -1,4 +1,5 @@
 import {
+  bookableCount,
   buildSlotViews,
   DayFacts,
   isSlotPast,
@@ -72,6 +73,30 @@ describe('isSlotPast', () => {
     expect(isSlotPast('2026-10-07', '2026-10-08', '23:00:00', 0)).toBe(true);
     expect(isSlotPast('2026-10-08', '2026-10-08', '10:00:00', 600)).toBe(true);
     expect(isSlotPast('2026-10-08', '2026-10-08', '10:15:00', 600)).toBe(false);
+  });
+});
+
+describe('bookableCount', () => {
+  const slots = buildSlots({
+    startTime: '10:00',
+    endTime: '11:00',
+    maxPatients: 4,
+    slotDurationMinutes: 15,
+  });
+  const count = (date: string, now: number, taken: number[] = []) =>
+    bookableCount(slots, new Set(taken), date, '2026-10-08', now);
+
+  it('counts every free place of a coming day', () => {
+    expect(count('2026-10-09', 1439)).toBe(4);
+    expect(count('2026-10-09', 0, [1, 3])).toBe(2);
+  });
+  it('leaves out places of today that have begun', () => {
+    expect(count('2026-10-08', 615)).toBe(2); // 10:00 and 10:15 have begun
+    expect(count('2026-10-08', 615, [3])).toBe(1);
+    expect(count('2026-10-08', 700)).toBe(0);
+  });
+  it('has nothing on a past day', () => {
+    expect(count('2026-10-07', 0)).toBe(0);
   });
 });
 

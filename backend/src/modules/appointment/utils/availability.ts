@@ -61,6 +61,21 @@ export function prematureStatusReason(
     : 'Cannot mark a no-show before the slot starts';
 }
 
+/** Places that can still be booked: not taken, and not already begun. */
+export function bookableCount(
+  slots: Slot[],
+  taken: ReadonlySet<number>,
+  date: string,
+  today: string,
+  nowMinutes: number,
+): number {
+  return slots.filter(
+    (s) =>
+      !taken.has(s.slotNumber) &&
+      !isSlotPast(date, today, s.startTime, nowMinutes),
+  ).length;
+}
+
 export interface BookedSlotInfo<T> {
   slotNumber: number;
   appointment: T;

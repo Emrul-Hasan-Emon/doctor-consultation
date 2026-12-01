@@ -1,7 +1,13 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Brackets } from 'typeorm';
 import type { AuthActor } from '../../auth/types/auth-actor';
-import { isValidDate, weekdayOf } from '../../shared/utils/date';
+import { bookableCount } from '../../appointment/utils/availability';
+import {
+  isValidDate,
+  nowMinutesDhaka,
+  todayDhaka,
+  weekdayOf,
+} from '../../shared/utils/date';
 import { refLookup } from '../../shared/utils/id-list';
 import { escapeLike } from '../../shared/utils/like';
 import { DatabaseService } from '../../../database/database.service';
@@ -20,7 +26,7 @@ import {
   DailyScheduleQueryDto,
   OffDateQueryDto,
 } from '../dtos/schedule-query.dto';
-import { slotCapacity } from '../utils/slots';
+import { buildSlots, slotCapacity } from '../utils/slots';
 import { ScheduleCommonService, toOffDate } from './schedule-common.service';
 
 @Injectable()
@@ -78,18 +84,20 @@ export class AdminScheduleService {
       ? await this.db.appointmentRepository
           .createQueryBuilder('a')
           .select('a.chamberTurnId', 'turnId')
-          .addSelect('COUNT(*)', 'booked')
+          .addSelect('array_agg(a.slotNumber)', 'slots')
           .where('a.appointmentDate = :date', { date: query.date })
           .andWhere('a.status <> :cancelled', {
             cancelled: AppointmentStatus.CANCELLED,
           })
           .andWhere('a.chamberTurnId IN (:...turnIds)', { turnIds })
           .groupBy('a.chamberTurnId')
-          .getRawMany<{ turnId: number; booked: string }>()
+          .getRawMany<{ turnId: number; slots: number[] }>()
       : [];
     const booked = new Map(
-      bookedRows.map((r) => [Number(r.turnId), Number(r.booked)]),
+      bookedRows.map((r) => [Number(r.turnId), new Set(r.slots)]),
     );
+    const today = todayDhaka();
+    const nowMinutes = nowMinutesDhaka();
 
     const specialities = await refLookup(
       this.db.manager,
@@ -129,7 +137,7 @@ export class AdminScheduleService {
       const c = day.chamber;
       const turns = day.turns.map((t) => {
         const capacity = slotCapacity(t);
-        const count = booked.get(t.id) ?? 0;
+        const taken = booked.get(t.id) ?? new Set<number>();
         return {
           turnId: t.id,
           startTime: t.startTime,
@@ -137,8 +145,14 @@ export class AdminScheduleService {
           fee: c.fee,
           slotDurationMinutes: t.slotDurationMinutes,
           capacity,
-          booked: count,
-          remaining: Math.max(0, capacity - count),
+          booked: taken.size,
+          remaining: bookableCount(
+            buildSlots(t),
+            taken,
+            query.date,
+            today,
+            nowMinutes,
+          ),
         };
       });
       if (turns.length > 0) withTurns.add(c.doctorId);

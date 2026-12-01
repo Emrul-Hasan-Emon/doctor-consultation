@@ -28,7 +28,11 @@ import {
   SlotsDto,
 } from '../dtos/appointment-response.dto';
 import { isBookable } from '../../doctor/utils/doctor-status';
-import { buildSlotViews, resolveClosedReason } from '../utils/availability';
+import {
+  bookableCount,
+  buildSlotViews,
+  resolveClosedReason,
+} from '../utils/availability';
 
 const MAX_RANGE_DAYS = 31;
 
@@ -103,7 +107,7 @@ export class AppointmentAvailabilityService {
         .createQueryBuilder('a')
         .select('a.chamberTurnId', 'turnId')
         .addSelect('CAST(a.appointmentDate AS text)', 'date')
-        .addSelect('COUNT(*)::int', 'booked')
+        .addSelect('array_agg(a.slotNumber)', 'slots')
         .where('a.chamberId = :chamberId', { chamberId })
         .andWhere('a.appointmentDate BETWEEN :from AND :to', { from, to })
         .andWhere('a.status <> :cancelled', {
@@ -111,15 +115,16 @@ export class AppointmentAvailabilityService {
         })
         .groupBy('a.chamberTurnId')
         .addGroupBy('a.appointmentDate')
-        .getRawMany<{ turnId: number; date: string; booked: number }>(),
+        .getRawMany<{ turnId: number; date: string; slots: number[] }>(),
     ]);
 
     const daysByWeekday = new Map(chamberDays.map((d) => [d.weekday, d]));
     const offSet = new Set(offDates.map((o) => o.date));
     const booked = new Map(
-      bookedRows.map((r) => [`${r.turnId}|${r.date}`, Number(r.booked)]),
+      bookedRows.map((r) => [`${r.turnId}|${r.date}`, new Set(r.slots)]),
     );
     const today = todayDhaka(now);
+    const nowMinutes = nowMinutesDhaka(now);
 
     const days: AvailabilityDayDto[] = dates.map((date) => {
       const weekday = weekdayOf(date);
@@ -140,7 +145,14 @@ export class AppointmentAvailabilityService {
         ? []
         : activeTurns.map((t) => {
             const capacity = slotCapacity(turnToInput(t));
-            const count = booked.get(`${t.id}|${date}`) ?? 0;
+            const taken = booked.get(`${t.id}|${date}`) ?? new Set<number>();
+            const remaining = bookableCount(
+              buildSlots(turnToInput(t)),
+              taken,
+              date,
+              today,
+              nowMinutes,
+            );
             return {
               turnId: t.id,
               startTime: normTime(t.startTime),
@@ -148,8 +160,8 @@ export class AppointmentAvailabilityService {
               fee: chamber.fee,
               slotDurationMinutes: t.slotDurationMinutes,
               capacity,
-              booked: count,
-              remaining: Math.max(0, capacity - count),
+              booked: taken.size,
+              remaining,
             };
           });
       return {
