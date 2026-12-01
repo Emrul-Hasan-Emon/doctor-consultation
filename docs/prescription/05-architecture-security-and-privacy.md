@@ -37,6 +37,7 @@ flowchart LR
 | Writing screens | `web/src/apps/doctor/features/prescriptions/` |
 | Design screen | `web/src/apps/admin/features/prescription-template/` |
 | Renderer | `web/src/shared/prescription/` |
+| PDF | `backend/src/modules/shared/pdf/`, `web/src/app/print/` |
 
 ## Flow: writing and completing
 
@@ -70,7 +71,16 @@ sequenceDiagram
 5. Place the fields; repeat those marked "every page".
 6. Put the pad image behind, and the "Draft, not valid" mark on drafts.
 
-Because heights are measured in the browser, a future server-made PDF should be drawn by a browser engine too, or the page breaks may differ.
+Because heights are measured in the browser, the stored PDF is drawn by a browser too, so its pages break the same way.
+
+## Flow: the stored PDF
+
+1. After completion (or on the first request) the API starts the server's own Chrome or Edge.
+2. It opens the web page `/print/prescription`, which holds no data of its own.
+3. It hands that page the prescription, waits for the fonts and pictures, and prints it.
+4. The file is stored privately and its key saved on the prescription.
+
+No patient data goes to an outside service or into an address. One PDF is made at a time on each server. A Linux server also needs Bangla fonts installed, or Bangla text will not show.
 
 ## Access control
 
@@ -87,7 +97,7 @@ Because heights are measured in the browser, a future server-made PDF should be 
 
 ## Files and privacy
 
-- Signatures and pad images are private, read through links that expire after 10 minutes.
+- Signatures, pad images and prescription PDFs are private, read through links that expire after 10 minutes.
 - Uploads accept only real JPG, PNG or WebP content, up to 2 MB.
 - Template images are never deleted, so completed prescriptions stay complete.
 - Anyone who has a link can open it until it expires. Treat copied links as sensitive.
