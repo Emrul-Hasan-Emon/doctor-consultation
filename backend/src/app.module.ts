@@ -16,6 +16,7 @@ import { ChamberModule } from './modules/chamber/chamber.module';
 import { ScheduleModule } from './modules/schedule/schedule.module';
 import { AppointmentModule } from './modules/appointment/appointment.module';
 import { DiagnosisModule } from './modules/diagnosis/diagnosis.module';
+import { PrescriptionTemplateModule } from './modules/prescription-template/prescription-template.module';
 import { MedicineModule } from './modules/medicine/medicine.module';
 
 @Module({
@@ -36,6 +37,7 @@ import { MedicineModule } from './modules/medicine/medicine.module';
     ScheduleModule,
     AppointmentModule,
     DiagnosisModule,
+    PrescriptionTemplateModule,
     MedicineModule,
   ],
 })
