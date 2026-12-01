@@ -133,7 +133,7 @@ One per appointment, a draft until completed. Another doctor's is a 404. A compl
 | `GET :id/past` | this patient's earlier entries and completed prescriptions **by this doctor** |
 | `GET saved?kind&search`, `POST saved`, `DELETE saved/:id` | own saved complaints, diagnoses, tests, advice |
 
-`items[].kind` is `CHIEF_COMPLAINT`, `DIAGNOSIS`, `LAB_TEST` or `ADVICE`. The response also carries the appointment, the doctor's printed header with a short-lived signature link, and the draft's history.
+`items[].kind` is `CHIEF_COMPLAINT`, `DIAGNOSIS`, `LAB_TEST` or `ADVICE`. The response also carries the appointment, the doctor's printed header with a short-lived signature link, and the draft's history. `template` is the design to draw it with (as in the [admin API](admin-api-contract.md), without `source`): a draft follows the current one of the visit's chamber, a completed one keeps the version it was completed with.
 
 ## Medicines `/api/doctor/medicine`
 
