@@ -37,13 +37,14 @@ Source of truth for the backend admin routes and the admin web portal. Swagger a
 - `GET /` (`search` name, nameBN, mobile, email, bmdcCode; `specialityId`, `isActive`).
 - `GET /options?search=` -> `{ id, name, nameBN, specialityName }[]` (max 50, active only).
 - `GET /:id`, `POST /`, `PATCH /:id`, `POST /:id/reset-password { password }` (204).
+- `DELETE /:id` (204): soft-deletes the doctor with their chambers, staff and accounts, ends their sessions and frees the BMDC code. Past appointments and prescriptions stay. 409 while they have scheduled appointments from today, or patients with no other active doctor.
 - `GET /:id/patients` (`search`, paginated): items `{ linkId, patientId, name, nameBN, mobile, division: Ref, district: Ref, linkedAt }` (active links only).
 - Resource: `{ id, accountId, name, nameBN, mobile, email, profilePic, signatureUrl, degrees, degreesBN, experience, bmdcCode, bmdcExpiryDate, workingAt, workingAtBN, biography, biographyBN, consultationDurationMinutes, defaultFollowUpDays, isActive, accountActive, specialityId, speciality: Ref | null, patientCount, staffCount, chamberCount, createdAt, updatedAt }`. List items omit the long text fields.
 - Create body: `name` (req), `nameBN`, `mobile` (req), `email`, `password` (req, min 8), `specialityId`, `degrees`, `degreesBN`, `experience`, `bmdcCode` (unique), `bmdcExpiryDate`, `workingAt`, `workingAtBN`, `biography`, `biographyBN`, `consultationDurationMinutes` (1..240, default 15), `defaultFollowUpDays`, `profilePic`, `signatureUrl`.
 - Patch body: same without `password`, plus `isActive` (sets profile and account; deactivating revokes sessions).
 
 ## Doctor staff `/api/admin/doctor-staff`
-- `GET /` (`doctorId`, `search`, `isActive`). `GET /:id`. `POST /`. `PATCH /:id`. `POST /:id/reset-password { password }` (204).
+- `GET /` (`doctorId`, `search`, `isActive`). `GET /:id`. `POST /`. `PATCH /:id`. `POST /:id/reset-password { password }` (204). `DELETE /:id` (204, soft delete; the mobile can be used again).
 - Resource: `{ id, accountId, doctorId, doctor: Ref, name, nameBN, mobile, email, isActive, createdAt }`
 - Create: `doctorId` (req), `name` (req), `nameBN`, `mobile` (req), `email`, `password` (req, min 8). Patch: `name`, `nameBN`, `mobile`, `email`, `isActive`.
 
@@ -83,7 +84,7 @@ Source of truth for the backend admin routes and the admin web portal. Swagger a
 - `POST /:id/cancel { reason? }` (SCHEDULED only). `PATCH /:id/status { status: COMPLETED|NO_SHOW }` (from SCHEDULED only; 409 if COMPLETED before the appointment date, or NO_SHOW before the slot starts, Asia/Dhaka). Both write a status log with the admin as actor.
 
 ## Not in this contract (later phases)
-Doctor, doctor-staff and patient actor routes, prescription, patient OTP login.
+Doctor and doctor-staff routes ([doctor API](doctor-api-contract.md)), patient actor routes, patient OTP login.
 
 ## Changes: geo, degrees, hospital, doctor
 These replace the older location, hospital and doctor shapes above. Swagger (`/api/docs`) has the full DTOs.
@@ -97,4 +98,5 @@ These replace the older location, hospital and doctor shapes above. Swagger (`/a
 ## Changes: online consultation and chamber fees
 - `chamberType` also accepts `ONLINE` (one per doctor). It has no hospital, division, district or address, and cannot be changed to or from a physical type.
 - Fees are per chamber: `fee` and `followupFee` (default to the doctor's). Schedule turns no longer have `fee`; availability and daily-schedule turns report the chamber fee, and bookings charge it. `followupFee` is stored only: follow-up visits are not detected until prescriptions exist.
+- A chamber with scheduled appointments from today cannot be deactivated (409), as its hours would otherwise be free to give away.
 - A doctor's active turns may not overlap across chambers or online on the same weekday (409 naming the clash). Checked on schedule save, create and reactivation.

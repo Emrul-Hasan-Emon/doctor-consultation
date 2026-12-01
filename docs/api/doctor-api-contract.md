@@ -2,7 +2,9 @@
 
 Routes the doctor portal and app use. Response shapes that also exist for admin (auth response, appointment list item) are the same as in [admin-api-contract.md](admin-api-contract.md).
 
-Every `/api/doctor/*` route takes a doctor's (later also their staff's) bearer token and only ever returns that doctor's data: the doctor id comes from the token, never from the request. An admin token gets 403.
+Every `/api/doctor/*` route takes the bearer token of a doctor or of one of their staff and only ever returns that doctor's data: the doctor id comes from the account, never from the request. An admin token gets 403.
+
+Staff can do what the doctor can, except: manage staff, change the profile or its images, and complete a prescription (403).
 
 ## Auth `/api/auth/doctor`
 
@@ -12,14 +14,39 @@ Every `/api/doctor/*` route takes a doctor's (later also their staff's) bearer t
 | `POST refresh` | `{ refreshToken }` | a new pair; the old refresh token stops working |
 | `POST logout` | `{ refreshToken }` | 204 |
 | `GET me` | | `user`, with `type: "DOCTOR"` and `doctorId` |
+| `GET session` | | doctor or staff: `{ accountId, type: "DOCTOR" \| "DOCTOR_STAFF", profileId, name, mobile, email, doctorId }` |
+
+Staff use the same `login`, `refresh`, `logout` and `me` under `/api/auth/doctor-staff`. A staff member who is deactivated or removed, or whose doctor may not sign in, loses access at once.
 
 - A doctor who is deactivated, rejected or suspended cannot sign in, and an open session ends as soon as an admin changes them. A pending doctor can sign in.
 - Five failed attempts lock the account for 15 minutes.
-- There is no password reset for doctors yet: an admin resets it.
+- There is no self-service password reset: an admin resets a doctor's, the doctor or an admin resets a staff member's.
+
+## Staff `/api/doctor/doctor-staff`
+
+Doctor only. Another doctor's staff member is a 404.
+
+| Route | Notes |
+|---|---|
+| `GET /?search&isActive&page&limit`, `GET :id` | `{ id, accountId, doctorId, doctor, name, nameBN, mobile, email, isActive, createdAt }` |
+| `POST /` | `{ name, nameBN?, mobile, email?, password }`, at least 8 characters |
+| `PATCH :id` | `{ name?, nameBN?, mobile?, email?, isActive? }`; deactivating ends their sessions |
+| `POST :id/reset-password` | `{ password }`, 204 |
+| `DELETE :id` | soft delete, 204 |
 
 ## Profile
 
 `GET /api/doctor/doctor/profile` returns `{ id, name, nameBN, mobile, email, status, bmdcCode, profilePicUrl, specialities: Ref[], degrees: Ref[] }`.
+
+Only the doctor (not staff) may change it:
+
+| Route | Notes |
+|---|---|
+| `PATCH /api/doctor/doctor/profile` | `nameBN`, `biography(BN)`, `workingAt(BN)`, `experience`, `consultationDurationMinutes`, `fee`, `followupFee`, present and permanent address |
+| `POST` / `DELETE .../profile-pic` | multipart `file`, JPG, PNG or WebP up to 2 MB |
+| `POST` / `DELETE .../signature` | the same; private, shown through short-lived links |
+
+Name, mobile, email, BMDC code, specialities, degrees, hospitals, status and commission are the administrator's: sending one is a 400. Fees and visit length apply to new chambers and turns; existing ones keep their own.
 
 ## Dashboard
 
@@ -74,7 +101,7 @@ Online consultation is a chamber of type `ONLINE`. Bodies and responses are admi
 | `GET :id`, `POST /`, `PATCH :id`, `DELETE :id` | same rules as admin |
 | `PUT :id/schedule` | replaces the week |
 
-Hours cannot overlap across a doctor's chambers and online. A chamber with scheduled appointments from today cannot be deleted. A doctor can have one online consultation.
+Hours cannot overlap across a doctor's chambers and online. A chamber with scheduled appointments from today cannot be deleted or deactivated. A doctor can have one online consultation.
 
 ## Schedule `/api/doctor/schedule`
 
@@ -91,6 +118,27 @@ Appointments cancelled by a day off record the doctor as the one who cancelled.
 - `GET /api/doctor/hospital/options`: active hospitals.
 - `GET /api/doctor/geo/{division|district|area|sub-area}/options`: same as admin.
 
+## Prescriptions `/api/doctor/diagnosis`
+
+One per appointment, a draft until completed. Another doctor's is a 404. A completed one never changes (409).
+
+| Route | Notes |
+|---|---|
+| `POST appointment/:id` | opens the prescription, creating the empty draft; safe to repeat; 409 for a cancelled or no-show visit |
+| `GET appointment/:id` | reads it, 404 when none was started |
+| `PUT :id` | saves the whole draft: `{ items[], medicines[], followUpDay?, followUpComment?, patientDetails? }` replaces what is stored |
+| `POST :id/complete` | doctor only (not staff). Needs at least one item or medicine. Completes the visit in the same transaction, so a future visit is refused. Sets `followUpDate` |
+| `POST :id/vitals`, `past-illness`, `drug-history`, `family-history`, `menstrual-history` | one history entry, stored at once |
+| `DELETE :id/:type/:rowId` | removes an entry from a draft |
+| `GET :id/past` | this patient's earlier entries and completed prescriptions **by this doctor** |
+| `GET saved?kind&search`, `POST saved`, `DELETE saved/:id` | own saved complaints, diagnoses, tests, advice |
+
+`items[].kind` is `CHIEF_COMPLAINT`, `DIAGNOSIS`, `LAB_TEST` or `ADVICE`. The response also carries the appointment, the doctor's printed header with a short-lived signature link, and the draft's history.
+
+## Medicines `/api/doctor/medicine`
+
+`GET /?search` (two letters or more, active catalog, 20 rows), `GET saved`, `POST saved` (updates the same medicine), `DELETE saved/:id`.
+
 ## Not built yet
 
-Doctor staff sign-in, password reset, and the doctor routes for medicines, staff, profile edit and prescriptions.
+Self-service password reset and change, stored PDF, sending by SMS, the nutritionist form, coded diagnoses.
