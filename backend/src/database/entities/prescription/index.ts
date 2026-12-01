@@ -8,4 +8,5 @@ export * from './family-history.entity';
 export * from './medicine.entity';
 export * from './menstrual-history.entity';
 export * from './past-illness.entity';
+export * from './prescription-template.entity';
 export * from './vitals.entity';

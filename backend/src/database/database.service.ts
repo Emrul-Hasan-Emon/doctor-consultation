@@ -32,6 +32,7 @@ import {
   OtpChallenge,
   PastIllness,
   Patient,
+  PrescriptionTemplate,
   SmsOutbox,
   Speciality,
   UserAccount,
@@ -97,6 +98,8 @@ export class DatabaseService {
     @InjectRepository(PastIllness)
     readonly pastIllnessRepository: Repository<PastIllness>,
     @InjectRepository(Patient) readonly patientRepository: Repository<Patient>,
+    @InjectRepository(PrescriptionTemplate)
+    readonly prescriptionTemplateRepository: Repository<PrescriptionTemplate>,
     @InjectRepository(SmsOutbox)
     readonly smsOutboxRepository: Repository<SmsOutbox>,
     @InjectRepository(Speciality)

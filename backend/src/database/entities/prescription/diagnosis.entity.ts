@@ -13,6 +13,7 @@ import { Appointment } from '../appointment/appointment.entity';
 import { Doctor } from '../doctor/doctor.entity';
 import { DiagnosisItem } from './diagnosis-item.entity';
 import { DiagnosisMedicine } from './diagnosis-medicine.entity';
+import { PrescriptionTemplate } from './prescription-template.entity';
 import type { MealInstruction } from '../../interfaces/prescription';
 
 /**
@@ -37,6 +38,13 @@ export class Diagnosis extends AppBaseEntity {
     default: DiagnosisStatus.DRAFT,
   })
   status: DiagnosisStatus;
+
+  /**
+   * The design it was completed with. Null on a draft, and on a completed one
+   * that used the built-in design.
+   */
+  @Column({ type: 'int', nullable: true })
+  templateId: number | null;
 
   /** Nutritionist diet chart. */
   @Column({ type: 'jsonb', nullable: true })
@@ -74,6 +82,10 @@ export class Diagnosis extends AppBaseEntity {
   @ManyToOne(() => Doctor, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'doctorId' })
   doctor: Relation<Doctor>;
+
+  @ManyToOne(() => PrescriptionTemplate, { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'templateId' })
+  template: Relation<PrescriptionTemplate> | null;
 
   @OneToMany(() => DiagnosisItem, (item) => item.diagnosis)
   items: Relation<DiagnosisItem[]>;
