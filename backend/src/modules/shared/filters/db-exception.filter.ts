@@ -30,6 +30,7 @@ export class DbExceptionFilter implements ExceptionFilter {
       '23514': [HttpStatus.BAD_REQUEST, 'A data rule was violated'],
       '23502': [HttpStatus.BAD_REQUEST, 'A required value is missing'],
       '22P02': [HttpStatus.BAD_REQUEST, 'Invalid value format'],
+      '22003': [HttpStatus.BAD_REQUEST, 'A number is out of range'],
     };
     const hit = exception.code ? map[exception.code] : undefined;
     if (!hit) {
