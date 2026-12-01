@@ -2,6 +2,7 @@ import { AdminGuard } from '../../auth/guards/admin.guard';
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -70,6 +71,14 @@ export class AdminDoctorStaffController {
     @Actor() actor: AuthActor,
   ) {
     return this.service.update(id, dto, actor);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Delete a staff member and end their access' })
+  @ApiNoContentResponse()
+  remove(@Param('id', ParseIntPipe) id: number, @Actor() actor: AuthActor) {
+    return this.service.remove(id, actor);
   }
 
   @Post(':id/reset-password')
