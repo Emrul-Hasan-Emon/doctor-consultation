@@ -23,6 +23,7 @@ import type { AuthActor } from '../../auth/types/auth-actor';
 import {
   BookAppointmentDto,
   CancelAppointmentDto,
+  RescheduleAppointmentDto,
   UpdateAppointmentStatusDto,
 } from '../dtos/appointment-body.dto';
 import {
@@ -88,6 +89,18 @@ export class AdminAppointmentController {
   @ApiCreatedResponse({ type: AppointmentDetailDto })
   book(@Actor() actor: AuthActor, @Body() dto: BookAppointmentDto) {
     return this.service.book(actor, dto);
+  }
+
+  @Post(':id/reschedule')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Move a scheduled appointment to another time' })
+  @ApiOkResponse({ type: AppointmentDetailDto })
+  reschedule(
+    @Actor() actor: AuthActor,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: RescheduleAppointmentDto,
+  ) {
+    return this.service.reschedule(actor, id, dto);
   }
 
   @Post(':id/cancel')

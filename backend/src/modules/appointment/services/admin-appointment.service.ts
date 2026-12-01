@@ -16,6 +16,7 @@ import {
 import {
   BookAppointmentDto,
   CancelAppointmentDto,
+  RescheduleAppointmentDto,
   UpdateAppointmentStatusDto,
 } from '../dtos/appointment-body.dto';
 import {
@@ -117,6 +118,15 @@ export class AdminAppointmentService {
     dto: BookAppointmentDto,
   ): Promise<AppointmentDetailDto> {
     const id = await this.booking.book(toActor(actor), dto);
+    return this.get(id);
+  }
+
+  async reschedule(
+    actor: AuthActor,
+    id: number,
+    dto: RescheduleAppointmentDto,
+  ): Promise<AppointmentDetailDto> {
+    await this.booking.reschedule(toActor(actor), id, dto);
     return this.get(id);
   }
 

@@ -11,6 +11,7 @@ import { Paginated } from '../../shared/dto/paginated';
 import { addDays, todayDhaka } from '../../shared/utils/date';
 import {
   CancelAppointmentDto,
+  RescheduleAppointmentDto,
   UpdateAppointmentStatusDto,
 } from '../dtos/appointment-body.dto';
 import {
@@ -18,7 +19,9 @@ import {
   AppointmentListItemDto,
   AvailabilityDto,
   DoctorSummaryDto,
+  SlotsDto,
 } from '../dtos/appointment-response.dto';
+import { SlotsQueryDto } from '../dtos/appointment-query.dto';
 import {
   DoctorAppointmentListQueryDto,
   DoctorAvailabilityQueryDto,
@@ -84,6 +87,24 @@ export class DoctorAppointmentService {
       { ...dto, doctorId },
       { restrictToDoctorId: doctorId },
     );
+    return this.common.get(id, doctorId);
+  }
+
+  getSlots(doctorId: number, query: SlotsQueryDto): Promise<SlotsDto> {
+    return this.availability.slots(query.turnId, query.date, {
+      restrictToDoctorId: doctorId,
+    });
+  }
+
+  async reschedule(
+    actor: AuthActor,
+    doctorId: number,
+    id: number,
+    dto: RescheduleAppointmentDto,
+  ): Promise<AppointmentDetailDto> {
+    await this.booking.reschedule(toActor(actor), id, dto, {
+      restrictToDoctorId: doctorId,
+    });
     return this.common.get(id, doctorId);
   }
 

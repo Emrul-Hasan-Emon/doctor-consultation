@@ -22,6 +22,7 @@ import { DoctorPortalGuard } from '../../auth/guards/doctor-portal.guard';
 import type { AuthActor } from '../../auth/types/auth-actor';
 import {
   CancelAppointmentDto,
+  RescheduleAppointmentDto,
   UpdateAppointmentStatusDto,
 } from '../dtos/appointment-body.dto';
 import {
@@ -29,7 +30,9 @@ import {
   AppointmentListPageDto,
   AvailabilityDto,
   DoctorSummaryDto,
+  SlotsDto,
 } from '../dtos/appointment-response.dto';
+import { SlotsQueryDto } from '../dtos/appointment-query.dto';
 import {
   DoctorAppointmentListQueryDto,
   DoctorAvailabilityQueryDto,
@@ -74,6 +77,13 @@ export class DoctorAppointmentController {
     return this.service.getAvailability(own(actor), query);
   }
 
+  @Get('slots')
+  @ApiOperation({ summary: 'Serials of an own turn on a date' })
+  @ApiOkResponse({ type: SlotsDto })
+  slots(@Actor() actor: AuthActor, @Query() query: SlotsQueryDto) {
+    return this.service.getSlots(own(actor), query);
+  }
+
   @Get(':id')
   @ApiOkResponse({ type: AppointmentDetailDto })
   get(@Actor() actor: AuthActor, @Param('id', ParseIntPipe) id: number) {
@@ -85,6 +95,18 @@ export class DoctorAppointmentController {
   @ApiCreatedResponse({ type: AppointmentDetailDto })
   book(@Actor() actor: AuthActor, @Body() dto: DoctorBookAppointmentDto) {
     return this.service.book(actor, own(actor), dto);
+  }
+
+  @Post(':id/reschedule')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Move a scheduled appointment to another time' })
+  @ApiOkResponse({ type: AppointmentDetailDto })
+  reschedule(
+    @Actor() actor: AuthActor,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: RescheduleAppointmentDto,
+  ) {
+    return this.service.reschedule(actor, own(actor), id, dto);
   }
 
   @Post(':id/cancel')

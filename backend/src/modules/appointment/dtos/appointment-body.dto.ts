@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsIn,
@@ -48,6 +48,18 @@ export class BookAppointmentDto {
   @IsInt()
   @Min(1)
   slotNumber?: number;
+}
+
+/** Same doctor and patient, so neither is accepted. */
+export class RescheduleAppointmentDto extends OmitType(BookAppointmentDto, [
+  'patientId',
+  'doctorId',
+] as const) {
+  @ApiPropertyOptional({ maxLength: 200 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  reason?: string;
 }
 
 export class CancelAppointmentDto {
