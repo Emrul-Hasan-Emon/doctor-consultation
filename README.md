@@ -21,6 +21,8 @@ npm run start:dev        # API on :3001, Swagger on /api/docs
 ```
 Schema changes use migrations only (`npm run migration:generate -- src/database/migrations/Name`).
 
+Tests: `npm test` (unit) and `npm run test:flows` (portal flows over HTTP, on a throwaway database that it creates and drops).
+
 ## Web
 ```
 cd web

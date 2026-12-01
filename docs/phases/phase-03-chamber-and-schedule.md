@@ -1,6 +1,6 @@
 # Phase 3: Chamber and schedule
 
-Status: admin part done. Doctor and staff routes pending (task 3.9).
+Status: done for admin, doctor and doctor staff. `npm run test:flows` in `backend/` checks the scheduling rules for all three.
 
 ## Planned approach
 - Chamber create/update validates `SELF` vs `HOSPITAL` (hospital required and must exist) in the service as well as by the DB CHECK.

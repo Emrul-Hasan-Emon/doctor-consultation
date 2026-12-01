@@ -1,6 +1,6 @@
 # Phase 5: Prescription
 
-Status: medicine catalog done (admin). The rest is not started. Entities drafted in Phase 1.
+Status: writing, completing and printing are done for doctors (general form). Stored PDF and SMS are not.
 
 ## Goal
 Doctors write prescriptions for appointments, copied from Shukhee's V2 diagnosis flow, minus payment, calls, instant consultation, B2B and marketing.
@@ -51,3 +51,11 @@ Entities drafted: `Diagnosis`, `DiagnosisItem`, `DiagnosisMedicine`, `Vitals`, `
 
 ### Medicine catalog (task 5.1, done)
 Admin CRUD plus `POST /api/admin/medicine/import`. Import validates each item on its own, reports errors by index, and upserts on `sourceKey` (sha1 of brand, strength, dosage form and manufacturer, lower-cased) in batches of 1000, in one transaction. Search uses `lower(brandName)` and `lower(genericName)` with `LIKE`, which the trigram indexes serve. The web import page parses the CSV in the browser (quotes, BOM, CRLF, line numbers), uploads in chunks of 1000 and maps server errors back to CSV lines.
+
+## Done in the doctor portal
+
+- Draft per appointment with autosave; history entries; saved texts and medicines; catalog search; earlier records beside the editor.
+- Preview, completion (with the visit, in one transaction) and a printable page: the browser prints or saves the PDF.
+- Decisions taken for now: only the doctor completes (open decision 4); the general form only (6); history is limited to the viewing doctor (7).
+- Verified: 47 API checks on a copy of the database; in the browser against a throwaway copy: write, autosave, vitals, preview and complete. The print layout itself was not checked.
+- Still open: PDF storage, SMS, ICD-11, patient access.

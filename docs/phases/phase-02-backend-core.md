@@ -1,6 +1,6 @@
 # Phase 2: Backend core
 
-Status: admin part done. Doctor sign-in done; the rest of the doctor, staff and patient actors pending.
+Status: admin, doctor and doctor-staff done. Patient actor and password reset pending.
 
 ## Goal
 Auth, guards and the shared master data and people modules, implemented per actor.

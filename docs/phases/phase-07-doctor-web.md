@@ -1,13 +1,13 @@
 # Phase 7: Doctor web portal
 
-Status: in progress. Sign-in, dashboard, appointments, patients, chambers and schedule are done.
+Status: in progress. Doctors and their staff can use the portal; the printable prescription is done, PDF and sending are not.
 
 ## Goal
 Doctors and doctor staff use the same features as the Doctor app from a browser.
 
 ## Approach
 - Same Next.js app as the admin portal. All pages under `web/src/app/doctor`, login at `/doctor/login`, everything else in the `(dashboard)` group.
-- Same backend `api/doctor/...` routes as the mobile app. Doctor staff log in here too and get the same menus (staff management rules per the Phase 2 decision).
+- Same backend `api/doctor/...` routes as the mobile app. Doctor staff sign in here too, without the Staff and Profile menus and without completing prescriptions.
 - Prescription editor at `/doctor/appointments/[id]/prescribe`, viewer at `.../prescription`.
 - Doctor code lives in `src/apps/doctor`. What admin and doctor both need (API client, session, form components, tables, EN/BN fields) goes in `src/shared`, not copied. The doctor portal never imports from the admin one (`web/src/README.md`).
 - Sign-in gets its own session, cookies and `/doctor/api` routes (`createSession`), and its gate in `proxy.ts`.
@@ -25,7 +25,15 @@ Doctors and doctor staff use the same features as the Doctor app from a browser.
 - Chambers and online consultation: list, create, edit, delete, fees, and the weekly turn editor with overlap warnings. Schedule: the whole week on one view, days off.
 - The chamber editor, weekly view and days-off card are shared with admin (`shared/chamber`).
 - Their routes were checked on a copy of the database (33 checks). In the browser: the lists, saving the online hours unchanged, adding and removing a day off, and the overlap warning. Creating and deleting a chamber was checked over the API only.
-- The other screens are placeholders. The reference portal for ideas is `shukhee-doctor-web`.
+- Prescriptions: editor, preview, completion and the printable page. See [phase 5](phase-05-prescription.md).
+- Medicines: the doctor's own list with usual instructions.
+- Profile: practice details, fees, addresses, photo and signature; registration details are read only. Checked over the API (27 checks); on screen, saving unchanged. Uploading an image was checked over the API only.
+- Staff: the doctor adds, edits, deactivates, resets passwords and removes. Sign-in asks whether you are the doctor or staff; the session remembers which backend to refresh against.
+- Admin can delete doctors and staff.
+- Create and sign-in pages start empty each visit (`shared/forms/fresh-on-return.tsx`): Next keeps left pages mounted, which showed the last submitted form again.
+- `npm run test:flows` in `backend/` runs 98 checks on a throwaway database: geo, hospital, doctor and staff CRUD, staff sign-in, scheduling rules as admin, doctor and staff, and deletion.
+- In the browser: admin doctor, staff, hospital and geo create, edit and delete; overlapping hours; staff management; staff sign-in, a schedule change and a day off.
+- The reference portal for ideas is `shukhee-doctor-web`.
 
 ## Next
-The prescription editor. Staff, medicines and profile screens are also open.
+Password change and reset; then PDF and SMS.
