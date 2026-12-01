@@ -12,9 +12,15 @@ import {
   Users,
 } from "lucide-react";
 import { PortalShell, type NavGroup } from "@/shared/layout/portal-shell";
-import { useProfile, useSummary } from "@/apps/doctor/lib/queries";
+import { useProfile, useSession, useSummary } from "@/apps/doctor/lib/queries";
 
-const nav = (waiting: number | undefined): NavGroup[] => [
+const nav = (waiting: number | undefined, isDoctor: boolean): NavGroup[] => [
+  ...base(waiting),
+  // Staff and the profile are the doctor's own, so they show once that is known.
+  ...(isDoctor ? [ACCOUNT] : []),
+];
+
+const base = (waiting: number | undefined): NavGroup[] => [
   {
     group: "Overview",
     items: [
@@ -36,30 +42,40 @@ const nav = (waiting: number | undefined): NavGroup[] => [
       { label: "Medicines", href: "/doctor/medicines", icon: Pill },
     ],
   },
-  {
-    group: "Account",
-    items: [
-      { label: "Staff", href: "/doctor/staff", icon: UserCog },
-      { label: "Profile", href: "/doctor/profile", icon: UserRound },
-    ],
-  },
 ];
+
+const ACCOUNT: NavGroup = {
+  group: "Account",
+  items: [
+    { label: "Staff", href: "/doctor/staff", icon: UserCog },
+    { label: "Profile", href: "/doctor/profile", icon: UserRound },
+  ],
+};
 
 export function DoctorShell({ children }: { children: ReactNode }) {
   const { data: profile } = useProfile();
   const { data: summary } = useSummary();
+  const { data: session } = useSession();
+  const isStaff = session?.type === "DOCTOR_STAFF";
 
   return (
     <PortalShell
       home="/doctor"
       title="Doctor portal"
       // The badge is the number of today's visits still to be seen.
-      nav={nav(summary?.today.scheduled)}
-      user={{
-        name: profile?.name ?? "Doctor",
-        detail: profile?.specialities[0]?.name ?? profile?.mobile,
-        imageUrl: profile?.profilePicUrl,
-      }}
+      nav={nav(summary?.today.scheduled, session?.type === "DOCTOR")}
+      user={
+        isStaff
+          ? {
+              name: session.name,
+              detail: profile ? `Staff of ${profile.name}` : "Staff",
+            }
+          : {
+              name: profile?.name ?? "Doctor",
+              detail: profile?.specialities[0]?.name ?? profile?.mobile,
+              imageUrl: profile?.profilePicUrl,
+            }
+      }
       logoutEndpoint="/doctor/api/auth/logout"
     >
       {children}

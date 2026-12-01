@@ -19,7 +19,7 @@ import { formatDate, formatMoney, formatTime } from "@/shared/lib/format";
 import { useDhakaDate, useGreeting } from "@/shared/lib/use-dhaka-now";
 import { Place } from "@/apps/doctor/components/place";
 import { errorMessage } from "@/apps/doctor/lib/api";
-import { useProfile, useSummary } from "@/apps/doctor/lib/queries";
+import { useProfile, useSession, useSummary } from "@/apps/doctor/lib/queries";
 import type { DoctorAppointment } from "@/apps/doctor/lib/types";
 
 function Stat({
@@ -88,6 +88,8 @@ export function DashboardView() {
   const greeting = useGreeting();
   const today = useDhakaDate();
   const { data: profile } = useProfile();
+  const { data: session } = useSession();
+  const isStaff = session?.type === "DOCTOR_STAFF";
   const { data, error, isLoading, refetch } = useSummary();
 
   return (
@@ -104,11 +106,13 @@ export function DashboardView() {
             </p>
             <h1 className="mt-1.5 text-2xl font-bold tracking-tight md:text-3xl">
               {greeting}
-              {profile && `, ${profile.name}`}
+              {session && `, ${session.name}`}
             </h1>
             <p className="mt-2 text-sm text-white/65">
-              {profile?.specialities.map((s) => s.name).join(", ") ||
-                "Here is your day."}
+              {isStaff && profile
+                ? `Working for ${profile.name}`
+                : profile?.specialities.map((s) => s.name).join(", ") ||
+                  "Here is your day."}
             </p>
           </div>
           <div className="flex gap-3">
