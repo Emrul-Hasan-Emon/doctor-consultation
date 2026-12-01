@@ -221,6 +221,22 @@ No body.
 | Visit date not reached | 409 | Cannot complete an appointment before its date |
 | Already completed | 409 | A completed prescription cannot be changed |
 
+### The PDF: `POST :id/pdf` — doctor and staff
+
+Answers `{ url, generatedAt }`. The link works for 10 minutes.
+
+| Case | Status | Message |
+|---|---|---|
+| OK | 200 | |
+| Not yours | 404 | Prescription not found |
+| Still a draft | 409 | Only a completed prescription has a PDF |
+| The browser or web page failed | 503 | The PDF could not be made. Try again in a moment. |
+
+- It is made once, right after completion, without delaying the answer. A failure there does not undo the completion; the next request tries again.
+- The file is kept as it was first made, so a later change of the doctor's name or signature does not alter it.
+- It always shows the pad image and leaves out the printer offsets: it is a document, not a print job for a pre-printed pad.
+- The server opens the web app's `/print/prescription` page in its own Chrome or Edge and hands it the data. Settings: `WEB_URL`, and `CHROME_PATH` if the browser is not in the usual place.
+
 ### 5.5 `GET :id/past` — earlier records
 
 Returns `{ vitals[], pastIllness[], drug[], family[], menstrual[], prescriptions[] }`, where each prescription is `{ appointmentId, date, diagnoses[], medicines[] }`. 404 if the prescription is not yours.
@@ -317,6 +333,7 @@ Validation errors put a **list** in `message`.
 | 409 | The current state forbids it | Show the message and reload the record. |
 | 429 | Too many requests | Wait, then retry. |
 | 500 | Server fault | Report it. Do not loop. |
+| 503 | The PDF could not be made | Let the user try again. |
 
 ## 12. Guidelines for client developers
 
