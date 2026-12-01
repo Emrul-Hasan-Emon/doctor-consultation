@@ -226,26 +226,26 @@ Results marked Auto or Once were checked on the server, not by clicking the scre
 
 | ID | Do this | You should see | Checked |
 |---|---|---|---|
-| A1 | Open a scheduled visit and press Write prescription | An empty draft opens | Once |
-| A2 | Leave, then open it again | The same draft, with your text | Once |
-| A3 | Open the same visit in two browser tabs at once | One prescription only, no error | By hand |
-| A4 | Open a cancelled visit | No writing button. The system refuses | Once |
-| A5 | Open a visit marked as missed | No writing button | By hand |
-| A6 | Open a future visit | Draft opens, with a yellow note that it can be completed on the day | By hand |
-| A7 | A second doctor tries to open the first doctor's visit | "Appointment not found" | Once |
-| A8 | Try without signing in | Sent to sign-in | Once |
-| A9 | Mark a visit completed by hand, then write a prescription | Allowed; it can also be completed | Once |
+| A1 | Open a scheduled visit and press Write prescription | An empty draft opens | Auto |
+| A2 | Leave, then open it again | The same draft, with your text | Auto |
+| A3 | Open the same visit in two browser tabs at once | One prescription only, no error | Auto (server) |
+| A4 | Open a cancelled visit | No writing button. The system refuses | Auto |
+| A5 | Open a visit marked as missed | No writing button | Auto (server) |
+| A6 | Open a future visit | Draft opens, with a yellow note that it can be completed on the day | Auto (server), by hand (screen) |
+| A7 | A second doctor tries to open the first doctor's visit | "Appointment not found" | Auto |
+| A8 | Try without signing in | Sent to sign-in | Auto (server), by hand (screen) |
+| A9 | Mark a visit completed by hand, then write a prescription | Allowed; it can also be completed | Auto |
 
 ### B. Patient details
 
 | ID | Do this | You should see | Checked |
 |---|---|---|---|
 | B1 | Fill gender, age 42, weight 70.5, height 170 | Saved; shown on preview | By hand |
-| B2 | Type age 151 | Not kept | Once (server refuses) |
-| B3 | Type age 4.5 | Not kept: whole numbers only | Once (server refuses) |
-| B4 | Weight 501, or height 301 | Not kept | Once (server refuses) |
+| B2 | Type age 151 | Not kept | Auto |
+| B3 | Type age 4.5 | Not kept: whole numbers only | Auto |
+| B4 | Weight 501, or height 301 | Not kept | Auto |
 | B5 | Leave all empty | Preview shows only the name and mobile; no empty labels | By hand |
-| B6 | Change the details | The patient's profile under Patients does not change | By hand |
+| B6 | Change the details | The patient's profile under Patients does not change | Auto |
 | B7 | Choose Female | The History tab shows Obstetric and gynae history | By hand |
 | B8 | Change back to Male | That section is hidden | By hand |
 
@@ -257,36 +257,36 @@ Results marked Auto or Once were checked on the server, not by clicking the scre
 | C2 | Add the same line again, with different capitals | It is not added twice | By hand |
 | C3 | Press Add with an empty box | Nothing happens (button is grey) | By hand |
 | C4 | Type only spaces and press Add | Nothing is added; the system also refuses it | Auto (server), by hand (screen) |
-| C5 | Type more than 500 letters | The box stops at 500 | Once (server refuses more) |
+| C5 | Type more than 500 letters | The box stops at 500 | Auto (server) |
 | C6 | Remove a line | It disappears and the change is saved | By hand |
-| C7 | Add more than 100 lines in total | Refused with a message | Once |
+| C7 | Add more than 100 lines in total | Refused with a message | Auto |
 | C8 | Type Bangla text | Saved and printed correctly | By hand |
 
 ### D. Medicines
 
 | ID | Do this | You should see | Checked |
 |---|---|---|---|
-| D1 | Search with 1 letter | No results | Once |
+| D1 | Search with 1 letter | No results | Auto |
 | D2 | Search 2 or more letters of a brand | Matching medicines | By hand |
-| D3 | Search by generic name | Matching brands | Once |
-| D4 | Search for a switched-off medicine | Not shown | Once |
+| D3 | Search by generic name | Matching brands | Auto |
+| D4 | Search for a switched-off medicine | Not shown | Auto |
 | D5 | Pick one from the catalog | Added with form, strength and generic name | By hand |
 | D6 | Type a name not in the catalog and Add | Added | By hand |
 | D7 | Fill frequency, duration, instruction | Saved and shown on preview | By hand |
-| D8 | Add 51 medicines | Refused: 50 is the most | Once |
+| D8 | Add 51 medicines | Refused: 50 is the most | Auto |
 | D9 | Remove a medicine | The numbering updates | By hand |
-| D10 | Admin renames a catalog medicine after it was prescribed | The old prescription keeps the old name | By hand |
+| D10 | Admin renames a catalog medicine after it was prescribed | The old prescription keeps the old name | Auto |
 
 ### E. History and vitals
 
 | ID | Do this | You should see | Checked |
 |---|---|---|---|
-| E1 | Add blood pressure 120/80 | Listed at once | Once |
-| E2 | Press Add entry with all boxes empty | Button is grey / "Fill in at least one field" | Once |
-| E3 | Add past illness, drug, family history | Each listed | Once |
-| E4 | Add period date, cycle, gravida | Listed | Once |
-| E5 | Gravida 31 | Refused | Once |
-| E6 | Remove an entry | It disappears | Once |
+| E1 | Add blood pressure 120/80 | Listed at once | Auto |
+| E2 | Press Add entry with all boxes empty | Button is grey / "Fill in at least one field" | Auto (server), by hand (screen) |
+| E3 | Add past illness, drug, family history | Each listed | Auto |
+| E4 | Add period date, cycle, gravida | Listed | Auto |
+| E5 | Gravida 31 | Refused | Auto |
+| E6 | Remove an entry | It disappears | Auto |
 | E7 | Enter an impossible date such as 30 February | Refused with "must be a real date". A date picker normally prevents this | Auto |
 
 ### F. Follow-up
@@ -294,9 +294,9 @@ Results marked Auto or Once were checked on the server, not by clicking the scre
 | ID | Do this | You should see | Checked |
 |---|---|---|---|
 | F1 | Enter 7 days | Preview says "After 7 days" | By hand |
-| F2 | Enter 0 or 366 | Not kept | Once (server refuses) |
-| F3 | Complete with 7 days | Shows the date 7 days after the visit date | Once |
-| F4 | Write a long note (over 2000 letters) | Stops at 2000 | Once (server refuses more) |
+| F2 | Enter 0 or 366 | Not kept | Auto |
+| F3 | Complete with 7 days | Shows the date 7 days after the visit date | Auto |
+| F4 | Write a long note (over 2000 letters) | Stops at 2000 | Auto (server) |
 
 ### G. Saving
 
@@ -313,37 +313,37 @@ Results marked Auto or Once were checked on the server, not by clicking the scre
 
 | ID | Do this | You should see | Checked |
 |---|---|---|---|
-| H1 | Complete an empty prescription | Button grey; server says to add something first | Once |
-| H2 | Only vitals, then complete | Refused | Once |
-| H3 | Complete a future visit | Refused: "before its date". It stays a draft and the visit stays scheduled | Once |
-| H4 | Staff tries to complete | No button; server refuses | Once |
-| H5 | Second doctor tries to complete | Not found | Once |
-| H6 | Doctor completes today's visit | Completed; visit completed | Once, Auto |
-| H7 | Press Complete twice quickly | Completed once; no damage | Once (second is refused) |
+| H1 | Complete an empty prescription | Button grey; server says to add something first | Auto |
+| H2 | Only vitals, then complete | Refused | Auto |
+| H3 | Complete a future visit | Refused: "before its date". It stays a draft and the visit stays scheduled | Auto |
+| H4 | Staff tries to complete | No button; server refuses | Auto |
+| H5 | Second doctor tries to complete | Not found | Auto |
+| H6 | Doctor completes today's visit | Completed; visit completed | Auto |
+| H7 | Press Complete twice quickly | Completed once; no damage | Auto |
 | H8 | Cancel the confirmation window | Nothing changes | By hand |
-| H9 | Try to change a completed prescription | Refused | Once |
-| H10 | Try to add vitals after completion | Refused | Once |
-| H11 | Try to cancel or mark missed the completed visit | Refused | Once |
-| H12 | Cancel a visit that has a draft, then edit the draft | Refused | Once |
+| H9 | Try to change a completed prescription | Refused | Auto |
+| H10 | Try to add vitals after completion | Refused | Auto |
+| H11 | Try to cancel or mark missed the completed visit | Refused | Auto |
+| H12 | Cancel a visit that has a draft, then edit the draft | Refused | Auto |
 
 ### I. Earlier records
 
 | ID | Do this | You should see | Checked |
 |---|---|---|---|
-| I1 | Open a second visit of the same patient | Earlier prescription and history on the side | Once |
+| I1 | Open a second visit of the same patient | Earlier prescription and history on the side | Auto |
 | I2 | Click an earlier date | Opens that prescription in a new tab | By hand |
-| I3 | First visit of a new patient | "Nothing recorded before." | By hand |
-| I4 | A patient seen by two doctors | Each doctor sees only their own records | Once (access refused) |
+| I3 | First visit of a new patient | "Nothing recorded before." | Auto (server), by hand (screen) |
+| I4 | A patient seen by two doctors | Each doctor sees only their own records | Auto (access refused) |
 
 ### J. Saved lists
 
 | ID | Do this | You should see | Checked |
 |---|---|---|---|
 | J1 | Bookmark a line | "Saved to your list" | By hand |
-| J2 | Save the same words twice | One entry only | Once |
-| J3 | Staff saves a line | The doctor sees it too | Once (same entry) |
-| J4 | Second doctor looks | Does not see it, cannot delete it | Once (delete refused); check the list by hand |
-| J5 | Save a medicine twice with new frequency | One entry, new frequency | Once |
+| J2 | Save the same words twice | One entry only | Auto |
+| J3 | Staff saves a line | The doctor sees it too | Auto |
+| J4 | Second doctor looks | Does not see it, cannot delete it | Auto |
+| J5 | Save a medicine twice with new frequency | One entry, new frequency | Auto |
 
 ### K. Preview and printing
 
@@ -377,18 +377,18 @@ Results marked Auto or Once were checked on the server, not by clicking the scre
 
 | ID | Do this | You should see | Checked |
 |---|---|---|---|
-| M1 | Add a medicine | Saved | Once |
-| M2 | Add the same one again | "already exists" | Once |
-| M3 | Import a file with a repeated row and a bad row | The good one is added, the repeat skipped, the bad row reported with its number | Once |
-| M4 | Switch a medicine off | Doctors no longer find it | Once |
-| M5 | A doctor tries to add to the catalog | Not allowed | Once |
+| M1 | Add a medicine | Saved | Auto |
+| M2 | Add the same one again | "already exists" | Auto |
+| M3 | Import a file with a repeated row and a bad row | The good one is added, the repeat skipped, the bad row reported with its number | Auto |
+| M4 | Switch a medicine off | Doctors no longer find it | Auto |
+| M5 | A doctor tries to add to the catalog | Not allowed | Auto |
 
 ### N. Safety and privacy
 
 | ID | Do this | You should see | Checked |
 |---|---|---|---|
-| N1 | Admin account tries a doctor's prescription | Not allowed | Once |
-| N2 | Switch a staff member off while they are working | Their next action sends them out | Auto (scheduling), by hand for prescription |
+| N1 | Admin account tries a doctor's prescription | Not allowed | Auto (server) |
+| N2 | Switch a staff member off while they are working | Their next action sends them out | Auto |
 | N3 | Suspend the doctor | Their staff lose access too | Auto |
 | N4 | Sign out on a shared computer, sign in as another | Nothing from the first person is visible | By hand |
 
