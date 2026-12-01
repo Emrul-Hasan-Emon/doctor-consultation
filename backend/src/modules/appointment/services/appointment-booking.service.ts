@@ -56,6 +56,15 @@ export interface BookInput {
   slotNumber?: number;
 }
 
+/** Where an appointment moves to. The patient and doctor stay. */
+export interface MoveInput {
+  chamberId: number;
+  turnId: number;
+  date: string;
+  slotNumber?: number;
+  reason?: string;
+}
+
 export interface BookingOptions {
   /** Doctor and patient actors pass the doctor they are allowed to touch. */
   restrictToDoctorId?: number;
@@ -111,6 +120,117 @@ export class AppointmentBookingService {
         throw new ConflictException('Slot already booked');
       throw e;
     }
+  }
+
+  /**
+   * Moves a scheduled appointment to another time of the same doctor, under the
+   * same rules as booking. It stays the same appointment, so a prescription
+   * already started goes with it. The booked fee stays within one chamber.
+   */
+  async reschedule(
+    actor: BookingActor,
+    appointmentId: number,
+    input: MoveInput,
+    opts: BookingOptions = {},
+  ): Promise<void> {
+    if (!isValidDate(input.date)) {
+      throw new BadRequestException('Invalid date');
+    }
+    try {
+      await this.db.transaction((m) =>
+        this.rescheduleInTransaction(m, actor, appointmentId, input, opts),
+      );
+    } catch (e) {
+      if (isUniqueViolation(e))
+        throw new ConflictException('Slot already booked');
+      throw e;
+    }
+  }
+
+  private async rescheduleInTransaction(
+    m: EntityManager,
+    actor: BookingActor,
+    appointmentId: number,
+    input: MoveInput,
+    opts: BookingOptions,
+  ): Promise<void> {
+    const repo = m.getRepository(Appointment);
+    const movable = (a: Appointment) => {
+      if (a.status !== AppointmentStatus.SCHEDULED) {
+        throw new ConflictException(
+          'Only a scheduled appointment can be rescheduled',
+        );
+      }
+    };
+    // Read without a lock first: the turn and doctor are locked before the
+    // appointment, as when booking or adding a day off, so none can deadlock.
+    const found = await repo.findOne({ where: { id: appointmentId } });
+    if (
+      !found ||
+      (opts.restrictToDoctorId !== undefined &&
+        found.doctorId !== opts.restrictToDoctorId)
+    ) {
+      throw new NotFoundException('Appointment not found');
+    }
+    movable(found);
+    const { turn, chamber, slot } = await this.reserve(
+      m,
+      { ...input, patientId: found.patientId, doctorId: found.doctorId },
+      opts.now ?? new Date(),
+      appointmentId,
+    );
+
+    const appointment = await repo
+      .createQueryBuilder('a')
+      .setLock('pessimistic_write')
+      .where('a.id = :id', { id: appointmentId })
+      .getOneOrFail();
+    movable(appointment);
+    const from = {
+      chamberId: appointment.chamberId,
+      turnId: appointment.chamberTurnId,
+      date: appointment.appointmentDate,
+      slotNumber: appointment.slotNumber,
+      slotStartTime: appointment.slotStartTime,
+    };
+    if (
+      from.turnId === turn.id &&
+      from.date === input.date &&
+      from.slotNumber === slot.slotNumber
+    ) {
+      throw new BadRequestException('Choose a different date, turn or serial');
+    }
+
+    if (chamber.id !== appointment.chamberId) appointment.fee = chamber.fee;
+    appointment.chamberId = chamber.id;
+    appointment.chamberTurnId = turn.id;
+    appointment.appointmentDate = input.date;
+    appointment.slotNumber = slot.slotNumber;
+    appointment.slotStartTime = slot.startTime;
+    appointment.slotEndTime = slot.endTime;
+    appointment.durationMinutes = turn.slotDurationMinutes;
+    await repo.save(appointment);
+
+    const note = `Moved from ${from.date} ${from.slotStartTime.slice(0, 5)}`;
+    const reason = input.reason?.trim();
+    await this.writeLog(
+      m,
+      actor,
+      appointment.id,
+      AppointmentStatus.SCHEDULED,
+      AppointmentStatus.SCHEDULED,
+      (reason ? `${note}: ${reason}` : note).slice(0, 255),
+    );
+    await this.writeAudit(m, actor, appointment, 'appointment.reschedule', {
+      from,
+      to: {
+        chamberId: chamber.id,
+        turnId: turn.id,
+        date: input.date,
+        slotNumber: slot.slotNumber,
+      },
+      reason: reason || null,
+    });
   }
 
   cancel(
@@ -201,12 +321,17 @@ export class AppointmentBookingService {
     await (opts.manager ? run(opts.manager) : this.db.transaction(run));
   }
 
-  private async bookInTransaction(
+  /**
+   * Checks every booking rule and picks the slot, holding the turn's lock until
+   * the caller's transaction ends. `moving` is an appointment being
+   * rescheduled, which does not stand in its own way.
+   */
+  private async reserve(
     m: EntityManager,
-    actor: BookingActor,
     input: BookInput,
     now: Date,
-  ): Promise<number> {
+    moving?: number,
+  ) {
     const { patientId, doctorId, chamberId, turnId, date } = input;
 
     // Serializes concurrent bookings of the same turn; everything below is
@@ -287,6 +412,7 @@ export class AppointmentBookingService {
         chamberTurnId: turnId,
         appointmentDate: date,
         status: Not(AppointmentStatus.CANCELLED),
+        ...(moving ? { id: Not(moving) } : {}),
       },
     });
     if (live.some((a) => a.patientId === patientId)) {
@@ -328,6 +454,18 @@ export class AppointmentBookingService {
         );
       }
     }
+
+    return { turn, chamber, patient, slot };
+  }
+
+  private async bookInTransaction(
+    m: EntityManager,
+    actor: BookingActor,
+    input: BookInput,
+    now: Date,
+  ): Promise<number> {
+    const { patientId, doctorId, chamberId, turnId, date } = input;
+    const { turn, chamber, patient, slot } = await this.reserve(m, input, now);
 
     const repo = m.getRepository(Appointment);
     const appointment = await repo.save(
