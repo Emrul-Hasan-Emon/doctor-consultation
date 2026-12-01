@@ -9,6 +9,7 @@ import { PageHeader } from "@/shared/ui/page-header";
 import { Spinner } from "@/shared/ui/spinner";
 import { api, errorMessage } from "@/apps/doctor/lib/api";
 import { draftOf, type Prescription } from "@/apps/doctor/lib/prescription";
+import { PdfButton } from "./pdf-button";
 import { PrescriptionSheet } from "./prescription-sheet";
 
 export function PrescriptionView({ appointmentId }: { appointmentId: number }) {
@@ -46,10 +47,13 @@ export function PrescriptionView({ appointmentId }: { appointmentId: number }) {
                 </Button>
               </Link>
             ) : (
-              <Button onClick={() => window.print()}>
-                <Printer className="size-4" aria-hidden />
-                Print or save as PDF
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <PdfButton diagnosisId={data.id} />
+                <Button onClick={() => window.print()}>
+                  <Printer className="size-4" aria-hidden />
+                  Print
+                </Button>
+              </div>
             )
           }
         />
