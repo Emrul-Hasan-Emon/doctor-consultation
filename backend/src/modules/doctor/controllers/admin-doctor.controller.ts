@@ -91,6 +91,16 @@ export class AdminDoctorController {
     return this.service.update(id, dto, actor);
   }
 
+  @Delete(':id')
+  @HttpCode(204)
+  @ApiOperation({
+    summary: 'Delete a doctor with their chambers and staff',
+  })
+  @ApiNoContentResponse()
+  remove(@Param('id', ParseIntPipe) id: number, @Actor() actor: AuthActor) {
+    return this.service.remove(id, actor);
+  }
+
   @Post(':id/reset-password')
   @HttpCode(204)
   @ApiOperation({ summary: 'Set a new password and revoke sessions' })

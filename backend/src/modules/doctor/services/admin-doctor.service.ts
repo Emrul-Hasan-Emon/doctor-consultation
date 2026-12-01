@@ -21,6 +21,9 @@ import {
   Speciality,
   SubArea,
   UserAccount,
+  Chamber,
+  DoctorStaff,
+  DoctorPatient,
 } from '../../../database/entities';
 import { DoctorStatus, UserType } from '../../../database/enums';
 import { AccountService } from '../../auth/services/account.service';
@@ -32,7 +35,6 @@ import { Paginated, paginated } from '../../shared/dto/paginated';
 import { PaginationQueryDto } from '../../shared/dto/pagination-query.dto';
 import { RefDto, toRef } from '../../shared/dto/ref.dto';
 import {
-  StoredFile,
   UploadedImage,
   UploadService,
 } from '../../shared/upload/upload.service';
@@ -51,7 +53,9 @@ import {
   DoctorResponseDto,
   UpdateDoctorDto,
 } from '../dtos/admin-doctor.dto';
+import { todayDhaka } from '../../shared/utils/date';
 import { canSignIn } from '../utils/doctor-status';
+import { DoctorCommonService, ImageKind } from './doctor-common.service';
 
 const PROFILE_FIELDS = [
   'name',
@@ -115,22 +119,6 @@ const ADDRESSES = [
 ] as const;
 
 type Prefix = (typeof ADDRESSES)[number]['prefix'];
-type ImageKind = 'profilePic' | 'signature';
-
-const IMAGES = {
-  profilePic: {
-    folder: 'doctor/profile',
-    visibility: 'public',
-    path: 'profilePicPath',
-    url: 'profilePicUrl',
-  },
-  signature: {
-    folder: 'doctor/signature',
-    visibility: 'private',
-    path: 'signaturePath',
-    url: 'signatureUrl',
-  },
-} as const;
 
 interface Counts {
   patientCount: number;
@@ -153,6 +141,7 @@ export class AdminDoctorService {
     private readonly audit: AuditService,
     private readonly geo: GeoCommonService,
     private readonly uploads: UploadService,
+    private readonly common: DoctorCommonService,
   ) {}
 
   async list(query: DoctorListQueryDto): Promise<Paginated<DoctorListItemDto>> {
@@ -371,6 +360,84 @@ export class AdminDoctorService {
     return this.get(id);
   }
 
+  /**
+   * Soft delete: appointments and prescriptions keep naming the doctor.
+   * Refused while someone is still counting on them.
+   */
+  async remove(id: number, actor: AuthActor): Promise<void> {
+    const accounts = await this.db.transaction(async (manager) => {
+      // The same lock order as bookings and schedule changes.
+      await manager.query('SELECT pg_advisory_xact_lock($1, $2)', [7301, id]);
+      const doctor = await manager.getRepository(Doctor).findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!doctor) throw new NotFoundException('Doctor not found');
+
+      const [upcoming] = await manager.query<{ count: number }[]>(
+        `SELECT COUNT(*)::int AS count FROM "appointment"
+          WHERE "doctorId" = $1 AND "status" = 'SCHEDULED'
+            AND "appointmentDate" >= $2 AND "deletedAt" IS NULL`,
+        [id, todayDhaka()],
+      );
+      if (upcoming.count) {
+        throw new ConflictException(
+          `Doctor has ${upcoming.count} scheduled appointment(s) from today onward; cancel them first`,
+        );
+      }
+      const [orphans] = await manager.query<{ count: number }[]>(
+        `SELECT COUNT(*)::int AS count
+           FROM "doctor_patient" dp
+           JOIN "patient" p ON p."id" = dp."patientId" AND p."deletedAt" IS NULL
+          WHERE dp."doctorId" = $1 AND dp."isActive"
+            AND NOT EXISTS (
+              SELECT 1 FROM "doctor_patient" o
+               WHERE o."patientId" = dp."patientId" AND o."isActive"
+                 AND o."doctorId" <> $1)`,
+        [id],
+      );
+      if (orphans.count) {
+        throw new ConflictException(
+          `${orphans.count} patient(s) have no other doctor; link them to one first, or deactivate this doctor instead`,
+        );
+      }
+
+      const staff = await manager
+        .getRepository(DoctorStaff)
+        .find({ where: { doctorId: id } });
+      const accountIds = [doctor.accountId, ...staff.map((s) => s.accountId)];
+      await manager
+        .getRepository(DoctorPatient)
+        .update(
+          { doctorId: id, isActive: true },
+          { isActive: false, deactivatedAt: new Date() },
+        );
+      await manager.getRepository(Chamber).softDelete({ doctorId: id });
+      await manager.getRepository(DoctorStaff).softDelete({ doctorId: id });
+      // The registration number is unique across all rows, so free it.
+      await manager
+        .getRepository(Doctor)
+        .update(id, { bmdcCode: null, isActive: false });
+      await manager.getRepository(Doctor).softDelete(id);
+      await manager.getRepository(UserAccount).softDelete(accountIds);
+      await this.audit.log(
+        actor,
+        {
+          action: 'DOCTOR_DELETE',
+          entityType: 'Doctor',
+          entityId: id,
+          changes: { name: doctor.name, bmdcCode: doctor.bmdcCode },
+          onBehalfOfDoctorId: id,
+        },
+        manager,
+      );
+      return accountIds;
+    });
+    for (const accountId of accounts) {
+      await this.accounts.setActive(accountId, false);
+    }
+  }
+
   async resetPassword(
     id: number,
     password: string,
@@ -397,10 +464,7 @@ export class AdminDoctorService {
     actor: AuthActor,
   ): Promise<DoctorResponseDto> {
     await this.assertExists(id);
-    const { folder, visibility } = IMAGES[kind];
-    await this.uploads.replaceImage(file, folder, visibility, (stored) =>
-      this.saveImage(id, kind, stored, actor),
-    );
+    await this.common.setImage(id, kind, file, actor);
     return this.get(id);
   }
 
@@ -409,7 +473,7 @@ export class AdminDoctorService {
     kind: ImageKind,
     actor: AuthActor,
   ): Promise<DoctorResponseDto> {
-    await this.uploads.remove(await this.saveImage(id, kind, null, actor));
+    await this.common.removeImage(id, kind, actor);
     return this.get(id);
   }
 
@@ -459,37 +523,6 @@ export class AdminDoctorService {
   }
 
   /** Returns the replaced file's path. */
-  private saveImage(
-    id: number,
-    kind: ImageKind,
-    stored: StoredFile | null,
-    actor: AuthActor,
-  ): Promise<string | null> {
-    const columns = IMAGES[kind];
-    return this.db.transaction(async (manager) => {
-      const doctor = await manager.getRepository(Doctor).findOne({
-        where: { id },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!doctor) throw new NotFoundException('Doctor not found');
-      await manager.getRepository(Doctor).update(id, {
-        [columns.path]: stored?.path ?? null,
-        [columns.url]: stored?.url ?? null,
-      });
-      await this.audit.log(
-        actor,
-        {
-          action: `DOCTOR_${stored ? 'SET' : 'REMOVE'}_${kind.toUpperCase()}`,
-          entityType: 'Doctor',
-          entityId: id,
-          onBehalfOfDoctorId: id,
-        },
-        manager,
-      );
-      return doctor[columns.path];
-    });
-  }
-
   /** Ids in the arrays and addresses must exist; the database cannot check. */
   private async assertReferences(
     manager: EntityManager,
