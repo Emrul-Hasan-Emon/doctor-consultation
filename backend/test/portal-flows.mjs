@@ -1,6 +1,6 @@
 // End to end checks of doctor, staff, hospital, location and schedule
 // management from the admin, doctor and staff side, and of prescription
-// templates. Run with
+// templates and writing. Run with
 // `npm run test:flows`; run-flows.mjs gives it an empty database.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -826,6 +826,330 @@ await check('refuses blank lines and names, and impossible dates', async () => {
 });
 await check('refuses a catalog medicine with blank names', async () => {
   status(await A('POST', 'medicine', { manufacturer: ' ', brandName: ' ', genericName: 'x', dosage: 'Tablet', dar: '1' }), 400, /empty/);
+});
+
+// ---------------------------------------------------- writing a prescription
+const writer = await newDoctor('Dr. Writer');
+const writerToken = await tokenOf('doctor', writer.mobile);
+const writerChamber = await created('chamber', {
+  doctorId: writer.id,
+  chamberType: 'ONLINE',
+  days: week(Object.fromEntries(anyDay.map((d) => [d, [turn('09:00', '15:00', 24)]]))),
+});
+const assistantMobile = mobile();
+const assistant = await created('doctor-staff', {
+  doctorId: writer.id,
+  name: 'Writer Assistant',
+  mobile: assistantMobile,
+  password: PASSWORD,
+});
+let assistantToken = await tokenOf('doctor-staff', assistantMobile);
+const strangerToken = await tokenOf('doctor', other.mobile);
+
+const W = (method, path, body, token = writerToken) => D(method, path, body, token);
+const newPatient = (name) =>
+  created('patient', { name, mobile: mobile(), ...place, doctorIds: [writer.id] });
+async function visit(patient, ahead = 2) {
+  const date = day(ahead);
+  return created('appointment', {
+    patientId: patient.id,
+    doctorId: writer.id,
+    chamberId: writerChamber.id,
+    turnId: writerChamber.days[weekdayOf(date)].turns[0].id,
+    date,
+  });
+}
+let moved = 0;
+// A slot number of its own, so moved visits never collide.
+const moveTo = (booked, offset) =>
+  database.query(
+    'UPDATE appointment SET "appointmentDate" = $1, "slotNumber" = $2 WHERE id = $3',
+    [day(offset), 100 + ++moved, booked.id],
+  );
+const open = (booked, token) => W('POST', `diagnosis/appointment/${booked.id}`, undefined, token);
+const read = async (booked) =>
+  status(await W('GET', `diagnosis/appointment/${booked.id}`), 200);
+const advice = { kind: 'ADVICE', text: 'Rest' };
+const save = (draft, body = {}, token) =>
+  W('PUT', `diagnosis/${draft.id}`, { items: [advice], medicines: [], ...body }, token);
+const finish = (draft, token) => W('POST', `diagnosis/${draft.id}/complete`, undefined, token);
+const addHistory = (draft, type, body, token) =>
+  W('POST', `diagnosis/${draft.id}/${type}`, body, token);
+const visitStatus = async (booked) =>
+  status(await A('GET', `appointment/${booked.id}`), 200).status;
+const mark = (booked, value) => W('PATCH', `appointment/${booked.id}/status`, { status: value });
+const cancel = (booked) => W('POST', `appointment/${booked.id}/cancel`, {});
+
+section('Prescription: opening and resuming a draft');
+const regular = await newPatient('Regular Patient');
+const firstVisit = await visit(regular);
+let draft;
+await check('cannot be read before it is opened', async () => {
+  status(await W('GET', `diagnosis/appointment/${firstVisit.id}`), 404);
+});
+await check('opening at the same moment makes one draft', async () => {
+  const results = await Promise.all([1, 2, 3, 4].map(() => open(firstVisit)));
+  const rows = results.map((r) => status(r, 200));
+  assert.equal(new Set(rows.map((r) => r.id)).size, 1);
+  draft = rows[0];
+  assert.equal(draft.status, 'DRAFT');
+  assert.deepEqual([draft.items, draft.medicines], [[], []]);
+});
+await check('keeps everything, and opening again resumes it', async () => {
+  status(
+    await save(draft, {
+      items: [
+        { kind: 'CHIEF_COMPLAINT', text: 'Fever' },
+        { kind: 'DIAGNOSIS', text: 'Viral fever' },
+        { kind: 'LAB_TEST', text: 'CBC' },
+        advice,
+      ],
+      medicines: [{ brandName: 'Napa', frequency: '1+0+1', duration: '5 days' }],
+      followUpDay: 7,
+      followUpComment: 'With the report',
+      patientDetails: { fullName: 'Name For This Visit', gender: 'Male', age: 42, weight: 70.5, height: 170 },
+    }),
+    200,
+  );
+  const again = status(await open(firstVisit), 200);
+  assert.equal(again.id, draft.id);
+  assert.deepEqual(again.items.map((x) => x.text), ['Fever', 'Viral fever', 'CBC', 'Rest']);
+  assert.equal(again.medicines[0].frequency, '1+0+1');
+  assert.equal(again.followUpDay, 7);
+  assert.equal(again.followUpComment, 'With the report');
+  assert.equal(again.appointment.patientDetails.weight, 70.5);
+});
+await check("visit details do not change the patient's profile", async () => {
+  assert.equal(status(await A('GET', `patient/${regular.id}`), 200).name, 'Regular Patient');
+});
+await check('what is saved replaces what was there', async () => {
+  const row = status(await save(draft, { items: [advice], medicines: [], followUpDay: 7 }), 200);
+  assert.equal(row.items.length, 1);
+  assert.equal(row.medicines.length, 0);
+  assert.equal(row.followUpComment, null);
+});
+
+section('Prescription: another doctor, staff and strangers');
+await check("another doctor cannot open, read, write or finish it", async () => {
+  status(await open(firstVisit, strangerToken), 404);
+  status(await W('GET', `diagnosis/appointment/${firstVisit.id}`, undefined, strangerToken), 404);
+  status(await save(draft, {}, strangerToken), 404);
+  status(await finish(draft, strangerToken), 404);
+  status(await W('GET', `diagnosis/${draft.id}/past`, undefined, strangerToken), 404);
+  status(await addHistory(draft, 'vitals', { pulseRate: '80' }, strangerToken), 404);
+  const row = status(await addHistory(draft, 'family-history', { history: 'Diabetes' }), 201);
+  status(await W('DELETE', `diagnosis/${draft.id}/family-history/${row.id}`, undefined, strangerToken), 404);
+  assert.equal((await read(firstVisit)).history.family.length, 1);
+});
+await check('staff can prepare the draft but not finish it', async () => {
+  assert.equal(status(await open(firstVisit, assistantToken), 200).id, draft.id);
+  status(await save(draft, { followUpDay: 7 }, assistantToken), 200);
+  status(await addHistory(draft, 'vitals', { bloodPressure: '120/80' }, assistantToken), 201);
+  status(await finish(draft, assistantToken), 403);
+  assert.equal((await read(firstVisit)).status, 'DRAFT');
+});
+await check('admins and signed out callers are refused', async () => {
+  status(await open(firstVisit, admin), 403);
+  status(await call('POST', `/doctor/diagnosis/appointment/${firstVisit.id}`), 401);
+});
+await check('switched off staff lose the draft at once', async () => {
+  status(await A('PATCH', `doctor-staff/${assistant.id}`, { isActive: false }), 200);
+  status(await save(draft, {}, assistantToken), 401);
+  status(await A('PATCH', `doctor-staff/${assistant.id}`, { isActive: true }), 200);
+  // The old session stays ended.
+  assistantToken = await tokenOf('doctor-staff', assistantMobile);
+});
+
+section('Prescription: limits');
+await check('refuses patient details and follow-up outside the limits', async () => {
+  const details = (change) => save(draft, { patientDetails: { fullName: 'P', ...change } });
+  for (const change of [{ age: 151 }, { age: 4.5 }, { weight: 501 }, { height: 301 }, { gender: 'X' }]) {
+    status(await details(change), 400);
+  }
+  for (const followUpDay of [0, 366]) status(await save(draft, { followUpDay }), 400);
+  status(await save(draft, { followUpComment: 'x'.repeat(2001) }), 400);
+});
+await check('refuses too long or too many lines and medicines', async () => {
+  status(await save(draft, { items: [{ kind: 'ADVICE', text: 'x'.repeat(501) }] }), 400);
+  status(await save(draft, { items: Array(101).fill(advice) }), 400);
+  status(await save(draft, { medicines: Array(51).fill({ brandName: 'Napa' }) }), 400);
+  status(await save(draft, { medicines: [{ brandName: 'Ghost', medicineId: 999999 }] }), 400, /not found/);
+  status(await addHistory(draft, 'menstrual-history', { gravida: 31 }), 400);
+});
+await check('a refused save leaves the draft as it was', async () => {
+  const row = await read(firstVisit);
+  assert.deepEqual([row.items.length, row.followUpDay], [1, 7]);
+});
+
+section('Prescription: history');
+await check('adds and removes every kind', async () => {
+  for (const [type, key, body] of [
+    ['past-illness', 'pastIllness', { illness: 'Typhoid' }],
+    ['drug-history', 'drug', { drug: 'Metformin' }],
+    ['menstrual-history', 'menstrual', { lmp: '2026-11-01', gravida: 2, menstrualCycle: undefined }],
+  ]) {
+    const row = status(await addHistory(draft, type, body), 201);
+    assert.equal((await read(firstVisit)).history[key].length, 1);
+    status(await W('DELETE', `diagnosis/${draft.id}/${type}/${row.id}`), 204);
+    assert.equal((await read(firstVisit)).history[key].length, 0);
+    status(await W('DELETE', `diagnosis/${draft.id}/${type}/${row.id}`), 404);
+  }
+  status(await addHistory(draft, 'vitals', {}), 400, /at least one/);
+});
+
+section('Prescription: completing');
+await check('refuses a future visit and changes nothing', async () => {
+  status(await finish(draft), 409, /before its date/i);
+  assert.equal((await read(firstVisit)).status, 'DRAFT');
+  assert.equal(await visitStatus(firstVisit), 'SCHEDULED');
+});
+await check('refuses an empty one, even with history', async () => {
+  const booked = await visit(regular, 3);
+  const empty = status(await open(booked), 200);
+  status(await addHistory(empty, 'vitals', { pulseRate: '72' }), 201);
+  await moveTo(booked, 0);
+  status(await finish(empty), 400, /first/);
+  assert.equal(await visitStatus(booked), 'SCHEDULED');
+});
+await check('a failure half way leaves the visit and the draft unchanged', async () => {
+  await moveTo(firstVisit, 0);
+  // Fails on the last write of completion, after the visit has been updated.
+  await database.query(`
+    CREATE FUNCTION flow_fail() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      IF NEW.action = 'PRESCRIPTION_COMPLETE' THEN RAISE EXCEPTION 'forced by the flow test'; END IF;
+      RETURN NEW;
+    END $$;
+    CREATE TRIGGER flow_fail BEFORE INSERT ON audit_log FOR EACH ROW EXECUTE FUNCTION flow_fail();
+  `);
+  try {
+    console.log('        (the error the API logs next is forced on purpose)');
+    status(await finish(draft), 500);
+  } finally {
+    await database.query('DROP TRIGGER flow_fail ON audit_log; DROP FUNCTION flow_fail();');
+  }
+  const row = await read(firstVisit);
+  assert.deepEqual([row.status, row.completedAt, row.followUpDate], ['DRAFT', null, null]);
+  assert.equal(await visitStatus(firstVisit), 'SCHEDULED');
+});
+await check('pressing complete twice at once completes once', async () => {
+  const results = await Promise.all([finish(draft), finish(draft)]);
+  assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
+  const row = await read(firstVisit);
+  assert.equal(row.status, 'COMPLETED');
+  assert.ok(row.completedAt);
+  assert.equal(row.followUpDate, day(7));
+  assert.equal(await visitStatus(firstVisit), 'COMPLETED');
+});
+await check('a completed one can never change', async () => {
+  status(await save(draft), 409, /cannot be changed/);
+  status(await finish(draft), 409);
+  status(await addHistory(draft, 'vitals', { pulseRate: '90' }), 409);
+  const [vitals] = (await read(firstVisit)).history.vitals;
+  status(await W('DELETE', `diagnosis/${draft.id}/vitals/${vitals.id}`), 409);
+  assert.equal(status(await open(firstVisit), 200).status, 'COMPLETED');
+  status(await cancel(firstVisit), 409);
+  status(await mark(firstVisit, 'NO_SHOW'), 409);
+});
+await check('a cancelled visit cannot be written, with or without a draft', async () => {
+  const bare = await visit(await newPatient('Cancelled Early'));
+  status(await cancel(bare), 200);
+  status(await open(bare), 409, /cancelled or missed/);
+
+  const booked = await visit(await newPatient('Cancelled Late'));
+  const started = status(await open(booked), 200);
+  status(await save(started), 200);
+  const kept = status(await addHistory(started, 'vitals', { pulseRate: '70' }), 201);
+  status(await cancel(booked), 200);
+  status(await addHistory(started, 'vitals', { pulseRate: '80' }), 409, /cancelled or missed/);
+  status(await W('DELETE', `diagnosis/${started.id}/vitals/${kept.id}`), 409, /cancelled or missed/);
+  assert.equal((await read(booked)).history.vitals.length, 1);
+  status(await save(started), 409, /cancelled or missed/);
+  status(await finish(started), 409, /cancelled or missed/);
+});
+await check('a missed visit cannot be written', async () => {
+  const bare = await visit(await newPatient('Missed'));
+  await moveTo(bare, -1);
+  status(await mark(bare, 'NO_SHOW'), 200);
+  status(await open(bare), 409, /cancelled or missed/);
+
+  const booked = await visit(await newPatient('Missed With Draft'));
+  const started = status(await open(booked), 200);
+  await moveTo(booked, -1);
+  status(await mark(booked, 'NO_SHOW'), 200);
+  status(await save(started), 409, /cancelled or missed/);
+  status(await addHistory(started, 'vitals', { pulseRate: '80' }), 409, /cancelled or missed/);
+});
+await check('a visit already marked completed can still be written', async () => {
+  const booked = await visit(await newPatient('Marked First'));
+  await moveTo(booked, 0);
+  status(await mark(booked, 'COMPLETED'), 200);
+  const row = status(await open(booked), 200);
+  status(await save(row), 200);
+  assert.equal(status(await finish(row), 200).status, 'COMPLETED');
+});
+
+section('Prescription: earlier records');
+await check('shows what this doctor recorded before for the patient', async () => {
+  const booked = await visit(regular, 4);
+  const next = status(await open(booked), 200);
+  const past = status(await W('GET', `diagnosis/${next.id}/past`), 200);
+  assert.equal(past.family.length, 1);
+  assert.ok(past.vitals.length >= 1);
+  // The unfinished visit of the same patient is not an earlier prescription.
+  assert.deepEqual(past.prescriptions.map((p) => p.appointmentId), [firstVisit.id]);
+  const stranger = await visit(await newPatient('Nothing Before'));
+  const fresh = status(await open(stranger), 200);
+  const nothing = status(await W('GET', `diagnosis/${fresh.id}/past`), 200);
+  assert.ok(Object.values(nothing).every((list) => list.length === 0));
+});
+
+section('Prescription: saved lists and the catalog');
+await check('a saved line is kept once and shared with staff only', async () => {
+  const line = { kind: 'ADVICE', text: 'Drink water' };
+  const one = status(await W('POST', 'diagnosis/saved', line), 201);
+  const two = status(await W('POST', 'diagnosis/saved', line, assistantToken), 201);
+  assert.equal(two.id, one.id);
+  const theirs = status(await W('GET', 'diagnosis/saved?kind=ADVICE', undefined, strangerToken), 200);
+  assert.equal(theirs.length, 0);
+  status(await W('DELETE', `diagnosis/saved/${one.id}`, undefined, strangerToken), 404);
+  status(await W('DELETE', `diagnosis/saved/${one.id}`), 204);
+});
+await check('a saved medicine is updated, not repeated', async () => {
+  const medicine = { brandName: 'Napa', frequency: '1+0+1' };
+  const one = status(await W('POST', 'medicine/saved', medicine), 201);
+  const two = status(await W('POST', 'medicine/saved', { ...medicine, frequency: '1+1+1' }), 201);
+  assert.equal(two.id, one.id);
+  assert.equal(status(await W('GET', 'medicine/saved'), 200).length, 1);
+  status(await W('DELETE', `medicine/saved/${one.id}`, undefined, strangerToken), 404);
+});
+await check('search, switching off and renaming a catalog medicine', async () => {
+  const entry = {
+    manufacturer: 'Flow Pharma',
+    brandName: 'Flowcet',
+    genericName: 'Flowmol',
+    dosage: 'Tablet',
+    dar: '500',
+  };
+  const medicine = await created('medicine', entry);
+  status(await A('POST', 'medicine', entry), 409);
+  status(await W('POST', 'medicine', entry), 404);
+  status(await call('POST', '/admin/medicine', { token: writerToken, body: entry }), 403);
+  const find = async (text) => status(await W('GET', `medicine?search=${text}`), 200);
+  assert.equal((await find('F')).length, 0);
+  assert.equal((await find('flowmol'))[0].id, medicine.id);
+
+  const booked = await visit(await newPatient('Catalog'));
+  const row = status(await open(booked), 200);
+  status(await save(row, { medicines: [{ medicineId: medicine.id, brandName: 'Flowcet' }] }), 200);
+  status(await A('PATCH', `medicine/${medicine.id}`, { brandName: 'Renamed', isActive: false }), 200);
+  assert.equal((await find('flowmol')).length, 0);
+  assert.equal((await read(booked)).medicines[0].brandName, 'Flowcet');
+
+  const good = { ...entry, brandName: 'Flowrin' };
+  const result = status(await A('POST', 'medicine/import', { items: [good, good, { brandName: 'Bad' }] }), 200);
+  assert.deepEqual([result.created, result.skipped], [1, 1]);
+  assert.equal(result.errors[0].index, 2);
 });
 
 await database.end();
