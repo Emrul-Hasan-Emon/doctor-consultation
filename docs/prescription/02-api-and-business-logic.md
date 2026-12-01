@@ -102,7 +102,7 @@ If any step fails, nothing changes: the prescription stays a draft and the visit
 ### 4.3 History
 - Stored immediately, one entry per request, and dated with today's Dhaka date.
 - At least one field must have a value.
-- Only drafts accept additions or removals.
+- Only drafts accept additions or removals, and not when the visit was cancelled or missed (409).
 - Visit, patient and doctor ids come from the prescription, never from the request.
 
 ### 4.4 Earlier records
@@ -335,7 +335,7 @@ Validation errors put a **list** in `message`.
 
 - Layout of code: `modules/<feature>/{controllers,services,dtos,utils}`, with one controller and service per kind of user (`doctor-*`, `admin-*`).
 - Take the doctor from the actor (`actor.doctorId`), never from the body or address.
-- Lock the draft (`lockDraft`) inside the transaction before any change.
+- Start every change with `lockWritable` inside the transaction: it locks the draft and refuses a completed prescription or a cancelled or missed visit.
 - Do multi-step changes in one transaction and pass its `manager` to every call.
 - Copy names into prescription rows; never rely on the catalog staying the same.
 - Never delete template files or completed medical records.
