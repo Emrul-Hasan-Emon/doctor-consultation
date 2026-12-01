@@ -15,14 +15,14 @@ Last updated: 2026-12-01
 | 2 | Backend core | 10 / 13 | 77% | [phase-02](phases/phase-02-backend-core.md) |
 | 3 | Chamber and schedule | 9 / 9 | 100% | [phase-03](phases/phase-03-chamber-and-schedule.md) |
 | 4 | Appointment booking engine | 6 / 8 | 75% | [phase-04](phases/phase-04-appointment-engine.md) |
-| 5 | Prescription | 8 / 11 | 73% | [phase-05](phases/phase-05-prescription.md) |
+| 5 | Prescription | 9 / 11 | 82% | [phase-05](phases/phase-05-prescription.md) |
 | 6 | Admin portal (web) | 10 / 10 | 100% | [phase-06](phases/phase-06-admin-portal.md) |
 | 7 | Doctor web portal | 8 / 9 | 89% | [phase-07](phases/phase-07-doctor-web.md) |
 | 8 | Doctor app (Flutter) | 0 / 11 | 0% | [phase-08](phases/phase-08-doctor-app.md) |
 | 9 | Patient app (Flutter) | 0 / 8 | 0% | [phase-09](phases/phase-09-patient-app.md) |
 | 10 | Hardening and release | 0 / 7 | 0% | [phase-10](phases/phase-10-hardening-and-release.md) |
 
-Overall: 73 / 111 tasks (66%). Backend admin API and the whole admin portal are done and verified in a browser. The doctor portal serves doctors and their staff: dashboard, appointments, patients, chambers, schedule, prescriptions and staff management. The patient actor, password reset, prescription PDF and SMS, and the mobile apps remain.
+Overall: 74 / 111 tasks (67%). Backend admin API and the whole admin portal are done and verified in a browser. The doctor portal serves doctors and their staff: dashboard, appointments, patients, chambers, schedule, prescriptions and staff management. The patient actor, password reset, prescription PDF and SMS, and the mobile apps remain.
 
 ---
 
@@ -99,7 +99,7 @@ Overall: 73 / 111 tasks (66%). Backend admin API and the whole admin portal are 
 - [ ] 4.8 Asia/Dhaka boundary tests (midnight, `nowMinutesDhaka`)
 
 
-## Phase 5: Prescription (73%)
+## Phase 5: Prescription (82%)
 
 - [x] 5.1 Medicine catalog: admin CRUD and upsert-based bulk import
 - [x] 5.2 Doctor medicine search (brand/generic, trigram) and saved medicines
@@ -109,7 +109,7 @@ Overall: 73 / 111 tasks (66%). Backend admin API and the whole admin portal are 
 - [x] 5.6 Doctor saved items (complaint, diagnosis, lab test, advice)
 - [ ] 5.7 Complete: PDF, appointment `COMPLETED`, `prescriptionLink`
 - [ ] 5.8 Send link and medicine text by SMS
-- [ ] 5.9 Tests: wrong doctor, staff, draft resume, complete failure leaves appointment unchanged
+- [x] 5.9 Tests: wrong doctor, staff, draft resume, complete failure leaves appointment unchanged
 - [x] 5.10 Templates: per doctor and chamber, own background, page overflow, version lock, admin screen
 - [x] 5.11 Visual template editor (drag and resize)
 
