@@ -1,6 +1,6 @@
 # Phase 7: Doctor web portal
 
-Status: in progress. Doctors and their staff can use the portal; the printable prescription is done, PDF and sending are not.
+Status: in progress. Doctors and their staff can use the portal; the printable prescription and its PDF are done, sending is not.
 
 ## Goal
 Doctors and doctor staff use the same features as the Doctor app from a browser.
@@ -36,4 +36,4 @@ Doctors and doctor staff use the same features as the Doctor app from a browser.
 - The reference portal for ideas is `shukhee-doctor-web`.
 
 ## Next
-Password change and reset; then PDF and SMS.
+Password change and reset; then SMS.
