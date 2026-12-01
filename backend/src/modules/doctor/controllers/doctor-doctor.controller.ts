@@ -1,16 +1,37 @@
-import { Controller, Get, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Patch,
+  Post,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
 import { Actor } from '../../auth/decorators/actor.decorator';
 import { DoctorPortalGuard } from '../../auth/guards/doctor-portal.guard';
+import { DoctorGuard } from '../../auth/guards/doctor.guard';
 import type { AuthActor } from '../../auth/types/auth-actor';
-import { DoctorProfileDto } from '../dtos/doctor-profile.dto';
+import {
+  IMAGE_BODY,
+  ImageUpload,
+} from '../../shared/upload/image-upload.interceptor';
+import { DoctorProfileDto, UpdateProfileDto } from '../dtos/doctor-profile.dto';
 import { DoctorDoctorService } from '../services/doctor-doctor.service';
 
+// The guard only lets doctors and their staff in, so doctorId is always set.
+const own = (actor: AuthActor) => actor.doctorId as number;
+
+// Staff may read the profile; only the doctor changes it, the signature above all.
 @ApiTags('Doctor / Profile')
 @ApiBearerAuth()
 @UseGuards(DoctorPortalGuard)
@@ -22,6 +43,49 @@ export class DoctorDoctorController {
   @ApiOperation({ summary: "The signed in doctor's profile" })
   @ApiOkResponse({ type: DoctorProfileDto })
   profile(@Actor() actor: AuthActor) {
-    return this.service.profile(actor.doctorId as number);
+    return this.service.profile(own(actor));
+  }
+
+  @UseGuards(DoctorGuard)
+  @Patch('profile')
+  @ApiOkResponse({ type: DoctorProfileDto })
+  update(@Actor() actor: AuthActor, @Body() dto: UpdateProfileDto) {
+    return this.service.update(actor, own(actor), dto);
+  }
+
+  @UseGuards(DoctorGuard)
+  @Post('profile-pic')
+  @UseInterceptors(ImageUpload())
+  @ApiConsumes('multipart/form-data')
+  @ApiBody(IMAGE_BODY)
+  setPicture(
+    @Actor() actor: AuthActor,
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ) {
+    return this.service.setImage(actor, own(actor), 'profilePic', file);
+  }
+
+  @UseGuards(DoctorGuard)
+  @Delete('profile-pic')
+  removePicture(@Actor() actor: AuthActor) {
+    return this.service.removeImage(actor, own(actor), 'profilePic');
+  }
+
+  @UseGuards(DoctorGuard)
+  @Post('signature')
+  @UseInterceptors(ImageUpload())
+  @ApiConsumes('multipart/form-data')
+  @ApiBody(IMAGE_BODY)
+  setSignature(
+    @Actor() actor: AuthActor,
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ) {
+    return this.service.setImage(actor, own(actor), 'signature', file);
+  }
+
+  @UseGuards(DoctorGuard)
+  @Delete('signature')
+  removeSignature(@Actor() actor: AuthActor) {
+    return this.service.removeImage(actor, own(actor), 'signature');
   }
 }

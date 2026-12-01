@@ -6,6 +6,7 @@ import { PatientDoctorController } from './controllers/patient-doctor.controller
 import { AdminDoctorService } from './services/admin-doctor.service';
 import { DoctorDoctorService } from './services/doctor-doctor.service';
 import { PatientDoctorService } from './services/patient-doctor.service';
+import { DoctorCommonService } from './services/doctor-common.service';
 
 @Module({
   imports: [GeoModule],
@@ -14,7 +15,12 @@ import { PatientDoctorService } from './services/patient-doctor.service';
     DoctorDoctorController,
     PatientDoctorController,
   ],
-  providers: [AdminDoctorService, DoctorDoctorService, PatientDoctorService],
+  providers: [
+    DoctorCommonService,
+    AdminDoctorService,
+    DoctorDoctorService,
+    PatientDoctorService,
+  ],
   exports: [AdminDoctorService, DoctorDoctorService, PatientDoctorService],
 })
 export class DoctorModule {}
