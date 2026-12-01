@@ -1,7 +1,20 @@
 // End to end checks of doctor, staff, hospital, location and schedule
-// management from the admin, doctor and staff side. Run with
+// management from the admin, doctor and staff side, and of prescription
+// templates. Run with
 // `npm run test:flows`; run-flows.mjs gives it an empty database.
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+
+const { Client } = createRequire(import.meta.url)('pg');
+// Only to move a booking to today, which the API rightly refuses to do.
+const database = new Client({
+  host: process.env.DB_HOST,
+  port: Number(process.env.DB_PORT || 5432),
+  user: process.env.DB_USERNAME,
+  password: process.env.DB_PASSWORD || undefined,
+  database: process.env.DB_NAME,
+});
+await database.connect();
 
 const API = process.env.API_URL;
 if (!API) throw new Error('Run with: npm run test:flows');
@@ -614,6 +627,208 @@ await check('deleting a doctor ends their and their staff access', async () => {
   await created('doctor', { name: 'Dr. Returning', mobile: d.mobile, password: PASSWORD, bmdcCode: 'FLOW-LEAVE' });
 });
 
+// ============================================================ prescriptions
+section('Prescription templates');
+const rx = await newDoctor('Dr. Template');
+const rxToken = await tokenOf('doctor', rx.mobile);
+const anyDay = [0, 1, 2, 3, 4, 5, 6];
+const rxChamber = await created('chamber', {
+  doctorId: rx.id,
+  chamberType: 'ONLINE',
+  days: week(Object.fromEntries(anyDay.map((d) => [d, [turn('09:00', '12:00', 9)]]))),
+});
+const T = (method, query = '', body, path = '') =>
+  call(method, `/admin/prescription-template/${rx.id}${path}${query}`, { token: admin, body });
+const upload = (query) =>
+  call('POST', `/admin/prescription-template/${rx.id}/background${query}`, { token: admin, form: image() });
+const inChamber = `?chamberId=${rxChamber.id}`;
+let design;
+
+await check('starts from the built-in design', async () => {
+  design = status(await T('GET'), 200);
+  assert.equal(design.source, 'default');
+  assert.equal(design.templateId, null);
+  assert.ok(design.layout.columns.length);
+});
+await check('every save is a new version', async () => {
+  const layout = structuredClone(design.layout);
+  layout.fields[0].x = 20;
+  const one = status(await T('PUT', '', { layout, printBackground: true }), 200);
+  layout.fields[0].x = 25;
+  const two = status(await T('PUT', '', { layout, printBackground: false }), 200);
+  assert.equal(two.source, 'doctor');
+  assert.ok(two.templateId > one.templateId);
+  assert.equal(two.layout.fields[0].x, 25);
+  assert.equal(two.printBackground, false);
+});
+await check('keeps a private background', async () => {
+  const row = status(await upload('?page=first'), 201);
+  assert.match(row.backgroundUrl, /\?/);
+  assert.equal((await fetch(row.backgroundUrl)).status, 200);
+  assert.notEqual((await fetch(row.backgroundUrl.split('?')[0])).status, 200);
+  assert.equal(row.layout.fields[0].x, 25);
+});
+await check('a chamber can have its own, and drop it again', async () => {
+  assert.equal(status(await T('GET', inChamber), 200).source, 'doctor');
+  const layout = structuredClone(design.layout);
+  layout.page.size = 'A5';
+  const own = status(await T('PUT', inChamber, { layout, printBackground: true }), 200);
+  assert.equal(own.source, 'chamber');
+  assert.ok(own.backgroundUrl, 'starts with the doctor background');
+  assert.equal(status(await T('GET'), 200).layout.page.size, 'A4');
+  status(await T('DELETE', inChamber), 204);
+  assert.equal(status(await T('GET', inChamber), 200).source, 'doctor');
+});
+await check('refuses bad layouts, strangers and other chambers', async () => {
+  const bad = (change) => {
+    const layout = structuredClone(design.layout);
+    change(layout);
+    return T('PUT', '', { layout, printBackground: true });
+  };
+  status(await bad((l) => (l.fields[0].key = 'patient.secret')), 400);
+  status(await bad((l) => (l.fields[0].x = 9000)), 400);
+  status(await bad((l) => (l.fields[0].color = 'red')), 400);
+  status(await bad((l) => (l.columns[0].extra = 1)), 400);
+  status(await bad((l) => delete l.page), 400);
+  const theirs = await created('chamber', { doctorId: other.id, chamberType: 'SELF', ...place, address: 'x' });
+  status(await T('GET', `?chamberId=${theirs.id}`), 404);
+  status(await call('GET', `/admin/prescription-template/${rx.id}`, { token: rxToken }), 403);
+});
+await check('stores typefaces and colours, and refuses unknown ones', async () => {
+  const layout = structuredClone(design.layout);
+  Object.assign(layout.columns[0], { font: 'serif', color: '#112233', headingColor: '#445566' });
+  layout.fields[0].font = 'mono';
+  const row = status(await T('PUT', inChamber, { layout, printBackground: true }), 200);
+  assert.equal(row.layout.columns[0].headingColor, '#445566');
+  assert.equal(row.layout.fields[0].font, 'mono');
+  layout.columns[0].font = 'comic';
+  status(await T('PUT', inChamber, { layout, printBackground: true }), 400);
+  layout.columns[0].font = 'serif';
+  layout.columns[0].headingColor = 'blue';
+  status(await T('PUT', inChamber, { layout, printBackground: true }), 400);
+  status(await T('DELETE', inChamber), 204);
+});
+await check('places and styles every section on its own', async () => {
+  const layout = structuredClone(design.layout);
+  const keys = layout.columns.flatMap((c) => c.sections.map((s) => s.key));
+  layout.columns = keys.map((key, i) => ({
+    x: 10,
+    y: 60 + i * 15,
+    w: 80,
+    h: 20,
+    fontSize: 10,
+    sections: [{ key }],
+  }));
+  Object.assign(layout.columns[1].sections[0], {
+    title: 'On examination',
+    hideTitle: true,
+    fontSize: 13,
+    font: 'serif',
+    color: '#112233',
+    headingColor: '#445566',
+  });
+  const row = status(await T('PUT', inChamber, { layout, printBackground: true }), 200);
+  assert.equal(row.layout.columns.length, keys.length);
+  assert.equal(row.layout.columns[1].sections[0].fontSize, 13);
+  assert.equal(row.layout.columns[1].sections[0].hideTitle, true);
+  layout.columns[1].sections[0].fontSize = 200;
+  status(await T('PUT', inChamber, { layout, printBackground: true }), 400);
+  layout.columns[1].sections[0].fontSize = 10;
+  layout.columns[1].sections[0].secret = 1;
+  status(await T('PUT', inChamber, { layout, printBackground: true }), 400);
+  status(await T('DELETE', inChamber), 204);
+});
+await check('copies a design, with or without the pad images', async () => {
+  const target = await newDoctor('Dr. Copier');
+  const copy = (body) =>
+    call('POST', `/admin/prescription-template/${target.id}/copy`, { token: admin, body });
+  const plain = status(await copy({ fromDoctorId: rx.id, withBackgrounds: false }), 200);
+  assert.equal(plain.source, 'doctor');
+  assert.equal(plain.layout.fields[0].x, 25);
+  assert.equal(plain.backgroundUrl, null);
+  const full = status(await copy({ fromDoctorId: rx.id, withBackgrounds: true }), 200);
+  assert.ok(full.backgroundUrl);
+  assert.equal(full.printBackground, false);
+  // The source is left as it was.
+  assert.equal(status(await T('GET'), 200).source, 'doctor');
+  status(await copy({ fromDoctorId: 999999, withBackgrounds: false }), 404);
+  status(await copy({ fromDoctorId: rx.id, fromChamberId: 999999, withBackgrounds: false }), 404);
+  status(await copy({ withBackgrounds: false }), 400);
+});
+await check('a completed prescription keeps its version', async () => {
+  const patient = await created('patient', { name: 'Rx Patient', mobile: mobile(), ...place, doctorIds: [rx.id] });
+  const date = day(2);
+  const write = async () => {
+    const booked = await created('appointment', {
+      patientId: patient.id,
+      doctorId: rx.id,
+      chamberId: rxChamber.id,
+      turnId: rxChamber.days[weekdayOf(date)].turns[0].id,
+      date,
+    });
+    const draft = status(await D('POST', `diagnosis/appointment/${booked.id}`, undefined, rxToken), 200);
+    status(await D('PUT', `diagnosis/${draft.id}`, { items: [{ kind: 'ADVICE', text: 'Rest' }], medicines: [] }, rxToken), 200);
+    return { booked, draft };
+  };
+  const { booked, draft } = await write();
+  const current = status(await T('GET'), 200);
+  assert.equal(draft.template.templateId, current.templateId);
+  // A visit can only be completed on its day.
+  await database.query('UPDATE appointment SET "appointmentDate" = $1 WHERE id = $2', [day(0), booked.id]);
+  const done = status(await D('POST', `diagnosis/${draft.id}/complete`, undefined, rxToken), 200);
+  assert.equal(done.template.templateId, current.templateId);
+
+  const layout = structuredClone(current.layout);
+  layout.fields[0].x = 40;
+  const newer = status(await T('PUT', '', { layout, printBackground: true }), 200);
+  const read = async (id) => status(await D('GET', `diagnosis/appointment/${id}`, undefined, rxToken), 200);
+  assert.equal((await read(booked.id)).template.templateId, current.templateId);
+  assert.equal((await read(booked.id)).template.layout.fields[0].x, 25);
+  const next = await write();
+  assert.equal((await read(next.booked.id)).template.templateId, newer.templateId);
+
+  status(await T('DELETE'), 204);
+  assert.equal(status(await T('GET'), 200).source, 'default');
+  assert.equal((await read(booked.id)).template.layout.fields[0].x, 25);
+  assert.ok((await read(booked.id)).template.backgroundUrl);
+  assert.equal((await read(next.booked.id)).template.templateId, null);
+});
+
+section('Prescription input');
+await check('refuses blank lines and names, and impossible dates', async () => {
+  const patient = await created('patient', { name: 'Input Patient', mobile: mobile(), ...place, doctorIds: [rx.id] });
+  const date = day(3);
+  const booked = await created('appointment', {
+    patientId: patient.id,
+    doctorId: rx.id,
+    chamberId: rxChamber.id,
+    turnId: rxChamber.days[weekdayOf(date)].turns[0].id,
+    date,
+  });
+  const draft = status(await D('POST', `diagnosis/appointment/${booked.id}`, undefined, rxToken), 200);
+  const save = (items, medicines = []) => D('PUT', `diagnosis/${draft.id}`, { items, medicines }, rxToken);
+  const history = (type, body) => D('POST', `diagnosis/${draft.id}/${type}`, body, rxToken);
+
+  status(await save([{ kind: 'ADVICE', text: '   ' }]), 400, /empty/);
+  status(await save([], [{ brandName: '   ' }]), 400, /empty/);
+  const kept = status(await save([{ kind: 'ADVICE', text: '  Rest  ' }], [{ brandName: ' Napa ' }]), 200);
+  assert.equal(kept.items[0].text, 'Rest');
+  assert.equal(kept.medicines[0].brandName, 'Napa');
+  status(await history('vitals', { pulseRate: '  ' }), 400, /at least one/);
+  status(await history('past-illness', { illness: '  ' }), 400, /empty/);
+  status(await D('POST', 'diagnosis/saved', { kind: 'ADVICE', text: '  ' }, rxToken), 400);
+  for (const field of ['lmp', 'edd']) {
+    for (const bad of ['2026-02-30', '2026-13-01', 'yesterday']) {
+      status(await history('menstrual-history', { [field]: bad }), 400, /real date/);
+    }
+  }
+  status(await history('menstrual-history', { lmp: '2028-02-29' }), 201);
+});
+await check('refuses a catalog medicine with blank names', async () => {
+  status(await A('POST', 'medicine', { manufacturer: ' ', brandName: ' ', genericName: 'x', dosage: 'Tablet', dar: '1' }), 400, /empty/);
+});
+
+await database.end();
 console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length) {
   console.log(failures.map((f) => `  - ${f}`).join('\n'));
