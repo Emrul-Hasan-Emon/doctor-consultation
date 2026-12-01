@@ -75,6 +75,9 @@ Source of truth for the backend admin routes and the admin web portal. Swagger a
 - `DELETE /doctors/:doctorId/off-dates/:id` (204).
 
 ## Appointment `/api/admin/appointment`
+
+In availability and the daily schedule, `booked` counts live appointments and `remaining` counts places that can still be booked: free ones whose time has not passed.
+
 - `GET /` (`from`, `to`, `date`, `doctorId`, `patientId`, `chamberId`, `status`, `search` patient name or mobile; default order date desc, slot asc): items `AppointmentListItem = { id, appointmentDate, slotNumber, slotStartTime, slotEndTime, status, category, fee, patient: { id, name, nameBN, mobile }, doctor: Ref, chamber: { id, name, nameBN, chamberType, hospital: Ref | null }, bookedByType, createdAt }`.
 - `GET /summary` -> `{ doctors, patients, hospitals, activeChambers, today: { total, scheduled, completed, cancelled, noShow }, next7Days: number, recent: AppointmentListItem[] (latest 10 by createdAt) }`.
 - `GET /availability?doctorId=&chamberId=&from=&to=` (max 31 days) -> `{ days: { date, weekday, isOpen, closedReason: DOCTOR_OFF|CHAMBER_OFF|NO_TURNS|PAST|OUT_OF_WINDOW|null, turns: { turnId, startTime, endTime, fee, slotDurationMinutes, capacity, booked, remaining }[] }[] }`.
