@@ -77,13 +77,7 @@ export class DoctorDiagnosisService {
 
   async save(doctorId: number, id: number, dto: SaveDiagnosisDto) {
     await this.db.transaction(async (m) => {
-      const diagnosis = await this.lockDraft(m, doctorId, id);
-      const appointment = await this.ownAppointment(
-        m,
-        doctorId,
-        diagnosis.appointmentId,
-      );
-      this.assertWritable(appointment.status);
+      const { appointment } = await this.lockWritable(m, doctorId, id);
 
       // Names are copied, so the id only has to exist when it is given.
       const wanted = [
@@ -151,13 +145,11 @@ export class DoctorDiagnosisService {
   /** Finishes the prescription and the visit together, or neither. */
   async complete(actor: AuthActor, doctorId: number, id: number) {
     await this.db.transaction(async (m) => {
-      const diagnosis = await this.lockDraft(m, doctorId, id);
-      const appointment = await this.ownAppointment(
+      const { diagnosis, appointment } = await this.lockWritable(
         m,
         doctorId,
-        diagnosis.appointmentId,
+        id,
       );
-      this.assertWritable(appointment.status);
 
       const lines =
         (await m.getRepository(DiagnosisItem).countBy({ diagnosisId: id })) +
@@ -204,8 +196,23 @@ export class DoctorDiagnosisService {
     return this.view(row);
   }
 
+  /**
+   * Locks a draft that may still be written: not completed, and its visit
+   * neither cancelled nor missed. Every change to a prescription starts here.
+   */
+  async lockWritable(m: EntityManager, doctorId: number, id: number) {
+    const diagnosis = await this.lockDraft(m, doctorId, id);
+    const appointment = await this.ownAppointment(
+      m,
+      doctorId,
+      diagnosis.appointmentId,
+    );
+    this.assertWritable(appointment.status);
+    return { diagnosis, appointment };
+  }
+
   /** Locks a draft of this doctor. A completed prescription never changes. */
-  async lockDraft(
+  private async lockDraft(
     m: EntityManager,
     doctorId: number,
     id: number,

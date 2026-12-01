@@ -7,7 +7,6 @@ import { EntityManager, EntityTarget, Not } from 'typeorm';
 import { todayDhaka } from '../../shared/utils/date';
 import { DatabaseService } from '../../../database/database.service';
 import {
-  Appointment,
   DrugHistory,
   FamilyHistory,
   MenstrualHistory,
@@ -53,14 +52,11 @@ export class DoctorHistoryService {
       throw new BadRequestException('Fill in at least one field');
     }
     return this.db.transaction(async (m) => {
-      const diagnosis = await this.diagnoses.lockDraft(
+      const { appointment } = await this.diagnoses.lockWritable(
         m,
         doctorId,
         diagnosisId,
       );
-      const appointment = await m
-        .getRepository(Appointment)
-        .findOneByOrFail({ id: diagnosis.appointmentId });
       const repo = m.getRepository(ENTITIES[type]);
       return repo.save(
         repo.create({
@@ -82,7 +78,7 @@ export class DoctorHistoryService {
     id: number,
   ): Promise<void> {
     await this.db.transaction(async (m: EntityManager) => {
-      await this.diagnoses.lockDraft(m, doctorId, diagnosisId);
+      await this.diagnoses.lockWritable(m, doctorId, diagnosisId);
       const result = await m
         .getRepository(ENTITIES[type])
         .delete({ id, diagnosisId });
