@@ -1,9 +1,7 @@
-import { ComingSoon } from "@/apps/doctor/components/coming-soon";
+import { StaffView } from "@/apps/doctor/features/staff/staff-view";
 
 export const metadata = { title: "Staff" };
 
 export default function Page() {
-  return (
-    <ComingSoon title="Staff" description="People who work on your behalf." />
-  );
+  return <StaffView />;
 }
