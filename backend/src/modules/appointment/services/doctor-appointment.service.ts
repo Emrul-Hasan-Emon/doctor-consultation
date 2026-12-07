@@ -1,5 +1,11 @@
+import { AppointmentFeeService } from './appointment-fee.service';
+import { MoveQuoteQueryDto } from '../dtos/appointment-query.dto';
+import { MoveQuoteDto } from '../dtos/appointment-response.dto';
+import { AppointmentQuoteDto } from '../dtos/appointment-response.dto';
+import { FeeQuoteQueryDto } from '../dtos/appointment-query.dto';
+import { OPEN_STATUSES } from '../utils/status-rules';
 import { Injectable } from '@nestjs/common';
-import { Between, IsNull } from 'typeorm';
+import { Between, In, IsNull } from 'typeorm';
 import type { AuthActor } from '../../auth/types/auth-actor';
 import { DatabaseService } from '../../../database/database.service';
 import {
@@ -54,6 +60,7 @@ export class DoctorAppointmentService {
     private readonly common: AppointmentCommonService,
     private readonly availability: AppointmentAvailabilityService,
     private readonly booking: AppointmentBookingService,
+    private readonly fees: AppointmentFeeService,
   ) {}
 
   list(
@@ -77,6 +84,13 @@ export class DoctorAppointmentService {
     return this.availability.availability({ ...query, doctorId });
   }
 
+  quote(
+    doctorId: number,
+    query: FeeQuoteQueryDto,
+  ): Promise<AppointmentQuoteDto> {
+    return this.fees.quote({ ...query, doctorId });
+  }
+
   async book(
     actor: AuthActor,
     doctorId: number,
@@ -92,6 +106,17 @@ export class DoctorAppointmentService {
 
   getSlots(doctorId: number, query: SlotsQueryDto): Promise<SlotsDto> {
     return this.availability.slots(query.turnId, query.date, {
+      visitKind: query.visitKind,
+      restrictToDoctorId: doctorId,
+    });
+  }
+
+  rescheduleQuote(
+    doctorId: number,
+    id: number,
+    query: MoveQuoteQueryDto,
+  ): Promise<MoveQuoteDto> {
+    return this.booking.previewMove(id, query, {
       restrictToDoctorId: doctorId,
     });
   }
@@ -161,7 +186,7 @@ export class DoctorAppointmentService {
       repo.count({
         where: {
           doctorId,
-          status: AppointmentStatus.SCHEDULED,
+          status: In([...OPEN_STATUSES]),
           appointmentDate: Between(addDays(today, 1), addDays(today, 7)),
         },
       }),
@@ -176,9 +201,7 @@ export class DoctorAppointmentService {
         .baseQuery()
         .andWhere('a.doctorId = :doctorId', { doctorId })
         .andWhere('a.appointmentDate > :today', { today })
-        .andWhere('a.status = :status', {
-          status: AppointmentStatus.SCHEDULED,
-        })
+        .andWhere('a.status IN (:...open)', { open: OPEN_STATUSES })
         .orderBy('a.appointmentDate', 'ASC')
         .addOrderBy('a.slotStartTime', 'ASC')
         .addOrderBy('a.id', 'ASC')
