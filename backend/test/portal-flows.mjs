@@ -425,6 +425,10 @@ const actors = [
   })),
 ];
 
+// Fee time frames, as the API takes and returns them.
+const month = (fee, withinValue = 1) => ({ kind: 'CONSULTATION', withinValue, withinUnit: 'MONTH', fee });
+const report = (withinValue, fee) => ({ kind: 'REPORT', withinValue, withinUnit: 'DAY', fee });
+
 for (const actor of actors) {
   section(`${actor.name}: weekly schedule and overlaps`);
   const subject = await actor.prepare();
@@ -434,11 +438,44 @@ for (const actor of actors) {
   let selfChamber, hospitalChamber, online;
 
   await check('sets up own chamber, hospital chamber and online with own fees', async () => {
-    selfChamber = status(await s.create({ ...own, name: 'Own', fee: 700, followupFee: 400, days: week({ 2: [turn('09:00', '11:00')] }) }), 201);
+    selfChamber = status(await s.create({ ...own, name: 'Own', fee: 700, feeRules: [month(400)], days: week({ 2: [turn('09:00', '11:00')] }) }), 201);
     hospitalChamber = status(await s.create({ ...at, name: 'Hospital', fee: 900, days: week({ 2: [turn('14:00', '16:00')] }) }), 201);
-    online = status(await s.create({ chamberType: 'ONLINE', fee: 600, followupFee: 350, days: week({ 2: [turn('20:00', '21:00')] }) }), 201);
+    online = status(await s.create({ chamberType: 'ONLINE', fee: 600, feeRules: [month(350)], days: week({ 2: [turn('20:00', '21:00')] }) }), 201);
     assert.deepEqual([selfChamber.fee, hospitalChamber.fee, online.fee], [700, 900, 600]);
     assert.equal(online.address, null);
+  });
+
+  await check('starts a chamber from the plan sent, or the doctor follow-up fee', async () => {
+    assert.deepEqual(selfChamber.feeRules, [month(400)]);
+    assert.deepEqual(hospitalChamber.feeRules, [month(300)]);
+    assert.deepEqual([selfChamber.chargesReportFee, selfChamber.reportSerialMode], [false, 'SHARED']);
+  });
+  await check('refuses a wrong fee plan and keeps the old one', async () => {
+    const update = (body) => s.update(selfChamber.id, body);
+    status(await update({ chargesReportFee: true }), 400, /at least one report/i);
+    status(await update({ feeRules: [report(7, 200)] }), 400, /switched on/i);
+    status(await update({ feeRules: [month(400), month(500)] }), 400, /twice/i);
+    status(await update({ feeRules: [month(400, 0)] }), 400);
+    status(await update({ feeRules: [month(400, 40)] }), 400, /at most 36/i);
+    status(await update({ feeRules: [month(-1)] }), 400);
+    status(await update({ feeRules: [{ ...month(1), extra: 1 }] }), 400);
+    status(await update({ feeRules: null }), 400);
+    status(await update({ chargesReportFee: null }), 400);
+    status(await update({ followupFee: 100 }), 400);
+    status(await s.create({ ...own, name: 'Bad plan', chargesReportFee: true }), 400, /at least one report/i);
+    assert.deepEqual(status(await update({ name: 'Own' }), 200).feeRules, [month(400)]);
+  });
+  await check('writes, keeps and trims the fee plan', async () => {
+    const update = async (body) => status(await s.update(selfChamber.id, body), 200);
+    let saved = await update({ chargesReportFee: true, reportSerialMode: 'SEPARATE', feeRules: [report(7, 200), month(600, 2), report(3, 0), month(400)] });
+    assert.deepEqual(saved.feeRules, [month(400), month(600, 2), report(3, 0), report(7, 200)]);
+    assert.equal(saved.reportSerialMode, 'SEPARATE');
+    saved = await update({ name: 'Own' });
+    assert.equal(saved.feeRules.length, 4);
+    saved = await update({ chargesReportFee: false, reportSerialMode: 'SHARED' });
+    assert.deepEqual(saved.feeRules, [month(400), month(600, 2)]);
+    assert.deepEqual((await update({ feeRules: [] })).feeRules, []);
+    assert.deepEqual((await update({ feeRules: [month(400)] })).feeRules, [month(400)]);
   });
 
   const clash = (type, start, end, weekday = 2) =>
@@ -475,7 +512,7 @@ for (const actor of actors) {
   await check('allows only one online consultation, again after deleting it', async () => {
     status(await s.create({ chamberType: 'ONLINE' }), 409);
     status(await s.remove(online.id), 204);
-    online = status(await s.create({ chamberType: 'ONLINE', fee: 600, followupFee: 350, days: week({ 2: [turn('20:00', '21:00')] }) }), 201);
+    online = status(await s.create({ chamberType: 'ONLINE', fee: 600, feeRules: [month(350)], days: week({ 2: [turn('20:00', '21:00')] }) }), 201);
   });
   await check('requires a place for a chamber and a hospital for a hospital one', async () => {
     status(await s.create({ chamberType: 'SELF', name: 'Nowhere' }), 400);
@@ -597,7 +634,7 @@ await check('a doctor with upcoming bookings cannot be deleted', async () => {
   const patient = await created('patient', { name: 'P', mobile: mobile(), ...place, doctorIds: [d.id, other.id] });
   const date = day(2);
   const booked = await created('appointment', { patientId: patient.id, doctorId: d.id, chamberId: chamber.id, turnId: chamber.days[weekdayOf(date)].turns[0].id, date });
-  status(await A('DELETE', `doctor/${d.id}`), 409, /scheduled/i);
+  status(await A('DELETE', `doctor/${d.id}`), 409, /active/i);
   status(await A('POST', `appointment/${booked.id}/cancel`, {}), 200);
   status(await A('DELETE', `doctor/${d.id}`), 204);
   status(await A('GET', `appointment/${booked.id}`), 200);
@@ -1001,7 +1038,7 @@ section('Prescription: completing');
 await check('refuses a future visit and changes nothing', async () => {
   status(await finish(draft), 409, /before its date/i);
   assert.equal((await read(firstVisit)).status, 'DRAFT');
-  assert.equal(await visitStatus(firstVisit), 'SCHEDULED');
+  assert.equal(await visitStatus(firstVisit), 'CONFIRMED');
 });
 await check('refuses an empty one, even with history', async () => {
   const booked = await visit(regular, 3);
@@ -1009,7 +1046,7 @@ await check('refuses an empty one, even with history', async () => {
   status(await addHistory(empty, 'vitals', { pulseRate: '72' }), 201);
   await moveTo(booked, 0);
   status(await finish(empty), 400, /first/);
-  assert.equal(await visitStatus(booked), 'SCHEDULED');
+  assert.equal(await visitStatus(booked), 'CONFIRMED');
 });
 await check('a failure half way leaves the visit and the draft unchanged', async () => {
   await moveTo(firstVisit, 0);
@@ -1030,7 +1067,7 @@ await check('a failure half way leaves the visit and the draft unchanged', async
   }
   const row = await read(firstVisit);
   assert.deepEqual([row.status, row.completedAt, row.followUpDate], ['DRAFT', null, null]);
-  assert.equal(await visitStatus(firstVisit), 'SCHEDULED');
+  assert.equal(await visitStatus(firstVisit), 'CONFIRMED');
 });
 await check('pressing complete twice at once completes once', async () => {
   const results = await Promise.all([finish(draft), finish(draft)]);
@@ -1113,6 +1150,7 @@ await check('a missed visit cannot be written', async () => {
 await check('a visit already marked completed can still be written', async () => {
   const booked = await visit(await newPatient('Marked First'));
   await moveTo(booked, 0);
+  status(await mark(booked, 'IN_PROGRESS'), 200);
   status(await mark(booked, 'COMPLETED'), 200);
   const row = status(await open(booked), 200);
   status(await save(row), 200);
@@ -1215,7 +1253,7 @@ const second_ = await bookFor(bela, morning, 2, 2);
 await check('moves the same appointment, keeping its fee, and says so in the history', async () => {
   const row = status(await move(first_, { ...at(morning, 3, 2), reason: 'Asked to' }), 200);
   assert.equal(row.id, first_.id);
-  assert.deepEqual([row.status, row.appointmentDate, row.slotNumber, row.fee], ['SCHEDULED', day(3), 2, 500]);
+  assert.deepEqual([row.status, row.appointmentDate, row.slotNumber, row.fee], ['CONFIRMED', day(3), 2, 500]);
   assert.equal(row.slotStartTime, '09:15:00');
   assert.equal(row.statusLog.at(-1).reason, `Moved from ${day(2)} 09:00: Asked to`);
 });
@@ -1271,8 +1309,8 @@ await check('takes a started prescription with it', async () => {
 });
 await check('only a scheduled appointment moves', async () => {
   status(await D('POST', `appointment/${second_.id}/cancel`, {}, moverToken), 200);
-  status(await move(second_, at(morning, 10)), 409, /scheduled/);
-  status(await move(firstVisit, at(morning, 10), writerToken), 409, /scheduled/);
+  status(await move(second_, at(morning, 10)), 409, /not started/);
+  status(await move(firstVisit, at(morning, 10), writerToken), 409, /not started/);
 });
 
 await database.end();
