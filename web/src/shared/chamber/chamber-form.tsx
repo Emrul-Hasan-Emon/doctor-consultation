@@ -2,7 +2,14 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Controller, useForm, useWatch } from "react-hook-form";
+import {
+  Controller,
+  useForm,
+  useWatch,
+  type Control,
+  type FieldErrors,
+  type UseFormRegister,
+} from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,6 +28,14 @@ import { FormError } from "@/shared/forms/form-error";
 import { errorMessage, type Api } from "@/shared/lib/api";
 import type { Ref } from "@/shared/lib/types";
 import type { Chamber, DoctorScheduleOverview } from "./types";
+import {
+  checkReportRows,
+  FeePlanFields,
+  feePlanBody,
+  feePlanDefaults,
+  feePlanShape,
+  type FeePlanValues,
+} from "./fee-plan-fields";
 import { ScheduleEditor } from "./schedule-editor";
 import {
   emptyDays,
@@ -64,7 +79,7 @@ const schema = z
     districtId: z.string(),
     address: z.string().trim(),
     fee: z.string().regex(/^\d*$/, "Enter a whole number"),
-    followupFee: z.string().regex(/^\d*$/, "Enter a whole number"),
+    ...feePlanShape,
     addressBN: z.string(),
     description: z.string(),
     descriptionBN: z.string(),
@@ -77,6 +92,7 @@ const schema = z
     isActive: z.boolean(),
   })
   .superRefine((v, ctx) => {
+    checkReportRows(v, ctx);
     if (v.chamberType !== "ONLINE") {
       for (const [path, label] of [
         ["divisionId", "Division"],
@@ -143,7 +159,7 @@ function defaultsFor(
     districtId: chamber?.districtId ? String(chamber.districtId) : "",
     address: chamber?.address ?? "",
     fee: chamber ? String(chamber.fee) : "",
-    followupFee: chamber ? String(chamber.followupFee) : "",
+    ...feePlanDefaults(chamber),
     addressBN: chamber?.addressBN ?? "",
     description: chamber?.description ?? "",
     descriptionBN: chamber?.descriptionBN ?? "",
@@ -168,9 +184,9 @@ function basicBody(v: FormValues) {
           address: v.address.trim(),
           addressBN: blankToNull(v.addressBN),
         }),
-    // Blank fees use the doctor's fees.
+    // A blank fee uses the doctor's fee.
     ...(v.fee ? { fee: Number(v.fee) } : {}),
-    ...(v.followupFee ? { followupFee: Number(v.followupFee) } : {}),
+    ...feePlanBody(v),
     description: blankToNull(v.description),
     descriptionBN: blankToNull(v.descriptionBN),
     advanceBookingDays: Number(v.advanceBookingDays),
@@ -254,6 +270,8 @@ function ChamberForm({
   const chamberType = useWatch({ control, name: "chamberType" });
   const divisionId = useWatch({ control, name: "divisionId" });
   const doctor = useWatch({ control, name: "doctor" });
+  const separateReports =
+    useWatch({ control, name: "reportSerialMode" }) === "SEPARATE";
 
   const divisions = useQuery({
     queryKey: ["geo", "division"],
@@ -282,7 +300,7 @@ function ChamberForm({
   );
   const [showScheduleErrors, setShowScheduleErrors] = useState(false);
   const [scheduleVersion, setScheduleVersion] = useState(0);
-  const checked = validateSchedule(days, defaultSlot);
+  const checked = validateSchedule(days, defaultSlot, separateReports);
   const others = (week.data?.chambers ?? []).filter(
     (c) => c.id !== chamber?.id && c.isActive,
   );
@@ -303,7 +321,7 @@ function ChamberForm({
           // A doctor's own routes take the doctor from the session.
           ...(portal.searchDoctors ? { doctorId: v.doctor?.id } : {}),
           hospitalId: v.chamberType === "HOSPITAL" ? v.hospital?.id : undefined,
-          days: toPayloadDays(days),
+          days: toPayloadDays(days, separateReports),
         },
       }),
     onSuccess: async (created) => {
@@ -334,7 +352,7 @@ function ChamberForm({
     mutationFn: () =>
       api<Chamber>(`${scope}/chamber/${chamber?.id}/schedule`, {
         method: "PUT",
-        body: { days: toPayloadDays(days) },
+        body: { days: toPayloadDays(days, separateReports) },
       }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["chambers"] });
@@ -512,6 +530,8 @@ function ChamberForm({
                     error={errors.divisionId?.message}
                   >
                     <Select
+                      // Remounts once the options arrive, so the saved one shows.
+                      key={divisions.data ? "ready" : "loading"}
                       invalid={!!errors.divisionId}
                       {...register("divisionId", {
                         onChange: () => setValue("districtId", ""),
@@ -531,6 +551,7 @@ function ChamberForm({
                     error={errors.districtId?.message}
                   >
                     <Select
+                      key={districts.data ? divisionId : "loading"}
                       disabled={!divisionId}
                       invalid={!!errors.districtId}
                       {...register("districtId")}
@@ -578,18 +599,13 @@ function ChamberForm({
               >
                 <Input inputMode="numeric" {...register("fee")} />
               </Field>
-              <Field
-                label="Follow-up fee (৳)"
-                hint={
-                  defaults
-                    ? `Blank uses ${whose} follow-up fee, ${defaults.followupFee}`
-                    : undefined
-                }
-                error={errors.followupFee?.message}
-              >
-                <Input inputMode="numeric" {...register("followupFee")} />
-              </Field>
             </div>
+            <FeePlanFields
+              control={control as unknown as Control<FeePlanValues>}
+              register={register as unknown as UseFormRegister<FeePlanValues>}
+              errors={errors as FieldErrors<FeePlanValues>}
+              doctorFollowUpFee={defaults?.followupFee}
+            />
             <BilingualRow
               en={
                 <Field label="Description">
@@ -638,13 +654,17 @@ function ChamberForm({
         <Card>
           <CardHeader
             title="Weekly schedule"
-            description={
+            description={`${
               defaultSlot
                 ? `Slot duration defaults to ${whose} ${defaultSlot} minutes when left blank.`
                 : portal.self
                   ? "A blank slot duration uses your visit length."
                   : "Pick a doctor to see the default slot duration."
-            }
+            }${
+              isEdit && separateReports
+                ? " Report show places are saved with Save schedule."
+                : ""
+            }`}
             actions={
               isEdit ? (
                 <Button
@@ -670,6 +690,7 @@ function ChamberForm({
             days={days}
             onChange={setDays}
             defaultSlot={defaultSlot}
+            separateReports={separateReports}
             errors={scheduleErrors}
             // Clashes show as they are typed.
             showErrors={showScheduleErrors || clash.clashes > 0}
@@ -698,7 +719,7 @@ function ChamberForm({
           <>
             <p>
               This soft-deletes the chamber and removes it from booking. It is
-              refused when future scheduled appointments exist.
+              refused while it has appointments that are not finished.
             </p>
             <FormError error={remove.error} />
           </>
