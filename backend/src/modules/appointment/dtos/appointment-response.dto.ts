@@ -5,6 +5,8 @@ import {
   AppointmentCategory,
   AppointmentStatus,
   ChamberType,
+  VisitKind,
+  WindowUnit,
 } from '../../../database/enums';
 
 export class RefDto {
@@ -22,15 +24,70 @@ export class AppointmentChamberDto extends RefDto {
   @ApiProperty({ type: RefDto, nullable: true }) hospital: RefDto | null;
 }
 
+export class FeeWindowDto {
+  @ApiProperty() value: number;
+  @ApiProperty({ enum: WindowUnit }) unit: WindowUnit;
+}
+
+export class VisitQuoteDto {
+  @ApiProperty() allowed: boolean;
+  @ApiProperty({ type: Number, nullable: true }) fee: number | null;
+  @ApiProperty({
+    type: FeeWindowDto,
+    nullable: true,
+    description: 'The time frame that sets the fee; null: standard or free',
+  })
+  window: FeeWindowDto | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Why not allowed' })
+  reason: string | null;
+}
+
+export class LastConsultationDto {
+  @ApiProperty() appointmentId: number;
+  @ApiProperty({ example: '2026-10-01' }) date: string;
+}
+
+export class AppointmentQuoteDto {
+  @ApiProperty() date: string;
+  @ApiProperty() standardFee: number;
+  @ApiProperty({
+    type: LastConsultationDto,
+    nullable: true,
+    description: 'Last completed consultation in this chamber',
+  })
+  lastConsultation: LastConsultationDto | null;
+  @ApiProperty({ type: VisitQuoteDto }) consultation: VisitQuoteDto;
+  @ApiProperty({ type: VisitQuoteDto }) report: VisitQuoteDto;
+}
+
+export class MoveQuoteDto {
+  @ApiProperty() allowed: boolean;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'The fee the appointment would have after the move',
+  })
+  fee: number | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Why not allowed' })
+  reason: string | null;
+}
+
 export class AppointmentListItemDto {
   @ApiProperty() id: number;
   @ApiProperty({ example: '2026-10-08' }) appointmentDate: string;
   @ApiProperty() slotNumber: number;
+  @ApiProperty({ description: 'The serial is in the report show list' })
+  reportSerial: boolean;
   @ApiProperty({ example: '10:00:00' }) slotStartTime: string;
   @ApiProperty({ example: '10:15:00' }) slotEndTime: string;
   @ApiProperty({ enum: AppointmentStatus }) status: AppointmentStatus;
   @ApiProperty({ enum: AppointmentCategory }) category: AppointmentCategory;
   @ApiProperty() fee: number;
+  @ApiProperty({ enum: VisitKind }) visitKind: VisitKind;
+  @ApiProperty({ type: FeeWindowDto, nullable: true })
+  feeWindow: FeeWindowDto | null;
+  @ApiProperty({ type: Number, nullable: true })
+  referenceAppointmentId: number | null;
   @ApiProperty({ type: AppointmentPatientDto }) patient: AppointmentPatientDto;
   @ApiProperty({ type: RefDto }) doctor: RefDto;
   @ApiProperty({ type: AppointmentChamberDto })
@@ -94,7 +151,10 @@ export class AppointmentDetailDto extends AppointmentListItemDto {
 
 export class AppointmentTodayDto {
   @ApiProperty() total: number;
-  @ApiProperty() scheduled: number;
+  @ApiProperty() pending: number;
+  @ApiProperty() confirmed: number;
+  @ApiProperty() inProgress: number;
+  @ApiProperty() onHold: number;
   @ApiProperty() completed: number;
   @ApiProperty() cancelled: number;
   @ApiProperty() noShow: number;
@@ -107,7 +167,7 @@ export class AppointmentSummaryDto {
   @ApiProperty() activeChambers: number;
   @ApiProperty({ type: AppointmentTodayDto }) today: AppointmentTodayDto;
   @ApiProperty({
-    description: 'SCHEDULED appointments from tomorrow to +7 days',
+    description: 'Pending and confirmed appointments from tomorrow to +7 days',
   })
   next7Days: number;
   @ApiProperty({ type: [AppointmentListItemDto] })
@@ -122,7 +182,7 @@ export class DoctorSummaryDto {
   @ApiProperty() completedTotal: number;
   @ApiProperty({ type: AppointmentTodayDto }) today: AppointmentTodayDto;
   @ApiProperty({
-    description: 'SCHEDULED appointments from tomorrow to +7 days',
+    description: 'Pending and confirmed appointments from tomorrow to +7 days',
   })
   next7Days: number;
   @ApiProperty({
@@ -132,9 +192,15 @@ export class DoctorSummaryDto {
   appointments: AppointmentListItemDto[];
   @ApiProperty({
     type: [AppointmentListItemDto],
-    description: 'The next five SCHEDULED appointments after today',
+    description: 'The next five pending or confirmed appointments after today',
   })
   upcoming: AppointmentListItemDto[];
+}
+
+export class ListCountsDto {
+  @ApiProperty() capacity: number;
+  @ApiProperty() booked: number;
+  @ApiProperty() remaining: number;
 }
 
 export class AvailabilityTurnDto {
@@ -146,6 +212,12 @@ export class AvailabilityTurnDto {
   @ApiProperty() capacity: number;
   @ApiProperty() booked: number;
   @ApiProperty() remaining: number;
+  @ApiProperty({
+    type: ListCountsDto,
+    nullable: true,
+    description: 'The separate report show list; null: one shared list',
+  })
+  report: ListCountsDto | null;
 }
 
 export class AvailabilityDayDto {
@@ -191,5 +263,7 @@ export class SlotDto {
 export class SlotsDto {
   @ApiProperty() turnId: number;
   @ApiProperty({ example: '2026-10-08' }) date: string;
+  @ApiProperty({ description: 'These are the report show list' })
+  reportSerial: boolean;
   @ApiProperty({ type: [SlotDto] }) slots: SlotDto[];
 }
