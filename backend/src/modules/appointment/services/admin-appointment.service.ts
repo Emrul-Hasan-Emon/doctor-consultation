@@ -1,13 +1,15 @@
+import { AppointmentFeeService } from './appointment-fee.service';
+import { MoveQuoteQueryDto } from '../dtos/appointment-query.dto';
+import { MoveQuoteDto } from '../dtos/appointment-response.dto';
+import { AppointmentQuoteDto } from '../dtos/appointment-response.dto';
+import { AdminFeeQuoteQueryDto } from '../dtos/appointment-query.dto';
+import { OPEN_STATUSES } from '../utils/status-rules';
 import { Injectable } from '@nestjs/common';
 import { Paginated } from '../../shared/dto/paginated';
 import type { AuthActor } from '../../auth/types/auth-actor';
 import { addDays, todayDhaka } from '../../shared/utils/date';
 import { DatabaseService } from '../../../database/database.service';
-import {
-  ActorType,
-  AppointmentStatus,
-  DoctorStatus,
-} from '../../../database/enums';
+import { ActorType, DoctorStatus } from '../../../database/enums';
 import {
   AppointmentListQueryDto,
   AvailabilityQueryDto,
@@ -47,6 +49,7 @@ export class AdminAppointmentService {
     private readonly db: DatabaseService,
     private readonly availability: AppointmentAvailabilityService,
     private readonly booking: AppointmentBookingService,
+    private readonly fees: AppointmentFeeService,
     private readonly common: AppointmentCommonService,
   ) {}
 
@@ -81,7 +84,7 @@ export class AdminAppointmentService {
           today,
           end: addDays(today, 7),
         })
-        .andWhere('a.status = :status', { status: AppointmentStatus.SCHEDULED })
+        .andWhere('a.status IN (:...open)', { open: OPEN_STATUSES })
         .getCount(),
       this.common
         .baseQuery()
@@ -106,11 +109,17 @@ export class AdminAppointmentService {
   }
 
   getSlots(query: SlotsQueryDto): Promise<SlotsDto> {
-    return this.availability.slots(query.turnId, query.date);
+    return this.availability.slots(query.turnId, query.date, {
+      visitKind: query.visitKind,
+    });
   }
 
   get(id: number): Promise<AppointmentDetailDto> {
     return this.common.get(id);
+  }
+
+  quote(query: AdminFeeQuoteQueryDto): Promise<AppointmentQuoteDto> {
+    return this.fees.quote(query);
   }
 
   async book(
@@ -119,6 +128,10 @@ export class AdminAppointmentService {
   ): Promise<AppointmentDetailDto> {
     const id = await this.booking.book(toActor(actor), dto);
     return this.get(id);
+  }
+
+  rescheduleQuote(id: number, query: MoveQuoteQueryDto): Promise<MoveQuoteDto> {
+    return this.booking.previewMove(id, query);
   }
 
   async reschedule(
