@@ -5,6 +5,7 @@ import { PatientAppointmentController } from './controllers/patient-appointment.
 import { AppointmentAvailabilityService } from './services/appointment-availability.service';
 import { AppointmentBookingService } from './services/appointment-booking.service';
 import { AppointmentCommonService } from './services/appointment-common.service';
+import { AppointmentFeeService } from './services/appointment-fee.service';
 import { AdminAppointmentService } from './services/admin-appointment.service';
 import { DoctorAppointmentService } from './services/doctor-appointment.service';
 import { PatientAppointmentService } from './services/patient-appointment.service';
@@ -17,6 +18,7 @@ import { PatientAppointmentService } from './services/patient-appointment.servic
   ],
   providers: [
     AppointmentAvailabilityService,
+    AppointmentFeeService,
     AppointmentBookingService,
     AppointmentCommonService,
     AdminAppointmentService,
@@ -25,6 +27,7 @@ import { PatientAppointmentService } from './services/patient-appointment.servic
   ],
   exports: [
     AppointmentAvailabilityService,
+    AppointmentFeeService,
     AppointmentBookingService,
     AppointmentCommonService,
     AdminAppointmentService,
