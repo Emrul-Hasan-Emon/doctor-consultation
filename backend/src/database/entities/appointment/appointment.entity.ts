@@ -1,7 +1,13 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import type { Relation } from 'typeorm';
 import { AppBaseEntity } from '../base/app-base.entity';
-import { ActorType, AppointmentCategory, AppointmentStatus } from '../../enums';
+import {
+  ActorType,
+  AppointmentCategory,
+  AppointmentStatus,
+  VisitKind,
+  WindowUnit,
+} from '../../enums';
 import { Patient } from '../patient/patient.entity';
 import { Doctor } from '../doctor/doctor.entity';
 import { Chamber } from '../chamber/chamber.entity';
@@ -13,10 +19,10 @@ import type { PatientDetails } from '../../interfaces/prescription';
 @Index(['patientId', 'appointmentDate'])
 @Index(['chamberTurnId', 'appointmentDate'])
 /**
- * Double-booking guard: one live appointment per slot. Cancelled rows are
- * outside the index, so a cancelled slot can be booked again.
+ * Double-booking guard: one live appointment per slot of a list. Cancelled
+ * rows are outside the index, so a cancelled slot can be booked again.
  */
-@Index(['chamberTurnId', 'appointmentDate', 'slotNumber'], {
+@Index(['chamberTurnId', 'appointmentDate', 'reportSerial', 'slotNumber'], {
   unique: true,
   where: `"status" <> 'CANCELLED'`,
 })
@@ -37,9 +43,13 @@ export class Appointment extends AppBaseEntity {
   @Column({ type: 'date' })
   appointmentDate: string;
 
-  /** 1-based position inside the turn. */
+  /** 1-based position inside the turn's list. */
   @Column({ type: 'int' })
   slotNumber: number;
+
+  /** The serial is in the turn's separate report show list. */
+  @Column({ default: false })
+  reportSerial: boolean;
 
   /** Snapshots: later turn edits must not rewrite history. */
   @Column({ type: 'time' })
@@ -57,7 +67,7 @@ export class Appointment extends AppBaseEntity {
   @Column({
     type: 'enum',
     enum: AppointmentStatus,
-    default: AppointmentStatus.SCHEDULED,
+    default: AppointmentStatus.CONFIRMED,
   })
   status: AppointmentStatus;
 
@@ -67,6 +77,24 @@ export class Appointment extends AppBaseEntity {
     default: AppointmentCategory.NEW,
   })
   category: AppointmentCategory;
+
+  @Column({ type: 'enum', enum: VisitKind, default: VisitKind.CONSULTATION })
+  visitKind: VisitKind;
+
+  /** The time frame that set the fee, as it was when booking. null: standard. */
+  @Column({ type: 'int', nullable: true })
+  feeWindowValue: number | null;
+
+  @Column({ type: 'enum', enum: WindowUnit, nullable: true })
+  feeWindowUnit: WindowUnit | null;
+
+  /** The completed consultation the time frame was counted from. */
+  @Column({ type: 'int', nullable: true })
+  referenceAppointmentId: number | null;
+
+  @ManyToOne(() => Appointment, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'referenceAppointmentId' })
+  referenceAppointment: Relation<Appointment | null>;
 
   /** Demographics snapshot, editable while prescribing. */
   @Column({ type: 'jsonb', nullable: true })
