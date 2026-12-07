@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  IsEnum,
   IsIn,
   IsInt,
   IsOptional,
@@ -9,7 +10,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { AppointmentStatus } from '../../../database/enums';
+import { AppointmentStatus, VisitKind } from '../../../database/enums';
 
 export class BookAppointmentDto {
   @ApiProperty()
@@ -48,12 +49,22 @@ export class BookAppointmentDto {
   @IsInt()
   @Min(1)
   slotNumber?: number;
+
+  @ApiPropertyOptional({
+    enum: VisitKind,
+    default: VisitKind.CONSULTATION,
+    description: 'What the visit is for. It decides the fee.',
+  })
+  @IsOptional()
+  @IsEnum(VisitKind)
+  visitKind?: VisitKind;
 }
 
 /** Same doctor and patient, so neither is accepted. */
 export class RescheduleAppointmentDto extends OmitType(BookAppointmentDto, [
   'patientId',
   'doctorId',
+  'visitKind',
 ] as const) {
   @ApiPropertyOptional({ maxLength: 200 })
   @IsOptional()
@@ -70,10 +81,21 @@ export class CancelAppointmentDto {
   reason?: string;
 }
 
+/** Cancelling has its own route, because it carries a reason. */
+const CHANGEABLE = [
+  AppointmentStatus.CONFIRMED,
+  AppointmentStatus.IN_PROGRESS,
+  AppointmentStatus.ON_HOLD,
+  AppointmentStatus.COMPLETED,
+  AppointmentStatus.NO_SHOW,
+] as const;
+
 export class UpdateAppointmentStatusDto {
   @ApiProperty({
-    enum: [AppointmentStatus.COMPLETED, AppointmentStatus.NO_SHOW],
+    enum: CHANGEABLE,
+    description:
+      'CONFIRMED confirms a request, IN_PROGRESS starts or resumes, ON_HOLD pauses, then COMPLETED or NO_SHOW',
   })
-  @IsIn([AppointmentStatus.COMPLETED, AppointmentStatus.NO_SHOW])
-  status: AppointmentStatus.COMPLETED | AppointmentStatus.NO_SHOW;
+  @IsIn(CHANGEABLE)
+  status: (typeof CHANGEABLE)[number];
 }
