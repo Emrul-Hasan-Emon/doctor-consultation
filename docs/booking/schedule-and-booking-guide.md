@@ -2,7 +2,7 @@
 
 Written in simple English for anyone: administrators, doctors, clinic staff, managers and testers. No technical knowledge is needed.
 
-State on 1 December 2026.
+State on 3 December 2026. More detail: [appointment statuses](appointment-statuses.md) and [fee plans and report shows](fee-plans.md).
 
 ## Contents
 
@@ -34,11 +34,12 @@ flowchart TD
     B --> C[Weekly turns are set for each chamber]
     C --> D[Patient is added and linked to the doctor]
     D --> E[Someone books a date, turn and serial]
-    E --> F{Appointment: Scheduled}
+    E --> F{Appointment: Confirmed}
     F -->|Reschedule| F
     F -->|Cancel| G[Cancelled: the serial is free again]
-    F -->|Visit happens| H[Completed]
-    F -->|Patient does not come| I[No-show]
+    F -->|Start the consultation| H[In progress, can be put on hold]
+    H -->|Finish| K[Completed]
+    F -->|Patient does not come| I[No show]
     J[Doctor takes a day off] -.cancels that day's bookings after a confirmation.-> G
 ```
 
@@ -47,8 +48,8 @@ In short:
 1. The doctor's **week** is set up once.
 2. The system works out the **serials** from that week.
 3. A patient is **booked** into one serial.
-4. The booking can be **moved** or **cancelled** until the visit is closed.
-5. The visit ends as **Completed** or **No-show**.
+4. The booking can be **moved** or **cancelled** until the consultation starts.
+5. The visit ends as **Completed** or **No show**.
 
 ---
 
@@ -60,6 +61,7 @@ In short:
 | Turn | A block of time on one weekday. Example: Monday 9:00 to 12:00. |
 | Serial (also "slot") | One patient's place inside a turn. Serial 1 is first. |
 | Max patients | The most serials a turn may have. |
+| Report show list | A turn's second set of serials, where a chamber [keeps report shows apart](fee-plans.md#separate-report-show-serials). |
 | Slot minutes | How long one patient gets. |
 | Advance booking days | How far ahead a chamber can be booked. Normally 30 days. |
 | Off date (day off) | One calendar day when the doctor sees nobody, anywhere. |
@@ -67,6 +69,7 @@ In short:
 | Appointment | A booking: one patient, one doctor, one date, one serial. |
 | Linked patient | A patient who is on a doctor's list. Only linked patients can be booked. |
 | Reschedule | Move an appointment to another time without cancelling it. |
+| Visit type | **Consultation** or **Report show**. Every booking has one. |
 
 The week starts on **Saturday** and ends on **Friday**. All dates and times are **Bangladesh time**.
 
@@ -96,7 +99,7 @@ The week starts on **Saturday** and ends on **Friday**. All dates and times are 
 | Choose the serial while booking | Yes | No | No | No |
 | Reschedule (and choose the serial) | Yes | Own | Own doctor's | No |
 | Cancel | Yes | Own | Own doctor's | No |
-| Mark completed or no-show | Yes | Own | Own doctor's | No |
+| Confirm, start, hold, resume, complete, no show | Yes | Own | Own doctor's | No |
 | Complete a prescription | No | Yes | **No** | No |
 | Add or remove staff | Yes | Own | No | No |
 
@@ -132,13 +135,13 @@ Before the first booking, all four must be true:
 Each chamber has its own:
 
 - **Fee** (starts from the doctor's usual fee, can be changed)
-- **Follow-up fee** (stored, but not used yet: see [section 15](#15-what-the-system-does-not-do-yet))
+- **Follow-up time frames and report show fees**, charged at booking (see [fee plans](fee-plans.md))
 - **Advance booking days** (1 to 365; 30 if not set)
 - **Active** switch
 
 A chamber cannot be changed from online to a place, or from a place to online.
 
-**Switching off or deleting a chamber** is refused while it has scheduled appointments from today onward. Reschedule or cancel them first.
+**Switching off or deleting a chamber** is refused while it has appointments from today onward that are not finished. Reschedule or cancel them first.
 
 ### Patients
 
@@ -178,7 +181,7 @@ If two people save clashing hours at the same moment, only one is saved.
 
 ### Changing hours when people are already booked
 
-"Booked" here means a **scheduled** appointment today or later.
+"Booked" here means an appointment today or later that is not finished (pending, confirmed, in progress or on hold).
 
 | Change to a booked turn | Allowed? |
 |---|---|
@@ -186,6 +189,7 @@ If two people save clashing hours at the same moment, only one is saved.
 | Change its start, end or slot minutes | No |
 | Remove it, switch it off, or close that weekday | No |
 | Lower max patients below the highest booked serial | No |
+| Lower report show places below the highest booked report serial | No |
 | Raise max patients (if it still fits) | Yes |
 | Add another turn | Yes |
 
@@ -214,7 +218,7 @@ There are two kinds. Do not mix them up.
 
 What then happens:
 
-- Every scheduled appointment of that day is **cancelled**, with the reason "Doctor unavailable".
+- Every appointment of that day that has not started (pending or confirmed) is **cancelled**, with the reason "Doctor unavailable".
 - The history records who did it.
 - The day cannot be booked or rescheduled into.
 
@@ -248,6 +252,8 @@ Each serial on a date is in one of three states:
 
 A **cancelled** appointment frees its serial.
 
+A chamber can number report shows apart from consultations: see [separate report show serials](fee-plans.md#separate-report-show-serials).
+
 ---
 
 ## 8. Booking
@@ -273,10 +279,11 @@ sequenceDiagram
 2. Choose the **doctor**.
 3. Choose the **patient** (only that doctor's patients are listed).
 4. Choose **In chamber** or **Online**, then the chamber.
-5. Choose a **date**. Closed dates say why.
-6. Choose a **turn**.
-7. Choose a **slot** (the first free one is already selected).
-8. Press **Confirm booking**.
+5. Choose the **visit type**: consultation or report show. Each shows its fee ([fee plans](fee-plans.md)).
+6. Choose a **date**. Closed dates say why.
+7. Choose a **turn**.
+8. Choose a **slot** (the first free one is already selected).
+9. Check the fee in the summary, then press **Confirm booking**.
 
 **Shortcut:** **Schedules** shows every doctor's day. Press **View slots**, then a free slot, and the booking form opens already filled.
 
@@ -285,8 +292,9 @@ sequenceDiagram
 1. **Appointments → Book appointment** (or the same button on a patient's page).
 2. Choose the **patient**. Not on the list? Add them under **Patients** first.
 3. Choose the **chamber**.
-4. Choose a **date**, then a **turn**.
-5. Press **Book appointment**. The **first free serial** is given.
+4. Choose the **visit type**: consultation or report show.
+5. Choose a **date**, then a **turn**. The fee shows beside the button.
+6. Press **Book appointment**. The **first free serial** is given.
 
 The screens show about the next 30 days.
 
@@ -302,6 +310,7 @@ The screens show about the next 30 days.
 | Turn is active and belongs to that weekday and chamber | Refused |
 | Patient is active and linked to the doctor | Refused |
 | Patient has no other live booking in **this turn on this date** | Refused |
+| A report show: the patient has a completed consultation in the chamber, within the time the [fee plan](fee-plans.md) allows | Refused |
 | The serial exists and is free | Refused |
 | Today: the serial's time is still ahead | Refused |
 
@@ -311,7 +320,7 @@ The same patient **can** have bookings in two different turns, on different date
 
 ### What a booking remembers
 
-Date, serial, start and end time, length, **fee**, patient name and mobile, chamber, and who booked it. It is marked **New** (see [section 15](#15-what-the-system-does-not-do-yet)).
+Date, serial, start and end time, length, **visit type**, **fee**, patient name and mobile, chamber, and who booked it. A visit priced by a time frame, and every report show, is marked **Follow-up**; a standard fee visit is marked **New**.
 
 ---
 
@@ -319,11 +328,15 @@ Date, serial, start and end time, length, **fee**, patient name and mobile, cham
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Scheduled: booked
-    Scheduled --> Scheduled: rescheduled
-    Scheduled --> Cancelled: cancelled, or doctor's off date
-    Scheduled --> Completed: visit happened
-    Scheduled --> NoShow: patient did not come
+    [*] --> Confirmed: booked by admin, doctor or staff
+    Confirmed --> Confirmed: rescheduled
+    Confirmed --> Cancelled: cancelled, or doctor's off date
+    Confirmed --> InProgress: start
+    InProgress --> OnHold: hold
+    OnHold --> InProgress: resume
+    InProgress --> Completed: finish
+    OnHold --> Completed: finish
+    Confirmed --> NoShow: patient did not come
     Completed --> [*]
     Cancelled --> [*]
     NoShow --> [*]
@@ -331,12 +344,15 @@ stateDiagram-v2
 
 | Status | Meaning | Can it change? |
 |---|---|---|
-| Scheduled | Waiting for the visit | Yes |
-| Completed | The visit happened | No |
+| Pending | A patient's request, not yet confirmed (patients cannot book yet) | Yes |
+| Confirmed | Waiting for the visit | Yes |
+| In progress | The consultation has started | Yes |
+| On hold | The consultation is paused | Yes |
+| Completed | The consultation is finished | No |
 | Cancelled | Will not happen | No |
-| No-show | The patient did not come | No |
+| No show | The patient did not come | No |
 
-Nothing closes by itself. A past appointment stays **Scheduled** until someone marks it.
+Nothing closes by itself. A past appointment stays **Confirmed** until someone marks it.
 
 Every change is written in the appointment's **history**, with who did it and when.
 
@@ -367,7 +383,7 @@ Rescheduling **moves the same appointment**. It does not cancel and book again.
 
 ```mermaid
 flowchart TD
-    A[Open a scheduled appointment] --> B[Press Reschedule]
+    A[Open an appointment that has not started] --> B[Press Reschedule]
     B --> C[Pick chamber, date, turn, serial]
     C --> D{Do the booking rules pass?}
     D -->|No| E[Message shown, nothing changes]
@@ -380,52 +396,55 @@ flowchart TD
 
 | Thing | After rescheduling |
 |---|---|
-| Status | Still **Scheduled** |
+| Status | Unchanged |
 | Old serial | Free at once |
-| Fee, same chamber | **Unchanged**, even if the chamber's fee has since changed |
-| Fee, another chamber | **The new chamber's fee**. The screen warns you first |
+| Fee | Follows the [moving rules](fee-plans.md#moving-an-appointment). The window says whether it stays or changes before you move |
 | A prescription already started | Stays with the appointment |
 | History | "Rescheduled", who, when, old date and time, and your reason |
 | Patient | **Not told automatically.** Call them |
 
 ### Rules
 
-- Only a **Scheduled** appointment can be moved.
+- Only a **Pending** or **Confirmed** appointment can be moved.
+- The visit type cannot be changed by moving.
 - The new time must pass **every booking rule** in [section 8](#every-rule-checked-when-booking). The appointment does not block itself.
 - You must change something. Choosing the same date, turn and serial is refused.
 - If two people move to the same serial at once, one succeeds.
-- An appointment whose date has passed but is still Scheduled can be moved to a future time.
+- An appointment whose date has passed but is still Confirmed can be moved to a future time.
 - There is no limit on how many times it can be moved.
 
 ---
 
-## 11. Cancelling, completing, no-show
+## 11. Cancelling, the consultation, no show
 
 ### Cancel
 
-- Only while Scheduled. Any date.
+- Only before the consultation starts (Pending or Confirmed). Any date.
 - A reason is optional.
 - The serial becomes free.
 - It cannot be undone. To bring the patient back, book again.
 
-### Mark completed
+### The consultation
 
-- Allowed **from the appointment date** (early on the day is fine).
-- Completing a **prescription** (doctor only) also marks the visit completed.
+- **Start consultation** is allowed **from the appointment date** (early on the day is fine).
+- While running it can be **put on hold** and **resumed**.
+- **Mark completed** is offered once it has started.
+- Completing a **prescription** (doctor only) starts the consultation if needed and completes it.
 - After marking completed by hand, a prescription can still be written.
+- Only a completed consultation counts for [follow-up and report show fees](fee-plans.md).
 
-### No-show
+### No show
 
 - Allowed only **after the serial's start time**.
 - No prescription can be written for it.
 
-| Case | Cancel | Completed | No-show | Reschedule |
-|---|---|---|---|---|
-| Future date, Scheduled | Yes | No | No | Yes |
-| Today, before the serial time | Yes | Yes | No | Yes |
-| Today, after the serial time | Yes | Yes | Yes | Yes |
-| Past date, still Scheduled | Yes | Yes | Yes | Yes |
-| Completed, Cancelled or No-show | No | No | No | No |
+| Case | Cancel | Start | No show | Reschedule | Mark completed |
+|---|---|---|---|---|---|
+| Future date, Confirmed | Yes | No | No | Yes | No |
+| Today, before the serial time | Yes | Yes | No | Yes | No |
+| Today after the serial time, or a past date | Yes | Yes | Yes | Yes | No |
+| In progress or On hold | No | No | No | No | Yes |
+| Completed, Cancelled or No show | No | No | No | No | No |
 
 ---
 
@@ -461,7 +480,7 @@ flowchart TD
 **A normal day**
 
 1. **Dashboard** → "To be seen today" and "Coming up".
-2. Open a visit → **Write prescription** → **Complete**.
+2. Open a visit → **Start consultation** → **Write prescription** → **Complete**.
 3. Mark **No show** for those who did not come.
 
 **When plans change**
@@ -506,7 +525,7 @@ Add one off date for **each** day. For each day with bookings, move them first o
 An off date closes **all** chambers. To close one chamber for one date there is no button. Move or cancel those bookings and avoid booking that date there.
 
 ### Situation 5: The patient wants the hospital instead of the own chamber
-**Reschedule** and change the chamber. The fee becomes the hospital chamber's fee.
+**Reschedule** and change the chamber. The fee is worked out from the hospital chamber's plan; the window shows it before you move. A report show can move there only if the patient has had a consultation there.
 
 ### Situation 6: The doctor's hours change for good
 Booked turns cannot be edited. So:
@@ -526,7 +545,7 @@ Open their appointment → **Reschedule** → today, if a serial with a later ti
 Only serials whose time has **not** passed can be given, and the free count shows only those. When none is left, today is not offered (the daily schedule says "Time passed"). Add a later turn if the doctor will keep seeing patients.
 
 ### Situation 10: The patient missed the visit and calls next day
-If it is still Scheduled, **Reschedule** it. If someone already marked No-show, book a new appointment.
+If it is still Confirmed, **Reschedule** it. If someone already marked No show, book a new appointment.
 
 ### Situation 11: Booked the wrong patient
 **Cancel** it and book the right one. The patient of an appointment cannot be changed.
@@ -535,13 +554,13 @@ If it is still Scheduled, **Reschedule** it. If someone already marked No-show, 
 **Cancel** and book with the right doctor. Rescheduling stays with one doctor.
 
 ### Situation 13: The chamber is closing
-Move or cancel its scheduled appointments, then switch it off or delete it.
+Move or cancel its unfinished appointments, then switch it off or delete it.
 
 ### Situation 14: A doctor is suspended while patients are booked
 Their appointments **stay as they are**. They cannot be rescheduled, because a suspended doctor cannot be booked. An admin must cancel them and tell the patients.
 
 ### Situation 15: A doctor or patient is to be deleted
-Refused while they have scheduled appointments from today onward. A doctor also cannot be deleted while some patient has no other doctor.
+Refused while they have unfinished appointments from today onward. A doctor also cannot be deleted while some patient has no other doctor.
 
 ---
 
@@ -560,9 +579,19 @@ Refused while they have scheduled appointments from today onward. A doctor also 
 | No free slot left in this turn | Full | Another turn or date |
 | Slot has already started / All free slots of this turn have already started | Too late today | Later turn or another date |
 | Choose a different date, turn or serial | Nothing changed | Change something |
-| Only a scheduled appointment can be rescheduled / cancelled | It is closed | Book a new one |
-| Cannot complete an appointment before its date | Too early | Wait for the date |
+| Only an appointment that has not started can be rescheduled | It has started or is closed | Book a new one |
+| A consultation that has started cannot be cancelled | It is running | Complete it |
+| This appointment is already completed / cancelled / a no-show | It is closed | Book a new one |
+| Start the consultation before completing it | Not started | Start it first |
+| Cannot start a consultation before its date | Too early | Wait for the date |
 | Cannot mark a no-show before the slot starts | Too early | Wait for the time |
+| A report show needs a completed consultation in this chamber | No history here | Book a consultation |
+| The report show time has passed; book a consultation instead | Past every report time frame | Book a consultation |
+| No free report show serial left in this turn | The report list is full | Another turn or date |
+| This turn takes no report shows | Its report places are 0 | Another turn |
+| ... report show places cannot go below ... | A report serial is booked | Keep the places, or move that booking |
+| ... upcoming report show(s) with a separate serial ... | Switching to one shared list | Move or cancel them first |
+| Add at least one report show fee with its time frame | Charging without a time frame | Add one, or switch charging off |
 | ... scheduled appointment(s) exist on this date | Adding an off date | Move them, or tick the cancel box |
 | Doctor is already off on this date | Off date exists | Nothing to do |
 | ... overlaps ... | Two places at once | Change the hours |
@@ -576,7 +605,6 @@ Refused while they have scheduled appointments from today onward. A doctor also 
 
 | Missing | Effect today |
 |---|---|
-| Follow-up fee | Every booking is marked **New** and charged the full fee |
 | Booking by patients | No patient app or website |
 | SMS or reminders | Nobody is told about booking, moving or cancelling |
 | Payment | The fee is recorded; paid or unpaid is not tracked |
@@ -590,7 +618,7 @@ Refused while they have scheduled appointments from today onward. A doctor also 
 
 Also note:
 
-- The admin screen may offer **Mark no-show** before the serial time; the system then refuses it.
+- On the day itself, the admin screen offers **Mark no-show** before the serial time; the system then refuses it.
 
 ---
 
@@ -603,7 +631,7 @@ No. It is the same one with a new time.
 No. It is free at once.
 
 **Does the patient pay a different fee after rescheduling?**
-Only if you move to another chamber.
+Sometimes. It stays while the time frame that set it still covers the new date; otherwise, and in another chamber, it is worked out again. The window shows the fee before you move. See [moving rules](fee-plans.md#moving-an-appointment).
 
 **Can I undo a reschedule?**
 Reschedule again, back to the old time, if it is still free and in the future.
@@ -674,7 +702,7 @@ Use **test data only**. Write Pass or Fail in your own copy.
 
 | ID | Do this | You should see | Checked |
 |---|---|---|---|
-| C1 | Book two patients in one turn | Different serials, chamber's fee | Auto |
+| C1 | Book two patients in one turn | Different serials, fee from the chamber's plan | Auto |
 | C2 | Book the same patient twice in one turn and date | Refused | Auto |
 | C3 | Book a cancelled serial again | Allowed | Auto |
 | C4 | Book on an off date | Refused | Auto |
@@ -692,7 +720,7 @@ Use **test data only**. Write Pass or Fail in your own copy.
 |---|---|---|---|
 | D1 | Move to another date | Same appointment, same fee, history shows it | Auto; once on screen (doctor and admin) |
 | D2 | Book the old serial for someone else | Allowed | Auto |
-| D3 | Move to another chamber | New chamber's fee | Auto (server), by hand (warning on screen) |
+| D3 | Move to another chamber | Fee from that chamber's plan | Auto (server), by hand (message on screen) |
 | D4 | Staff moves it | Allowed; history says staff | Auto |
 | D5 | Choose the same date, turn and serial | Refused | Auto |
 | D6 | Move to a taken serial | Refused | Auto |
@@ -703,18 +731,18 @@ Use **test data only**. Write Pass or Fail in your own copy.
 | D11 | Move into another doctor's chamber | Not found | Auto |
 | D12 | Two appointments moved to one serial at once | One succeeds | Auto |
 | D13 | Move an appointment that has a draft prescription | Draft stays with it | Auto |
-| D14 | Move a cancelled or completed appointment | Refused; no button | Auto (server), by hand (screen) |
-| D15 | Move a past appointment that is still Scheduled | Allowed to a future time | By hand |
+| D14 | Move a started, cancelled or completed appointment | Refused; no button | Auto (server), by hand (screen) |
+| D15 | Move a past appointment that is still Confirmed | Allowed to a future time | By hand |
 | D16 | Write a reason | Shown in the history | Auto |
 
 ### E. Closing a visit
 
 | ID | Do this | You should see | Checked |
 |---|---|---|---|
-| E1 | Cancel a scheduled appointment | Cancelled; serial free | Auto |
+| E1 | Cancel a confirmed appointment | Cancelled; serial free | Auto |
 | E2 | Cancel or mark no-show a completed one | Refused | Auto |
-| E3 | Mark completed on the day | Completed | Auto |
-| E4 | Mark completed before the date | Refused | Auto (rule), by hand (screen) |
+| E3 | Start, hold, resume and complete on the day | Completed, each step in the history | Auto |
+| E4 | Start before the date, or complete without starting | Refused | Auto (rule), by hand (screen) |
 | E5 | Mark no-show before the serial time | Refused | Auto (rule), by hand (screen) |
 | E6 | Mark no-show on a past appointment | No-show | Auto |
 
