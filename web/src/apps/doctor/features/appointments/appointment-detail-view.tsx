@@ -34,6 +34,8 @@ import {
   todayDhaka,
 } from "@/shared/lib/format";
 import { api, errorMessage } from "@/apps/doctor/lib/api";
+import { AppointmentActivity } from "@/shared/activity/appointment-activity";
+import { loadActivity } from "@/apps/doctor/features/activity/activity-view";
 import type { Prescription } from "@/apps/doctor/lib/prescription";
 import type {
   ActorType,
@@ -348,6 +350,12 @@ export function AppointmentDetailView({ id }: { id: number }) {
           </ul>
         </Card>
       </div>
+
+      <AppointmentActivity
+        portal="doctor"
+        appointmentId={id}
+        load={loadActivity}
+      />
 
       <ConfirmDialog
         open={confirm !== null}

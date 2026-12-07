@@ -5,6 +5,7 @@ import {
   Building2,
   CalendarDays,
   ClipboardList,
+  History,
   LayoutDashboard,
   Pill,
   UserCog,
@@ -32,6 +33,7 @@ const base = (waiting: number | undefined): NavGroup[] => [
         badge: waiting,
       },
       { label: "Schedule", href: "/doctor/schedule", icon: CalendarDays },
+      { label: "Activity", href: "/doctor/activity", icon: History },
     ],
   },
   {
