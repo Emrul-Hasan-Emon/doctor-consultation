@@ -159,13 +159,24 @@ export class DoctorDiagnosisService {
           'Add a complaint, diagnosis, medicine, test or advice first',
         );
       }
-      if (appointment.status === AppointmentStatus.SCHEDULED) {
-        // Refuses a visit that is still in the future.
+      const by = { type: ActorType.DOCTOR, id: actor.profileId };
+      const opts = { restrictToDoctorId: doctorId, manager: m };
+      if (appointment.status === AppointmentStatus.CONFIRMED) {
+        // Writing the prescription is the consultation: start it first. This
+        // refuses a visit that is still in the future.
         await this.booking.changeStatus(
-          { type: ActorType.DOCTOR, id: actor.profileId },
+          by,
+          appointment.id,
+          AppointmentStatus.IN_PROGRESS,
+          opts,
+        );
+      }
+      if (appointment.status !== AppointmentStatus.COMPLETED) {
+        await this.booking.changeStatus(
+          by,
           appointment.id,
           AppointmentStatus.COMPLETED,
-          { restrictToDoctorId: doctorId, manager: m },
+          opts,
         );
       }
       // From now on it is always drawn with this version of the design.
@@ -229,6 +240,11 @@ export class DoctorDiagnosisService {
   }
 
   private assertWritable(status: AppointmentStatus) {
+    if (status === AppointmentStatus.PENDING) {
+      throw new ConflictException(
+        'Confirm this appointment before writing its prescription',
+      );
+    }
     if (
       status === AppointmentStatus.CANCELLED ||
       status === AppointmentStatus.NO_SHOW
