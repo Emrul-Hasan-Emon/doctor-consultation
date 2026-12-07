@@ -376,13 +376,13 @@ export class AdminDoctorService {
 
       const [upcoming] = await manager.query<{ count: number }[]>(
         `SELECT COUNT(*)::int AS count FROM "appointment"
-          WHERE "doctorId" = $1 AND "status" = 'SCHEDULED'
+          WHERE "doctorId" = $1 AND "status" IN ('PENDING', 'CONFIRMED', 'IN_PROGRESS', 'ON_HOLD')
             AND "appointmentDate" >= $2 AND "deletedAt" IS NULL`,
         [id, todayDhaka()],
       );
       if (upcoming.count) {
         throw new ConflictException(
-          `Doctor has ${upcoming.count} scheduled appointment(s) from today onward; cancel them first`,
+          `Doctor has ${upcoming.count} active appointment(s) from today onward; cancel or finish them first`,
         );
       }
       const [orphans] = await manager.query<{ count: number }[]>(
