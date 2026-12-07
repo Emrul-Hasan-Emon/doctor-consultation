@@ -1,15 +1,21 @@
+import type { FeeRule } from "@/shared/chamber/fee-rules";
 /** Chambers and days off, as both the admin and doctor APIs return them. */
 import type { ChamberType, Ref } from "@/shared/lib/types";
+
+export type ReportSerialMode = "SHARED" | "SEPARATE";
 
 export interface Turn {
   id?: number;
   startTime: string;
   endTime: string;
   maxPatients: number;
+  /** Places in the separate report show list; null: as many as maxPatients. */
+  maxReportPatients?: number | null;
   slotDurationMinutes?: number;
   isActive?: boolean;
   sortOrder?: number;
   slotCapacity?: number;
+  reportSlotCapacity?: number;
 }
 
 export interface ChamberDay {
@@ -33,7 +39,9 @@ export interface Chamber {
   district: Ref | null;
   address: string | null;
   fee: number;
-  followupFee: number;
+  chargesReportFee: boolean;
+  reportSerialMode: ReportSerialMode;
+  feeRules: FeeRule[];
   addressBN: string | null;
   description: string | null;
   descriptionBN: string | null;
