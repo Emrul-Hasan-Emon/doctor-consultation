@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { cn } from "@/shared/lib/cn";
 
-export type Tone = "gray" | "green" | "red" | "amber" | "blue" | "teal";
+export type Tone =
+  "gray" | "green" | "red" | "amber" | "blue" | "teal" | "violet";
 
 const TONE: Record<Tone, string> = {
   gray: "bg-zinc-100 text-zinc-700 ring-zinc-500/15",
@@ -10,6 +11,7 @@ const TONE: Record<Tone, string> = {
   amber: "bg-amber-50 text-amber-800 ring-amber-600/25",
   blue: "bg-blue-50 text-blue-700 ring-blue-600/20",
   teal: "bg-teal-50 text-teal-800 ring-teal-600/20",
+  violet: "bg-violet-50 text-violet-700 ring-violet-600/20",
 };
 
 export function Badge({
