@@ -8,6 +8,7 @@ import {
   CalendarDays,
   CalendarPlus,
   ClipboardList,
+  History,
   GraduationCap,
   Hospital,
   LayoutDashboard,
@@ -33,6 +34,7 @@ const NAV = [
         icon: ClipboardList,
       },
       { label: "Schedules", href: "/admin/schedules", icon: CalendarDays },
+      { label: "Activity", href: "/admin/activity", icon: History },
     ],
   },
   {

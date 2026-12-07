@@ -27,6 +27,8 @@ import {
 } from "@/shared/appointments/status";
 import { FormError } from "@/shared/forms/form-error";
 import { api, errorMessage } from "@/apps/admin/lib/api";
+import { AppointmentActivity } from "@/shared/activity/appointment-activity";
+import { loadActivity } from "@/apps/admin/features/activity/activity-view";
 import {
   bilingual,
   formatDate,
@@ -440,6 +442,12 @@ export function AppointmentDetailView({ id }: { id: number }) {
           )}
         </CardBody>
       </Card>
+
+      <AppointmentActivity
+        portal="admin"
+        appointmentId={id}
+        load={loadActivity}
+      />
 
       <ConfirmDialog
         open={confirm !== null}
