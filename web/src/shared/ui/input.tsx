@@ -10,7 +10,7 @@ const base =
 
 /** Full width unless the caller sets a width; both classes would clash. */
 const width = (className?: string) =>
-  /(^|s)w-/.test(className ?? "") ? "" : "w-full";
+  /(^|\s)w-/.test(className ?? "") ? "" : "w-full";
 
 export function Input({
   className,
