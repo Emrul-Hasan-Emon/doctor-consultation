@@ -1026,6 +1026,150 @@ await check('a doctor sees only what concerns them, staff included', async () =>
   status(await call('GET', '/doctor/activity', null), 401);
 });
 
+
+// ================================================================ patients
+section('Patient sign in and booking');
+const P = (method, path, token, body) => call(method, `/patient/${path}`, token, body);
+const askCode = async (number) => call('POST', '/auth/patient/otp/request', null, { mobile: number });
+const freshCode = async (number) => {
+  await sql(`DELETE FROM otp_challenge WHERE mobile = $1`, [number]);
+  const sent = status(await askCode(number), 200);
+  assert.match(sent.devCode, /^\d{6}$/);
+  return sent.devCode;
+};
+const signIn = async (number) =>
+  status(await call('POST', '/auth/patient/otp/verify', null, { mobile: number, code: await freshCode(number) }), 200);
+const pDoctor = await newDoctor();
+const pRoom = await own(pDoctor, 'Patient room', '09:00', '12:00', 9, { advanceBookingDays: 30 });
+const pOther = await newDoctor();
+let me;
+let myMobile;
+
+await check('a code is only sent to a registered number, and the answer never says which', async () => {
+  const mine = await newPatient(pDoctor);
+  myMobile = mine.mobile;
+  const known = status(await askCode(mine.mobile), 200);
+  const unknown = status(await askCode('01999999999'), 200);
+  assert.equal(known.sent, true);
+  assert.equal(unknown.sent, true);
+  assert.equal(unknown.devCode, undefined);
+  assert.equal((await sql(`SELECT 1 FROM otp_challenge WHERE mobile = '01999999999'`)).length, 0);
+  status(await askCode('12345'), 400);
+  status(await call('POST', '/auth/patient/otp/request', null, { mobile: mine.mobile, extra: 1 }), 400);
+});
+
+await check('only one code a minute, and a wrong, used or old code fails', async () => {
+  const number = (await newPatient(pDoctor)).mobile;
+  await sql(`DELETE FROM otp_challenge WHERE mobile = $1`, [number]);
+  const sent = status(await askCode(number), 200);
+  status(await askCode(number), 429);
+  const verify = (code) => call('POST', '/auth/patient/otp/verify', null, { mobile: number, code });
+  const wrong = sent.devCode === '000000' ? '000001' : '000000';
+  status(await verify(wrong), 401, /Invalid or expired/);
+  status(await verify('12ab56'), 400);
+  status(await verify(sent.devCode), 200);
+  status(await verify(sent.devCode), 401);
+  // Five wrong tries lock the code, even for the right one.
+  const code = await freshCode(number);
+  const bad = code === '111111' ? '222222' : '111111';
+  for (let i = 0; i < 5; i++) status(await verify(bad), 401);
+  status(await verify(code), 401);
+  await sql(`UPDATE otp_challenge SET "expiresAt" = now() - interval '1 minute' WHERE mobile = $1`, [number]);
+  status(await verify(code), 401);
+  status(await call('POST', '/auth/patient/otp/verify', null, { mobile: '01999999999', code: '123456' }), 401);
+});
+
+await check('one doctor is chosen at once; several need a choice', async () => {
+  me = await signIn(myMobile);
+  assert.equal(me.user.type, 'PATIENT');
+  assert.equal(me.user.doctorId, pDoctor.id);
+  const two = await created('patient', { name: 'Two Docs', mobile: mobile(), ...place, doctorIds: [pDoctor.id, pOther.id] });
+  const first = await signIn(two.mobile);
+  assert.equal(first.user.doctorId, null);
+  const list = status(await P('GET', 'doctor', first.accessToken), 200);
+  assert.deepEqual(list.map((d) => d.id).sort(), [pDoctor.id, pOther.id].sort());
+  status(await P('GET', 'doctor/current', first.accessToken), 404);
+  status(await P('GET', 'chamber', first.accessToken), 404);
+  const stranger = await newDoctor();
+  const body = (doctorId) => ({ doctorId, refreshToken: first.refreshToken });
+  status(await call('POST', '/auth/patient/select-doctor', first.accessToken, body(stranger.id)), 404);
+  const chosen = status(await call('POST', '/auth/patient/select-doctor', first.accessToken, body(pOther.id)), 200);
+  assert.equal(chosen.user.doctorId, pOther.id);
+  status(await call('POST', '/auth/patient/refresh', null, { refreshToken: first.refreshToken }), 401);
+  const refreshed = status(await call('POST', '/auth/patient/refresh', null, { refreshToken: chosen.refreshToken }), 200);
+  assert.equal(refreshed.user.doctorId, pOther.id);
+  assert.equal(status(await P('GET', 'doctor/current', chosen.accessToken), 200).id, pOther.id);
+});
+
+await check('a patient books, sees the price and waits as pending', async () => {
+  const chambers = status(await P('GET', 'chamber', me.accessToken), 200);
+  assert.deepEqual(chambers.map((c) => c.id), [pRoom.id]);
+  const date = day(3);
+  const days = status(await P('GET', `appointment/availability?chamberId=${pRoom.id}&from=${date}&to=${date}`, me.accessToken), 200).days;
+  assert.ok(days.length >= 1);
+  const turnId = turnOn(pRoom, date);
+  const quote = status(await P('GET', `appointment/quote?chamberId=${pRoom.id}&date=${date}`, me.accessToken), 200);
+  assert.equal(quote.consultation.allowed, true);
+  const slots = status(await P('GET', `appointment/slots?turnId=${turnId}&date=${date}`, me.accessToken), 200);
+  assert.ok(slots.slots?.length ?? slots.length);
+  const made = status(await P('POST', 'appointment', me.accessToken, { chamberId: pRoom.id, turnId, date }), 201);
+  assert.equal(made.status, 'PENDING');
+  assert.equal(made.bookedByType, 'PATIENT');
+  assert.equal(made.doctor.id, pDoctor.id);
+  const mine = status(await P('GET', 'appointment', me.accessToken), 200);
+  assert.deepEqual(mine.items.map((a) => a.id), [made.id]);
+  assert.equal(status(await P('GET', `appointment/${made.id}`, me.accessToken), 200).id, made.id);
+  // The doctor sees it and confirms it.
+  const seen = status(await D('GET', `appointment/${made.id}`, pDoctor.token), 200);
+  assert.equal(seen.status, 'PENDING');
+  status(await D('PATCH', `appointment/${made.id}/status`, pDoctor.token, { status: 'CONFIRMED' }), 200);
+  me.appointment = made;
+});
+
+await check('a patient cannot choose the person, the doctor or touch others', async () => {
+  const date = day(4);
+  const turnId = turnOn(pRoom, date);
+  const other = await newPatient(pDoctor);
+  status(await P('POST', 'appointment', me.accessToken, { chamberId: pRoom.id, turnId, date, patientId: other.id }), 400);
+  status(await P('POST', 'appointment', me.accessToken, { chamberId: pRoom.id, turnId, date, doctorId: pOther.id }), 400);
+  const elsewhere = await own(pOther, 'Elsewhere', '09:00', '12:00', 9, { advanceBookingDays: 30 });
+  status(await P('POST', 'appointment', me.accessToken, { chamberId: elsewhere.id, turnId: turnOn(elsewhere, date), date }), 404);
+  status(await P('GET', `appointment/slots?turnId=${turnOn(elsewhere, date)}&date=${date}`, me.accessToken), 404);
+  const theirs = await signIn(other.mobile);
+  status(await P('GET', `appointment/${me.appointment.id}`, theirs.accessToken), 404);
+  status(await P('POST', `appointment/${me.appointment.id}/cancel`, theirs.accessToken, {}), 404);
+  assert.equal(status(await P('GET', 'appointment', theirs.accessToken), 200).items.length, 0);
+  status(await P('GET', 'appointment?patientId=1', me.accessToken), 400);
+});
+
+await check('a patient cancels their own appointment until it starts', async () => {
+  const made = me.appointment;
+  await sql('UPDATE appointment SET "appointmentDate" = $1, "slotNumber" = $2 WHERE id = $3', [day(-1), ++serial, made.id]);
+  const started = status(await D('PATCH', `appointment/${made.id}/status`, pDoctor.token, { status: 'IN_PROGRESS' }), 200);
+  assert.equal(started.status, 'IN_PROGRESS');
+  status(await P('POST', `appointment/${made.id}/cancel`, me.accessToken, { reason: 'changed my mind' }), 409);
+  const date = day(5);
+  const second = status(await P('POST', 'appointment', me.accessToken, { chamberId: pRoom.id, turnId: turnOn(pRoom, date), date }), 201);
+  const cancelled = status(await P('POST', `appointment/${second.id}/cancel`, me.accessToken, { reason: 'changed my mind' }), 200);
+  assert.equal(cancelled.status, 'CANCELLED');
+  assert.match(JSON.stringify(await sql(`SELECT "cancelReason" FROM appointment WHERE id = $1`, [second.id])), /changed my mind/);
+});
+
+await check('roles stay apart', async () => {
+  status(await P('GET', 'appointment', pDoctor.token), 403);
+  status(await D('GET', 'appointment', me.accessToken), 403);
+  status(await call('GET', '/admin/appointment', me.accessToken), 403);
+  status(await P('GET', 'appointment', null), 401);
+  assert.equal(status(await P('GET', 'patient/profile', me.accessToken), 200).mobile, myMobile);
+  const session = status(await call('GET', '/auth/patient/session', me.accessToken), 200);
+  assert.equal(session.type, 'PATIENT');
+  assert.equal(session.doctorId, pDoctor.id);
+  status(await call('POST', '/auth/patient/logout', me.accessToken, { refreshToken: me.refreshToken }), 204);
+  status(await call('POST', '/auth/patient/refresh', null, { refreshToken: me.refreshToken }), 401);
+  const rows = await sql(`SELECT action FROM audit_log WHERE "entityType" = 'Account' AND action LIKE 'auth.%' ORDER BY id DESC LIMIT 20`);
+  assert.ok(rows.some((r) => r.action === 'auth.login'));
+});
+
 // ================================================================ lists
 section('Lists and summaries');
 await check('filters and pages the list', async () => {
