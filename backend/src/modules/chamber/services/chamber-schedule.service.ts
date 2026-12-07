@@ -1,3 +1,5 @@
+import { toFeeRules } from '../utils/fee-plan';
+import { LIVE_STATUSES } from '../../appointment/utils/status-rules';
 import {
   BadRequestException,
   ConflictException,
@@ -11,13 +13,14 @@ import {
   Appointment,
   Chamber,
   ChamberDay,
+  ChamberFeeRule,
   ChamberTurn,
   District,
   Doctor,
   Hospital,
 } from '../../../database/entities';
-import { AppointmentStatus, ChamberType } from '../../../database/enums';
-import { slotCapacity } from '../../schedule/utils/slots';
+import { ChamberType } from '../../../database/enums';
+import { slotCapacity, turnList } from '../../schedule/utils/slots';
 import {
   ChamberDayDto,
   ChamberResourceDto,
@@ -158,7 +161,22 @@ export class ChamberScheduleService {
     return manager.getRepository(Appointment).count({
       where: {
         chamberId,
-        status: AppointmentStatus.SCHEDULED,
+        status: In([...LIVE_STATUSES]),
+        appointmentDate: MoreThanOrEqual(todayDhaka()),
+      },
+    });
+  }
+
+  /** Upcoming appointments holding a serial in a separate report show list. */
+  countFutureReportSerials(
+    manager: EntityManager,
+    chamberId: number,
+  ): Promise<number> {
+    return manager.getRepository(Appointment).count({
+      where: {
+        chamberId,
+        reportSerial: true,
+        status: In([...LIVE_STATUSES]),
         appointmentDate: MoreThanOrEqual(todayDhaka()),
       },
     });
@@ -200,6 +218,7 @@ export class ChamberScheduleService {
       endTime: t.endTime,
       slotDurationMinutes: t.slotDurationMinutes,
       maxPatients: t.maxPatients,
+      maxReportPatients: t.maxReportPatients,
       isActive: t.isActive,
     }));
 
@@ -250,6 +269,7 @@ export class ChamberScheduleService {
         endTime: u.turn.endTime,
         slotDurationMinutes: u.turn.slotDurationMinutes,
         maxPatients: u.turn.maxPatients,
+        maxReportPatients: u.turn.maxReportPatients,
         isActive: u.turn.isActive,
         sortOrder: u.sortOrder,
       });
@@ -264,6 +284,7 @@ export class ChamberScheduleService {
           endTime: c.turn.endTime,
           slotDurationMinutes: c.turn.slotDurationMinutes,
           maxPatients: c.turn.maxPatients,
+          maxReportPatients: c.turn.maxReportPatients ?? null,
           isActive: c.turn.isActive,
           sortOrder: c.sortOrder,
         }),
@@ -283,16 +304,20 @@ export class ChamberScheduleService {
       .createQueryBuilder('a')
       .select('a.chamberTurnId', 'turnId')
       .addSelect(
-        `COUNT(*) FILTER (WHERE a.status = :scheduled AND a.appointmentDate >= :today)`,
+        `COUNT(*) FILTER (WHERE a.status IN (:...live) AND a.appointmentDate >= :today)`,
         'scheduledCount',
       )
       .addSelect(
-        `COALESCE(MAX(a.slotNumber) FILTER (WHERE a.status = :scheduled AND a.appointmentDate >= :today), 0)`,
+        `COALESCE(MAX(a.slotNumber) FILTER (WHERE a.status IN (:...live) AND a.appointmentDate >= :today AND NOT a.reportSerial), 0)`,
         'maxSlot',
+      )
+      .addSelect(
+        `COALESCE(MAX(a.slotNumber) FILTER (WHERE a.status IN (:...live) AND a.appointmentDate >= :today AND a.reportSerial), 0)`,
+        'maxReportSlot',
       )
       .where('a.chamberId = :chamberId', { chamberId })
       .setParameters({
-        scheduled: AppointmentStatus.SCHEDULED,
+        live: LIVE_STATUSES,
         today: todayDhaka(),
       })
       .groupBy('a.chamberTurnId')
@@ -300,6 +325,7 @@ export class ChamberScheduleService {
         turnId: number;
         scheduledCount: string;
         maxSlot: string;
+        maxReportSlot: string;
       }>();
     return new Map(
       rows.map((r) => [
@@ -307,6 +333,7 @@ export class ChamberScheduleService {
         {
           scheduledCount: Number(r.scheduledCount),
           maxScheduledSlot: Number(r.maxSlot),
+          maxScheduledReportSlot: Number(r.maxReportSlot),
           hasAnyAppointment: true,
         },
       ]),
@@ -338,6 +365,9 @@ export class ChamberScheduleService {
       order: { id: 'ASC' },
     });
     if (chambers.length === 0) return [];
+    const feeRules = await m.getRepository(ChamberFeeRule).find({
+      where: { chamberId: In(chambers.map((c) => c.id)) },
+    });
     const dayRows = await m.getRepository(ChamberDay).find({
       where: { chamberId: In(chambers.map((c) => c.id)) },
     });
@@ -363,10 +393,12 @@ export class ChamberScheduleService {
                   startTime: t.startTime,
                   endTime: t.endTime,
                   maxPatients: t.maxPatients,
+                  maxReportPatients: t.maxReportPatients,
                   slotDurationMinutes: t.slotDurationMinutes,
                   isActive: t.isActive,
                   sortOrder: t.sortOrder,
                   slotCapacity: slotCapacity(t),
+                  reportSlotCapacity: slotCapacity(turnList(t, true)),
                 }))
             : [],
         };
@@ -397,7 +429,9 @@ export class ChamberScheduleService {
         address: c.address,
         addressBN: c.addressBN,
         fee: c.fee,
-        followupFee: c.followupFee,
+        chargesReportFee: c.chargesReportFee,
+        reportSerialMode: c.reportSerialMode,
+        feeRules: toFeeRules(feeRules.filter((r) => r.chamberId === c.id)),
         description: c.description,
         descriptionBN: c.descriptionBN,
         advanceBookingDays: c.advanceBookingDays,
