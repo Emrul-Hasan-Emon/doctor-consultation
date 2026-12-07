@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Brackets } from 'typeorm';
 import type { AuthActor } from '../../auth/types/auth-actor';
-import { bookableCount } from '../../appointment/utils/availability';
+import { listCounts } from '../../appointment/utils/availability';
 import {
   isValidDate,
   nowMinutesDhaka,
@@ -12,7 +12,11 @@ import { refLookup } from '../../shared/utils/id-list';
 import { escapeLike } from '../../shared/utils/like';
 import { DatabaseService } from '../../../database/database.service';
 import { Speciality } from '../../../database/entities';
-import { AppointmentStatus, DoctorStatus } from '../../../database/enums';
+import {
+  AppointmentStatus,
+  DoctorStatus,
+  ReportSerialMode,
+} from '../../../database/enums';
 import { CreateOffDateDto } from '../dtos/create-off-date.dto';
 import {
   CreatedOffDateDto,
@@ -26,7 +30,6 @@ import {
   DailyScheduleQueryDto,
   OffDateQueryDto,
 } from '../dtos/schedule-query.dto';
-import { buildSlots, slotCapacity } from '../utils/slots';
 import { ScheduleCommonService, toOffDate } from './schedule-common.service';
 
 @Injectable()
@@ -84,6 +87,7 @@ export class AdminScheduleService {
       ? await this.db.appointmentRepository
           .createQueryBuilder('a')
           .select('a.chamberTurnId', 'turnId')
+          .addSelect('a.reportSerial', 'reportSerial')
           .addSelect('array_agg(a.slotNumber)', 'slots')
           .where('a.appointmentDate = :date', { date: query.date })
           .andWhere('a.status <> :cancelled', {
@@ -91,10 +95,18 @@ export class AdminScheduleService {
           })
           .andWhere('a.chamberTurnId IN (:...turnIds)', { turnIds })
           .groupBy('a.chamberTurnId')
-          .getRawMany<{ turnId: number; slots: number[] }>()
+          .addGroupBy('a.reportSerial')
+          .getRawMany<{
+            turnId: number;
+            reportSerial: boolean;
+            slots: number[];
+          }>()
       : [];
     const booked = new Map(
-      bookedRows.map((r) => [Number(r.turnId), new Set(r.slots)]),
+      bookedRows.map((r) => [
+        `${r.turnId}|${r.reportSerial}`,
+        new Set(r.slots),
+      ]),
     );
     const today = todayDhaka();
     const nowMinutes = nowMinutesDhaka();
@@ -135,24 +147,25 @@ export class AdminScheduleService {
     const withTurns = new Set<number>();
     for (const day of days) {
       const c = day.chamber;
+      const separate = c.reportSerialMode === ReportSerialMode.SEPARATE;
       const turns = day.turns.map((t) => {
-        const capacity = slotCapacity(t);
-        const taken = booked.get(t.id) ?? new Set<number>();
+        const counts = (reportSerial: boolean) =>
+          listCounts(
+            t,
+            reportSerial,
+            booked.get(`${t.id}|${reportSerial}`),
+            query.date,
+            today,
+            nowMinutes,
+          );
         return {
           turnId: t.id,
           startTime: t.startTime,
           endTime: t.endTime,
           fee: c.fee,
           slotDurationMinutes: t.slotDurationMinutes,
-          capacity,
-          booked: taken.size,
-          remaining: bookableCount(
-            buildSlots(t),
-            taken,
-            query.date,
-            today,
-            nowMinutes,
-          ),
+          ...counts(false),
+          report: separate ? counts(true) : null,
         };
       });
       if (turns.length > 0) withTurns.add(c.doctorId);
