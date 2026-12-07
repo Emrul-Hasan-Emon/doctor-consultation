@@ -98,6 +98,8 @@ Overall: 78 / 112 tasks (70%). Backend admin API and the whole admin portal are 
 - [x] 4.7 Concurrency test: 10 parallel bookings of the last slot, one wins
 - [x] 4.8 Asia/Dhaka boundary tests (midnight, `nowMinutesDhaka`)
 - [x] 4.9 Reschedule from the admin and doctor portals
+- [x] 4.10 Pending, confirmed, in progress, on hold and no show statuses (`docs/booking/appointment-statuses.md`)
+- [x] 4.11 Chamber fee plans, report shows and separate report serials (`docs/booking/fee-plans.md`)
 
 
 ## Phase 5: Prescription (91%)
