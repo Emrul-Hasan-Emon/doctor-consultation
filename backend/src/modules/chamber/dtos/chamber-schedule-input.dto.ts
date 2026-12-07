@@ -36,6 +36,19 @@ export class ChamberTurnInputDto {
   maxPatients: number;
 
   @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    minimum: 0,
+    description:
+      'Places in the separate report show list. null: as many as maxPatients; 0: none. Left out: unchanged',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(1000)
+  maxReportPatients?: number | null;
+
+  @ApiPropertyOptional({
     description: "Defaults to the doctor's consultationDurationMinutes",
   })
   @IsOptional()
