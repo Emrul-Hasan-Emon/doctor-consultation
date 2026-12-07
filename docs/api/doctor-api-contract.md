@@ -57,10 +57,10 @@ Name, mobile, email, BMDC code, specialities, degrees, hospitals, status and com
 | `patients` | active patients linked to the doctor |
 | `chambers` | active chambers, online included |
 | `completedTotal` | all completed appointments |
-| `today` | `{ total, scheduled, completed, cancelled, noShow }` |
-| `next7Days` | scheduled from tomorrow to +7 days |
+| `today` | `{ total, pending, confirmed, inProgress, onHold, completed, cancelled, noShow }` |
+| `next7Days` | pending or confirmed from tomorrow to +7 days |
 | `appointments` | today's appointments in time order |
-| `upcoming` | the next five scheduled after today |
+| `upcoming` | the next five pending or confirmed after today |
 
 Dates are Asia/Dhaka calendar dates.
 
@@ -75,11 +75,13 @@ No route takes a `doctorId` (sending one is a 400). Another doctor's appointment
 | `GET :id` | detail with status log |
 | `POST /` | `{ patientId, chamberId, turnId, date, slotNumber? }`; the patient must be on the doctor's list |
 | `POST :id/cancel` | `{ reason? }` |
-| `PATCH :id/status` | `{ status: "COMPLETED" | "NO_SHOW" }` |
+| `PATCH :id/status` | `{ status: "CONFIRMED" | "IN_PROGRESS" | "ON_HOLD" | "COMPLETED" | "NO_SHOW" }`, see [appointment statuses](../booking/appointment-statuses.md) |
 
 Booking, capacity, off-date and status rules are the same code as admin. A doctor who is not approved cannot book.
 
-Rescheduling: `GET slots?turnId&date` lists the serials of an own turn, and `POST :id/reschedule { chamberId, turnId, date, slotNumber?, reason? }` moves a scheduled appointment, as in the [admin API](admin-api-contract.md). Staff may do both.
+Fees: `GET quote?patientId&chamberId&date` and `visitKind` on booking work as in the [admin API](admin-api-contract.md), for own chambers and linked patients only. See [fee plans](../booking/fee-plans.md).
+
+Rescheduling: `GET slots?turnId&date&visitKind` lists the serials of an own turn (see [separate report show serials](../booking/fee-plans.md)), `GET :id/reschedule-quote?chamberId&date` gives the fee after such a move, and `POST :id/reschedule { chamberId, turnId, date, slotNumber?, reason? }` moves an appointment that has not started, as in the [admin API](admin-api-contract.md). Staff may do both.
 
 ## Patients `/api/doctor/patient`
 
