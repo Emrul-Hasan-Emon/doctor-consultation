@@ -1,5 +1,6 @@
 import {
   addDays,
+  addMonths,
   isValidDate,
   nowMinutesDhaka,
   todayDhaka,
@@ -15,6 +16,12 @@ describe('date utils', () => {
   });
   it('adds days across month ends', () => {
     expect(addDays('2026-10-31', 1)).toBe('2026-11-01');
+  });
+  it('adds months, stopping at the end of a shorter month', () => {
+    expect(addMonths('2026-03-01', 1)).toBe('2026-04-01');
+    expect(addMonths('2026-01-31', 1)).toBe('2026-02-28');
+    expect(addMonths('2028-01-31', 1)).toBe('2028-02-29');
+    expect(addMonths('2026-11-30', 3)).toBe('2027-02-28');
   });
   it('validates calendar dates', () => {
     expect(isValidDate('2026-02-30')).toBe(false);
