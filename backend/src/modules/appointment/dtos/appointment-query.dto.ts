@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsEnum, IsInt, IsOptional, Matches, Min } from 'class-validator';
 import { PaginationQueryDto } from '../../shared/dto/pagination-query.dto';
-import { AppointmentStatus } from '../../../database/enums';
+import { AppointmentStatus, VisitKind } from '../../../database/enums';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DATE_MSG = 'must be a date in YYYY-MM-DD format';
@@ -75,7 +75,54 @@ export class AvailabilityQueryDto {
   to: string;
 }
 
+export class FeeQuoteQueryDto {
+  @ApiProperty()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  patientId: number;
+
+  @ApiProperty()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  chamberId: number;
+
+  @ApiProperty({ example: '2026-10-08' })
+  @Matches(DATE_RE, { message: `date ${DATE_MSG}` })
+  date: string;
+}
+
+export class AdminFeeQuoteQueryDto extends FeeQuoteQueryDto {
+  @ApiProperty()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  doctorId: number;
+}
+
+export class MoveQuoteQueryDto {
+  @ApiProperty({ description: 'The chamber it would move to' })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  chamberId: number;
+
+  @ApiProperty({ example: '2026-10-08' })
+  @Matches(DATE_RE, { message: `date ${DATE_MSG}` })
+  date: string;
+}
+
 export class SlotsQueryDto {
+  @ApiPropertyOptional({
+    enum: VisitKind,
+    description:
+      'REPORT shows the separate report show list, where the chamber has one',
+  })
+  @IsOptional()
+  @IsEnum(VisitKind)
+  visitKind?: VisitKind;
+
   @ApiProperty()
   @Type(() => Number)
   @IsInt()
