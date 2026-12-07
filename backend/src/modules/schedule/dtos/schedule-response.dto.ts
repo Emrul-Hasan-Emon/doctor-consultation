@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { ListCountsDto } from '../../appointment/dtos/appointment-response.dto';
 import { ChamberType } from '../../../database/enums';
 import { ChamberRefDto } from '../../chamber/dtos/chamber-ref.dto';
 import { ChamberResourceDto } from '../../chamber/dtos/chamber-response.dto';
@@ -44,6 +45,8 @@ export class DailyTurnDto {
   @ApiProperty() capacity: number;
   @ApiProperty() booked: number;
   @ApiProperty() remaining: number;
+  @ApiProperty({ type: ListCountsDto, nullable: true })
+  report: ListCountsDto | null;
 }
 
 export class DailyChamberDto {
