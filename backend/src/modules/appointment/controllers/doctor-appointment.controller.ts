@@ -1,3 +1,7 @@
+import { AppointmentQuoteDto } from '../dtos/appointment-response.dto';
+import { FeeQuoteQueryDto } from '../dtos/appointment-query.dto';
+import { MoveQuoteQueryDto } from '../dtos/appointment-query.dto';
+import { MoveQuoteDto } from '../dtos/appointment-response.dto';
 import {
   Body,
   Controller,
@@ -84,6 +88,15 @@ export class DoctorAppointmentController {
     return this.service.getSlots(own(actor), query);
   }
 
+  @Get('quote')
+  @ApiOperation({
+    summary: 'Fee of a consultation and a report show on a date',
+  })
+  @ApiOkResponse({ type: AppointmentQuoteDto })
+  quote(@Actor() actor: AuthActor, @Query() query: FeeQuoteQueryDto) {
+    return this.service.quote(own(actor), query);
+  }
+
   @Get(':id')
   @ApiOkResponse({ type: AppointmentDetailDto })
   get(@Actor() actor: AuthActor, @Param('id', ParseIntPipe) id: number) {
@@ -95,6 +108,17 @@ export class DoctorAppointmentController {
   @ApiCreatedResponse({ type: AppointmentDetailDto })
   book(@Actor() actor: AuthActor, @Body() dto: DoctorBookAppointmentDto) {
     return this.service.book(actor, own(actor), dto);
+  }
+
+  @Get(':id/reschedule-quote')
+  @ApiOperation({ summary: 'The fee a move to a chamber and date would give' })
+  @ApiOkResponse({ type: MoveQuoteDto })
+  rescheduleQuote(
+    @Actor() actor: AuthActor,
+    @Param('id', ParseIntPipe) id: number,
+    @Query() query: MoveQuoteQueryDto,
+  ) {
+    return this.service.rescheduleQuote(own(actor), id, query);
   }
 
   @Post(':id/reschedule')
