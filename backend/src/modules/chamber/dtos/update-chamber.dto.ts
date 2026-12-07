@@ -1,5 +1,8 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsEnum,
   IsInt,
@@ -8,8 +11,10 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
-import { ChamberType } from '../../../database/enums';
+import { ChamberType, ReportSerialMode } from '../../../database/enums';
+import { FeeRuleDto } from './fee-rule.dto';
 
 /** Basic info only. The schedule changes through PUT /:id/schedule. Send null to clear a nullable field. */
 export class UpdateChamberDto {
@@ -82,12 +87,28 @@ export class UpdateChamberDto {
   @Max(1_000_000)
   fee?: number;
 
-  @ApiPropertyOptional({ minimum: 0 })
+  @ApiPropertyOptional({
+    description: 'Off: a report show is free. On: its fee comes from feeRules.',
+  })
   @IsOptional()
-  @IsInt()
-  @Min(0)
-  @Max(1_000_000)
-  followupFee?: number;
+  @IsBoolean()
+  chargesReportFee?: boolean;
+
+  @ApiPropertyOptional({ enum: ReportSerialMode })
+  @IsOptional()
+  @IsEnum(ReportSerialMode)
+  reportSerialMode?: ReportSerialMode;
+
+  @ApiPropertyOptional({
+    type: [FeeRuleDto],
+    description: 'Replaces every fee time frame. Leave out to keep them.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(30)
+  @ValidateNested({ each: true })
+  @Type(() => FeeRuleDto)
+  feeRules?: FeeRuleDto[];
 
   @ApiPropertyOptional({ minimum: 1, maximum: 365 })
   @IsOptional()

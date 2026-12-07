@@ -13,8 +13,9 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { ChamberType } from '../../../database/enums';
+import { ChamberType, ReportSerialMode } from '../../../database/enums';
 import { ChamberDayInputDto } from './chamber-schedule-input.dto';
+import { FeeRuleDto } from './fee-rule.dto';
 
 export class CreateChamberDto {
   @ApiProperty()
@@ -62,12 +63,28 @@ export class CreateChamberDto {
   @Max(1_000_000)
   fee?: number;
 
-  @ApiPropertyOptional({ minimum: 0 })
+  @ApiPropertyOptional({
+    description: 'Off: a report show is free. On: its fee comes from feeRules.',
+  })
   @IsOptional()
-  @IsInt()
-  @Min(0)
-  @Max(1_000_000)
-  followupFee?: number;
+  @IsBoolean()
+  chargesReportFee?: boolean;
+
+  @ApiPropertyOptional({ enum: ReportSerialMode })
+  @IsOptional()
+  @IsEnum(ReportSerialMode)
+  reportSerialMode?: ReportSerialMode;
+
+  @ApiPropertyOptional({
+    type: [FeeRuleDto],
+    description: 'Replaces every fee time frame. Leave out to keep them.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(30)
+  @ValidateNested({ each: true })
+  @Type(() => FeeRuleDto)
+  feeRules?: FeeRuleDto[];
 
   @ApiPropertyOptional()
   @IsOptional()
