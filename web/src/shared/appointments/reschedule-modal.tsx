@@ -2,6 +2,12 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  listOf,
+  serialText,
+  type TurnCounts,
+} from "@/shared/appointments/visit";
+import type { VisitKind } from "@/shared/chamber/fee-rules";
 import { FormError } from "@/shared/forms/form-error";
 import { errorMessage, type Api } from "@/shared/lib/api";
 import { cn } from "@/shared/lib/cn";
@@ -24,7 +30,6 @@ const DAYS_SHOWN = 30;
 export interface RescheduleChamber {
   id: number;
   label: string;
-  fee: number;
 }
 
 /** The appointment being moved, as either portal's detail route returns it. */
@@ -32,6 +37,8 @@ export interface MovableAppointment {
   id: number;
   appointmentDate: string;
   slotNumber: number;
+  reportSerial: boolean;
+  visitKind: VisitKind;
   slotStartTime: string;
   fee: number;
   chamber: { id: number };
@@ -42,13 +49,11 @@ interface Day {
   date: string;
   weekday: number;
   isOpen: boolean;
-  turns: {
+  turns: (TurnCounts & {
     turnId: number;
     startTime: string;
     endTime: string;
-    capacity: number;
-    remaining: number;
-  }[];
+  })[];
 }
 
 interface Slot {
@@ -106,6 +111,8 @@ export function RescheduleModal({
     queryFn: loadChambers,
   });
   const chamber = chambers.data?.find((c) => c.id === chamberId);
+  const { visitKind } = appointment;
+  const free = (t: Day["turns"][number]) => listOf(t, visitKind).remaining > 0;
 
   const availability = useQuery({
     queryKey: ["availability", "reschedule", portal, doctorId, chamberId],
@@ -118,22 +125,35 @@ export function RescheduleModal({
     enabled: !!chamber,
   });
   const openDays = availability.data?.days.filter(
-    (d) => d.isOpen && d.turns.some((t) => t.remaining > 0),
+    (d) => d.isOpen && d.turns.some(free),
   );
   const day = openDays?.find((d) => d.date === date);
-  const turn = day?.turns.find((t) => t.turnId === turnId && t.remaining > 0);
+  const turn = day?.turns.find((t) => t.turnId === turnId && free(t));
 
   const slots = useQuery({
-    queryKey: ["appointment-slots", portal, turn?.turnId, date],
+    queryKey: ["appointment-slots", portal, turn?.turnId, date, visitKind],
     queryFn: () =>
       api<{ slots: Slot[] }>(`${portal}/appointment/slots`, {
-        query: { turnId: turn?.turnId, date },
+        query: { turnId: turn?.turnId, date, visitKind },
       }),
     enabled: !!turn && !!date,
   });
   // The appointment's own serial shows as booked, so it is never offered.
-  const free = slots.data?.slots.filter((s) => s.status === "FREE") ?? [];
-  const slot = free.find((s) => s.slotNumber === picked) ?? free[0];
+  const serials = slots.data?.slots.filter((s) => s.status === "FREE") ?? [];
+  const slot = serials.find((s) => s.slotNumber === picked) ?? serials[0];
+
+  // The server works out the new fee exactly as the move will.
+  const quote = useQuery({
+    queryKey: ["fee-quote", portal, "move", appointment.id, chamberId, date],
+    queryFn: () =>
+      api<{ allowed: boolean; fee: number | null; reason: string | null }>(
+        `${portal}/appointment/${appointment.id}/reschedule-quote`,
+        { query: { chamberId, date } },
+      ),
+    enabled: !!chamber && !!date,
+    staleTime: 0,
+  });
+  const price = date ? quote.data : undefined;
 
   const move = useMutation({
     mutationFn: () =>
@@ -154,21 +174,19 @@ export function RescheduleModal({
     // Someone else may have taken the place: show what is left now.
     onError: () =>
       Promise.all(
-        ["availability", "appointment-slots"].map((key) =>
+        ["availability", "appointment-slots", "fee-quote"].map((key) =>
           queryClient.invalidateQueries({ queryKey: [key] }),
         ),
       ),
   });
-
-  const newFee = chamber && chamber.id !== appointment.chamber.id;
 
   return (
     <Modal open title="Reschedule appointment" onClose={onClose} size="lg">
       <div className="space-y-5">
         <p className="text-sm text-zinc-600">
           Now: {formatDate(appointment.appointmentDate)} at{" "}
-          {formatTime(appointment.slotStartTime)}, serial{" "}
-          {appointment.slotNumber}.
+          {formatTime(appointment.slotStartTime)}, {serialText(appointment)}.
+          {visitKind === "REPORT" && " This is a report show."}
         </p>
 
         <Field label="Chamber">
@@ -189,9 +207,17 @@ export function RescheduleModal({
             ))}
           </Select>
         </Field>
-        {(chambers.error || availability.error || slots.error) && (
+        {(chambers.error ||
+          availability.error ||
+          slots.error ||
+          quote.error) && (
           <p role="alert" className="text-sm text-red-600">
-            {errorMessage(chambers.error || availability.error || slots.error)}
+            {errorMessage(
+              chambers.error ||
+                availability.error ||
+                slots.error ||
+                quote.error,
+            )}
           </p>
         )}
 
@@ -213,7 +239,7 @@ export function RescheduleModal({
                   className={choice(d.date === date)}
                   onClick={() => {
                     setDate(d.date);
-                    const open = d.turns.filter((t) => t.remaining > 0);
+                    const open = d.turns.filter(free);
                     setTurnId(open.length === 1 ? open[0].turnId : null);
                     setSlot(null);
                   }}
@@ -238,7 +264,7 @@ export function RescheduleModal({
                 <button
                   key={t.turnId}
                   type="button"
-                  disabled={t.remaining === 0}
+                  disabled={!free(t)}
                   aria-pressed={t.turnId === turnId}
                   className={cn(
                     choice(t.turnId === turnId),
@@ -253,7 +279,11 @@ export function RescheduleModal({
                     {formatTime(t.startTime)} to {formatTime(t.endTime)}
                   </span>
                   <span className="block text-xs text-zinc-500">
-                    {t.remaining} of {t.capacity} free
+                    {listOf(t, visitKind).remaining} of{" "}
+                    {listOf(t, visitKind).capacity}{" "}
+                    {visitKind === "REPORT" && t.report
+                      ? "report serials free"
+                      : "free"}
                   </span>
                 </button>
               ))}
@@ -265,12 +295,18 @@ export function RescheduleModal({
           (slots.isLoading ? (
             <Spinner />
           ) : slot ? (
-            <Field label="Serial">
+            <Field
+              label={
+                visitKind === "REPORT" && turn.report
+                  ? "Report serial"
+                  : "Serial"
+              }
+            >
               <Select
                 value={slot.slotNumber}
                 onChange={(e) => setSlot(Number(e.target.value))}
               >
-                {free.map((s) => (
+                {serials.map((s) => (
                   <option key={s.slotNumber} value={s.slotNumber}>
                     {s.slotNumber}, {formatTime(s.startTime)}
                   </option>
@@ -290,19 +326,29 @@ export function RescheduleModal({
             onChange={(e) => setReason(e.target.value)}
           />
         </Field>
-        {newFee && (
-          <p className="text-sm text-amber-700">
-            This is another chamber: the fee changes from{" "}
-            {formatMoney(appointment.fee)} to {formatMoney(chamber.fee)}.
+        {price && !price.allowed && (
+          <p role="alert" className="text-sm text-amber-700">
+            {price.reason}
           </p>
         )}
+        {price?.allowed &&
+          (price.fee === appointment.fee ? (
+            <p className="text-sm text-zinc-600">
+              The fee stays {formatMoney(appointment.fee)}.
+            </p>
+          ) : (
+            <p className="text-sm text-amber-700">
+              The fee changes from {formatMoney(appointment.fee)} to{" "}
+              {formatMoney(price.fee ?? 0)}.
+            </p>
+          ))}
         <FormError error={move.error} />
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
             Keep the time
           </Button>
           <Button
-            disabled={!turn || !slot}
+            disabled={!turn || !slot || !price?.allowed}
             loading={move.isPending}
             onClick={() => move.mutate()}
           >
