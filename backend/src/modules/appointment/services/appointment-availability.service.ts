@@ -12,14 +12,18 @@ import {
   weekdayOf,
 } from '../../shared/utils/date';
 import { DatabaseService } from '../../../database/database.service';
-import { ChamberTurn } from '../../../database/entities';
-import { AppointmentStatus } from '../../../database/enums';
+import { Chamber, ChamberTurn } from '../../../database/entities';
+import {
+  AppointmentStatus,
+  ReportSerialMode,
+  VisitKind,
+} from '../../../database/enums';
 import {
   buildSlots,
-  slotCapacity,
   toTime,
   toMinutes,
   TurnInput,
+  turnList,
 } from '../../schedule/utils/slots';
 import {
   AvailabilityDayDto,
@@ -29,8 +33,8 @@ import {
 } from '../dtos/appointment-response.dto';
 import { isBookable } from '../../doctor/utils/doctor-status';
 import {
-  bookableCount,
   buildSlotViews,
+  listCounts,
   resolveClosedReason,
 } from '../utils/availability';
 
@@ -39,13 +43,18 @@ const MAX_RANGE_DAYS = 31;
 export function turnToInput(
   t: Pick<
     ChamberTurn,
-    'startTime' | 'endTime' | 'maxPatients' | 'slotDurationMinutes'
+    | 'startTime'
+    | 'endTime'
+    | 'maxPatients'
+    | 'maxReportPatients'
+    | 'slotDurationMinutes'
   >,
 ): TurnInput {
   return {
     startTime: t.startTime,
     endTime: t.endTime,
     maxPatients: t.maxPatients,
+    maxReportPatients: t.maxReportPatients,
     slotDurationMinutes: t.slotDurationMinutes,
   };
 }
@@ -53,6 +62,17 @@ export function turnToInput(
 /** Postgres returns HH:mm:ss; normalizes any HH:mm to HH:mm:ss. */
 export function normTime(value: string): string {
   return toTime(toMinutes(value));
+}
+
+/** A report show takes its serial from the separate list, where there is one. */
+export function usesReportList(
+  chamber: Pick<Chamber, 'reportSerialMode'>,
+  visitKind: VisitKind | undefined,
+): boolean {
+  return (
+    visitKind === VisitKind.REPORT &&
+    chamber.reportSerialMode === ReportSerialMode.SEPARATE
+  );
 }
 
 export interface AvailabilityInput {
@@ -107,6 +127,7 @@ export class AppointmentAvailabilityService {
         .createQueryBuilder('a')
         .select('a.chamberTurnId', 'turnId')
         .addSelect('CAST(a.appointmentDate AS text)', 'date')
+        .addSelect('a.reportSerial', 'reportSerial')
         .addSelect('array_agg(a.slotNumber)', 'slots')
         .where('a.chamberId = :chamberId', { chamberId })
         .andWhere('a.appointmentDate BETWEEN :from AND :to', { from, to })
@@ -115,14 +136,24 @@ export class AppointmentAvailabilityService {
         })
         .groupBy('a.chamberTurnId')
         .addGroupBy('a.appointmentDate')
-        .getRawMany<{ turnId: number; date: string; slots: number[] }>(),
+        .addGroupBy('a.reportSerial')
+        .getRawMany<{
+          turnId: number;
+          date: string;
+          reportSerial: boolean;
+          slots: number[];
+        }>(),
     ]);
 
     const daysByWeekday = new Map(chamberDays.map((d) => [d.weekday, d]));
     const offSet = new Set(offDates.map((o) => o.date));
     const booked = new Map(
-      bookedRows.map((r) => [`${r.turnId}|${r.date}`, new Set(r.slots)]),
+      bookedRows.map((r) => [
+        `${r.turnId}|${r.date}|${r.reportSerial}`,
+        new Set(r.slots),
+      ]),
     );
+    const separate = chamber.reportSerialMode === ReportSerialMode.SEPARATE;
     const today = todayDhaka(now);
     const nowMinutes = nowMinutesDhaka(now);
 
@@ -144,24 +175,23 @@ export class AppointmentAvailabilityService {
       const turns: AvailabilityTurnDto[] = day?.isOff
         ? []
         : activeTurns.map((t) => {
-            const capacity = slotCapacity(turnToInput(t));
-            const taken = booked.get(`${t.id}|${date}`) ?? new Set<number>();
-            const remaining = bookableCount(
-              buildSlots(turnToInput(t)),
-              taken,
-              date,
-              today,
-              nowMinutes,
-            );
+            const counts = (reportSerial: boolean) =>
+              listCounts(
+                turnToInput(t),
+                reportSerial,
+                booked.get(`${t.id}|${date}|${reportSerial}`),
+                date,
+                today,
+                nowMinutes,
+              );
             return {
               turnId: t.id,
               startTime: normTime(t.startTime),
               endTime: normTime(t.endTime),
               fee: chamber.fee,
               slotDurationMinutes: t.slotDurationMinutes,
-              capacity,
-              booked: taken.size,
-              remaining,
+              ...counts(false),
+              report: separate ? counts(true) : null,
             };
           });
       return {
@@ -178,7 +208,11 @@ export class AppointmentAvailabilityService {
   async slots(
     turnId: number,
     date: string,
-    opts: { restrictToDoctorId?: number; now?: Date } = {},
+    opts: {
+      visitKind?: VisitKind;
+      restrictToDoctorId?: number;
+      now?: Date;
+    } = {},
   ): Promise<SlotsDto> {
     if (!isValidDate(date)) throw new BadRequestException('Invalid date');
     const now = opts.now ?? new Date();
@@ -200,6 +234,7 @@ export class AppointmentAvailabilityService {
       throw new BadRequestException('Turn does not run on that weekday');
     }
 
+    const reportSerial = usesReportList(chamber, opts.visitKind);
     const [doctor, off, appointments] = await Promise.all([
       this.db.doctorRepository.findOne({
         select: { id: true, isActive: true, status: true },
@@ -218,6 +253,7 @@ export class AppointmentAvailabilityService {
         where: {
           chamberTurnId: turnId,
           appointmentDate: date,
+          reportSerial,
           status: Not(AppointmentStatus.CANCELLED),
         },
       }),
@@ -234,7 +270,7 @@ export class AppointmentAvailabilityService {
       activeTurnCount: turn.isActive ? 1 : 0,
     });
     const views = buildSlotViews(
-      buildSlots(turnToInput(turn)),
+      buildSlots(turnList(turnToInput(turn), reportSerial)),
       appointments.map((a) => ({
         slotNumber: a.slotNumber,
         appointment: {
@@ -252,6 +288,6 @@ export class AppointmentAvailabilityService {
         closed: reason !== null && reason !== 'PAST',
       },
     );
-    return { turnId, date, slots: views };
+    return { turnId, date, reportSerial, slots: views };
   }
 }
