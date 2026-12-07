@@ -90,7 +90,11 @@ const columns: Column<AppointmentListItem>[] = [
     header: "Category",
     cell: (a) => (
       <Badge tone={a.category === "NEW" ? "teal" : "blue"}>
-        {a.category === "NEW" ? "New" : "Follow-up"}
+        {a.visitKind === "REPORT"
+          ? "Report show"
+          : a.category === "NEW"
+            ? "New"
+            : "Follow-up"}
       </Badge>
     ),
   },

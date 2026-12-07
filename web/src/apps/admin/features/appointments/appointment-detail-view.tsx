@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { VISIT_LABEL } from "@/shared/appointments/visit";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -18,6 +19,12 @@ import { ConfirmDialog, Modal } from "@/shared/ui/modal";
 import { PageHeader } from "@/shared/ui/page-header";
 import { Spinner } from "@/shared/ui/spinner";
 import { useToast } from "@/shared/ui/toast";
+import {
+  CHANGE_DONE,
+  isOngoing,
+  isOpen,
+  type ChangeableStatus,
+} from "@/shared/appointments/status";
 import { FormError } from "@/shared/forms/form-error";
 import { api, errorMessage } from "@/apps/admin/lib/api";
 import {
@@ -53,7 +60,6 @@ const rescheduleChambers = async (doctorId: number) =>
   ).items.map((c) => ({
     id: c.id,
     label: `${chamberLabel(c)} (${formatMoney(c.fee)})`,
-    fee: c.fee,
   }));
 
 const cancelSchema = z.object({
@@ -148,15 +154,13 @@ export function AppointmentDetailView({ id }: { id: number }) {
   });
 
   const statusMutation = useMutation({
-    mutationFn: (status: "COMPLETED" | "NO_SHOW") =>
+    mutationFn: (status: ChangeableStatus) =>
       api(`admin/appointment/${id}/status`, {
         method: "PATCH",
         body: { status },
       }),
     onSuccess: async (_r, status) => {
-      toast.success(
-        status === "COMPLETED" ? "Marked as completed" : "Marked as no-show",
-      );
+      toast.success(CHANGE_DONE[status]);
       setConfirm(null);
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["appointment", id] }),
@@ -186,7 +190,9 @@ export function AppointmentDetailView({ id }: { id: number }) {
     );
 
   const a = data;
-  const scheduled = a.status === "SCHEDULED";
+  const open = isOpen(a.status);
+  const ongoing = isOngoing(a.status);
+  const busy = statusMutation.isPending;
   // The API refuses both before the appointment date.
   const upcoming = a.appointmentDate > todayDhaka();
 
@@ -199,21 +205,57 @@ export function AppointmentDetailView({ id }: { id: number }) {
         actions={
           <>
             <StatusBadge status={a.status} />
-            {scheduled && (
+            {a.status === "PENDING" && (
+              <Button
+                loading={busy}
+                onClick={() => statusMutation.mutate("CONFIRMED")}
+              >
+                Confirm
+              </Button>
+            )}
+            {a.status === "CONFIRMED" && (
+              <Button
+                disabled={upcoming}
+                loading={busy}
+                onClick={() => statusMutation.mutate("IN_PROGRESS")}
+              >
+                Start consultation
+              </Button>
+            )}
+            {a.status === "IN_PROGRESS" && (
+              <Button
+                variant="secondary"
+                loading={busy}
+                onClick={() => statusMutation.mutate("ON_HOLD")}
+              >
+                Put on hold
+              </Button>
+            )}
+            {a.status === "ON_HOLD" && (
+              <Button
+                variant="secondary"
+                loading={busy}
+                onClick={() => statusMutation.mutate("IN_PROGRESS")}
+              >
+                Resume
+              </Button>
+            )}
+            {ongoing && (
+              <Button onClick={() => setConfirm("COMPLETED")}>
+                Mark completed
+              </Button>
+            )}
+            {a.status === "CONFIRMED" && (
+              <Button
+                variant="secondary"
+                disabled={upcoming}
+                onClick={() => setConfirm("NO_SHOW")}
+              >
+                Mark no-show
+              </Button>
+            )}
+            {open && (
               <>
-                <Button
-                  disabled={upcoming}
-                  onClick={() => setConfirm("COMPLETED")}
-                >
-                  Mark completed
-                </Button>
-                <Button
-                  variant="secondary"
-                  disabled={upcoming}
-                  onClick={() => setConfirm("NO_SHOW")}
-                >
-                  Mark no-show
-                </Button>
                 <Button variant="secondary" onClick={() => setMoveOpen(true)}>
                   Reschedule
                 </Button>
@@ -264,7 +306,11 @@ export function AppointmentDetailView({ id }: { id: number }) {
                   ),
                 },
                 { label: "Booked by", value: ACTOR[a.bookedByType] },
-                { label: "Slot number", value: `#${a.slotNumber}` },
+                { label: "Visit type", value: VISIT_LABEL[a.visitKind] },
+                {
+                  label: a.reportSerial ? "Report serial" : "Slot number",
+                  value: `#${a.slotNumber}`,
+                },
                 { label: "Booked on", value: formatDateTime(a.createdAt) },
                 {
                   label: "Completed on",
