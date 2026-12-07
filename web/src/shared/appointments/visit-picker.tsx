@@ -1,0 +1,117 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import type { VisitKind } from "@/shared/chamber/fee-rules";
+import { errorMessage, type Api } from "@/shared/lib/api";
+import { cn } from "@/shared/lib/cn";
+import { formatDate, todayDhaka } from "@/shared/lib/format";
+import {
+  feeReason,
+  feeText,
+  quoteOf,
+  VISIT_LABEL,
+  type AppointmentQuote,
+} from "./visit";
+
+export interface QuoteArgs {
+  /** The portal's own API client. */
+  api: Api;
+  portal: "admin" | "doctor";
+  /** Only the admin names the doctor; the doctor portal's token does. */
+  doctorId?: number;
+  patientId: number | undefined;
+  chamberId: number | undefined;
+  date: string;
+}
+
+/** What each type of visit costs this patient in this chamber on a date. */
+export function useVisitQuote({
+  api,
+  portal,
+  doctorId,
+  patientId,
+  chamberId,
+  date,
+}: QuoteArgs) {
+  return useQuery({
+    queryKey: ["fee-quote", portal, doctorId, patientId, chamberId, date],
+    queryFn: () =>
+      api<AppointmentQuote>(`${portal}/appointment/quote`, {
+        query: { doctorId, patientId, chamberId, date },
+      }),
+    enabled: !!patientId && !!chamberId,
+    // A consultation completed elsewhere changes the price.
+    staleTime: 0,
+  });
+}
+
+interface Props extends Omit<QuoteArgs, "date"> {
+  /** The chosen date; prices are those of today until there is one. */
+  date: string | null;
+  value: VisitKind | null;
+  onChange: (kind: VisitKind) => void;
+}
+
+/** Asks which type of visit this is, showing what each would cost. */
+export function VisitPicker({ date, value, onChange, ...args }: Props) {
+  const today = todayDhaka();
+  const now = useVisitQuote({ ...args, date: today });
+  const then = useVisitQuote({ ...args, date: date ?? today });
+  const last = then.data?.lastConsultation;
+  return (
+    <div className="flex flex-col gap-2">
+      <div
+        role="radiogroup"
+        aria-label="Type of visit"
+        className="grid gap-3 sm:grid-cols-2"
+      >
+        {(["CONSULTATION", "REPORT"] as const).map((kind) => {
+          const quote = then.data && quoteOf(then.data, kind);
+          // Not possible today means not possible on any later date either.
+          const never = !!now.data && !quoteOf(now.data, kind).allowed;
+          const selected = value === kind;
+          return (
+            <button
+              key={kind}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              disabled={never}
+              onClick={() => onChange(kind)}
+              className={cn(
+                "rounded-lg border p-4 text-left text-sm transition-colors",
+                selected
+                  ? "border-teal-600 bg-teal-50 ring-1 ring-teal-600"
+                  : "border-zinc-200 hover:border-teal-600/40",
+                "disabled:cursor-not-allowed disabled:bg-zinc-50 disabled:text-zinc-400",
+              )}
+            >
+              <span className="flex justify-between gap-3 font-semibold">
+                <span>{VISIT_LABEL[kind]}</span>
+                {quote && <span>{feeText(quote)}</span>}
+              </span>
+              {quote && (
+                <span className="mt-1 block text-xs text-zinc-500">
+                  {feeReason(quote, kind)}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {then.error ? (
+        <p role="alert" className="text-sm text-red-600">
+          {errorMessage(then.error)}
+        </p>
+      ) : (
+        <p className="text-xs text-zinc-500">
+          {!args.patientId
+            ? "Select a patient to see the fees."
+            : then.data
+              ? `${last ? `Last completed consultation here: ${formatDate(last.date)}.` : "No completed consultation here yet."} Fees for ${date ? formatDate(date) : "today"}.`
+              : "Loading fees..."}
+        </p>
+      )}
+    </div>
+  );
+}
