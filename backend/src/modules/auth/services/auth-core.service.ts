@@ -10,6 +10,7 @@ import { IsNull, MoreThan } from 'typeorm';
 import { DatabaseService } from '../../../database/database.service';
 import { UserAccount } from '../../../database/entities';
 import { UserType } from '../../../database/enums';
+import { AuditService } from '../../shared/audit/audit.service';
 import { canSignIn } from '../../doctor/utils/doctor-status';
 import type { AuthActor, JwtPayload } from '../types/auth-actor';
 import { tryNormalizeMobile } from '../../shared/utils/mobile';
@@ -34,6 +35,7 @@ export class AuthCoreService {
     private readonly db: DatabaseService,
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
+    private readonly audit: AuditService,
   ) {}
 
   async login(
@@ -57,7 +59,9 @@ export class AuthCoreService {
       !!account.passwordHash &&
       (await verifyPassword(password, account.passwordHash));
     if (!ok) {
-      await this.recordFailure(account);
+      const locked = await this.recordFailure(account);
+      await this.record(account, 'auth.login_failed', device);
+      if (locked) await this.record(account, 'auth.locked', device);
       throw new UnauthorizedException('Invalid credentials');
     }
     if (!account.isActive) {
@@ -69,7 +73,9 @@ export class AuthCoreService {
       lastLoginAt: new Date(),
     });
     const profile = await this.resolveProfile(account);
-    return this.issue(account, profile, null, device);
+    const issued = await this.issue(account, profile, null, device);
+    await this.record(account, 'auth.login', device);
+    return issued;
   }
 
   async refresh(
@@ -111,10 +117,22 @@ export class AuthCoreService {
   }
 
   async logout(refreshToken: string): Promise<void> {
+    const tokenHash = this.hashToken(refreshToken);
+    const row = await this.db.authTokenRepository.findOne({
+      where: { tokenHash, revokedAt: IsNull() },
+      relations: { account: true },
+    });
     await this.db.authTokenRepository.update(
-      { tokenHash: this.hashToken(refreshToken), revokedAt: IsNull() },
+      { tokenHash, revokedAt: IsNull() },
       { revokedAt: new Date() },
     );
+    if (row) {
+      await this.record(
+        row.account,
+        'auth.logout',
+        row.deviceDetails ?? undefined,
+      );
+    }
   }
 
   /** Ends every session of an account (password reset, deactivation). */
@@ -241,13 +259,48 @@ export class AuthCoreService {
     return qb.getOne();
   }
 
-  private async recordFailure(account: UserAccount) {
+  /**
+   * Notes a sign in event in the activity log. A problem here never stops the
+   * sign in or out itself.
+   */
+  private async record(
+    account: UserAccount,
+    action: string,
+    device?: Record<string, unknown>,
+  ): Promise<void> {
+    try {
+      const profile = await this.resolveProfile(account);
+      const ip = typeof device?.ip === 'string' ? device.ip : null;
+      await this.audit.log(
+        {
+          accountId: account.id,
+          type: account.type,
+          profileId: profile.profileId,
+          doctorId: profile.doctorId,
+          name: profile.name,
+        },
+        {
+          action,
+          entityType: 'Account',
+          entityId: account.id,
+          changes: { userAgent: device?.userAgent ?? null },
+          onBehalfOfDoctorId: null,
+          ip,
+        },
+      );
+    } catch {
+      // The profile may be unavailable (for example a blocked doctor).
+    }
+  }
+
+  private async recordFailure(account: UserAccount): Promise<boolean> {
     const failures = account.failedLoginCount + 1;
     const lock = failures >= MAX_FAILED_LOGINS;
     await this.db.userAccountRepository.update(account.id, {
       failedLoginCount: lock ? 0 : failures,
       lockedUntil: lock ? new Date(Date.now() + LOCK_MINUTES * 60_000) : null,
     });
+    return lock;
   }
 
   private hashToken(token: string) {
