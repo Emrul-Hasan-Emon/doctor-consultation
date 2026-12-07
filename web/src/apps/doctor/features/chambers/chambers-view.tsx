@@ -1,5 +1,6 @@
 "use client";
 
+import { followUpText, reportText } from "@/shared/chamber/fee-rules";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -39,7 +40,8 @@ const columns: Column<Chamber>[] = [
   },
   { header: "Type", cell: (c) => <ChamberTypeBadge type={c.chamberType} /> },
   { header: "Fee", cell: (c) => formatMoney(c.fee) },
-  { header: "Follow-up", cell: (c) => formatMoney(c.followupFee) },
+  { header: "Follow-up", cell: (c) => followUpText(c.feeRules) },
+  { header: "Report show", cell: (c) => reportText(c) },
   { header: "Open days", cell: (c) => openDays(c) || "No hours yet" },
   { header: "Status", cell: (c) => <ActiveBadge active={c.isActive} /> },
 ];

@@ -1,5 +1,7 @@
 /** Responses of the backend's /api/doctor routes. */
 import type { AppointmentStatus, ChamberType, Ref } from "@/shared/lib/types";
+import type { ListCounts } from "@/shared/appointments/visit";
+import type { VisitKind } from "@/shared/chamber/fee-rules";
 
 export interface PortalUser {
   type: "DOCTOR" | "DOCTOR_STAFF";
@@ -54,6 +56,8 @@ export interface DoctorAppointment {
   id: number;
   appointmentDate: string;
   slotNumber: number;
+  reportSerial: boolean;
+  visitKind: VisitKind;
   slotStartTime: string;
   slotEndTime: string;
   status: AppointmentStatus;
@@ -118,7 +122,9 @@ export interface AvailabilityDay {
     endTime: string;
     fee: number;
     capacity: number;
+    booked: number;
     remaining: number;
+    report: ListCounts | null;
   }[];
 }
 
@@ -128,7 +134,10 @@ export interface DoctorSummary {
   completedTotal: number;
   today: {
     total: number;
-    scheduled: number;
+    pending: number;
+    confirmed: number;
+    inProgress: number;
+    onHold: number;
     completed: number;
     cancelled: number;
     noShow: number;

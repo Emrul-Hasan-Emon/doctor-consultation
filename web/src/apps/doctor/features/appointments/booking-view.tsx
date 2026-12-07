@@ -13,6 +13,9 @@ import { Spinner } from "@/shared/ui/spinner";
 import { useToast } from "@/shared/ui/toast";
 import { AsyncSelect, type Option } from "@/shared/forms/async-select";
 import { FormError } from "@/shared/forms/form-error";
+import { feeText, listOf, quoteOf } from "@/shared/appointments/visit";
+import { useVisitQuote, VisitPicker } from "@/shared/appointments/visit-picker";
+import type { VisitKind } from "@/shared/chamber/fee-rules";
 import { chamberLabel } from "@/shared/lib/chamber";
 import { cn } from "@/shared/lib/cn";
 import {
@@ -80,6 +83,7 @@ export function BookingView() {
 
   const [picked, setPatient] = useState<Option | null | undefined>(undefined);
   const [chamberId, setChamberId] = useState<number | null>(null);
+  const [visitKind, setVisitKind] = useState<VisitKind | null>(null);
   const [date, setDate] = useState<string | null>(null);
   const [turnId, setTurnId] = useState<number | null>(null);
 
@@ -114,22 +118,32 @@ export function BookingView() {
     },
     enabled: !!chamber,
   });
+  const free = (t: AvailabilityDay["turns"][number]) =>
+    listOf(t, visitKind).remaining > 0;
   const openDays = availability.data?.days.filter(
-    (d) => d.isOpen && d.turns.some((t) => t.remaining > 0),
+    (d) => d.isOpen && d.turns.some(free),
   );
   const day = openDays?.find((d) => d.date === date);
-  const turn = day?.turns.find((t) => t.turnId === turnId && t.remaining > 0);
+  const turn = day?.turns.find((t) => t.turnId === turnId && free(t));
+  const quoteArgs = {
+    api,
+    portal: "doctor" as const,
+    patientId: patient?.id,
+    chamberId: chamber?.id,
+  };
+  const quote = useVisitQuote({ ...quoteArgs, date: date ?? todayDhaka() });
+  const price = visitKind && quote.data ? quoteOf(quote.data, visitKind) : null;
 
   const book = useMutation({
     mutationFn: () =>
       api<DoctorAppointmentDetail>("doctor/appointment", {
         method: "POST",
-        body: { patientId: patient!.id, chamberId, turnId, date },
+        body: { patientId: patient!.id, chamberId, turnId, date, visitKind },
       }),
     onSuccess: async (appointment) => {
       toast.success("Appointment booked");
       await Promise.all(
-        ["appointments", "summary", "availability"].map((key) =>
+        ["appointments", "summary", "availability", "fee-quote"].map((key) =>
           queryClient.invalidateQueries({ queryKey: [key] }),
         ),
       );
@@ -137,7 +151,11 @@ export function BookingView() {
     },
     // Someone else may have taken the place: show what is left now.
     onError: () =>
-      queryClient.invalidateQueries({ queryKey: ["availability"] }),
+      Promise.all(
+        ["availability", "fee-quote"].map((key) =>
+          queryClient.invalidateQueries({ queryKey: [key] }),
+        ),
+      ),
   });
 
   return (
@@ -164,6 +182,7 @@ export function BookingView() {
                 value={chamberId ?? ""}
                 onChange={(e) => {
                   setChamberId(Number(e.target.value) || null);
+                  setVisitKind(null);
                   setDate(null);
                   setTurnId(null);
                 }}
@@ -194,6 +213,18 @@ export function BookingView() {
 
           {chamber && (
             <fieldset>
+              <legend className="mb-2 text-sm font-semibold">Visit type</legend>
+              <VisitPicker
+                {...quoteArgs}
+                date={date}
+                value={visitKind}
+                onChange={setVisitKind}
+              />
+            </fieldset>
+          )}
+
+          {chamber && visitKind && (
+            <fieldset>
               <legend className="mb-2 text-sm font-semibold">Date</legend>
               {availability.isLoading && <Spinner />}
               {availability.error && (
@@ -215,8 +246,8 @@ export function BookingView() {
                     className={choice(d.date === date)}
                     onClick={() => {
                       setDate(d.date);
-                      const free = d.turns.filter((t) => t.remaining > 0);
-                      setTurnId(free.length === 1 ? free[0].turnId : null);
+                      const open = d.turns.filter(free);
+                      setTurnId(open.length === 1 ? open[0].turnId : null);
                     }}
                   >
                     <span className="block font-semibold">
@@ -231,7 +262,7 @@ export function BookingView() {
             </fieldset>
           )}
 
-          {day && (
+          {visitKind && day && (
             <fieldset>
               <legend className="mb-2 text-sm font-semibold">Turn</legend>
               <div className="flex flex-wrap gap-2">
@@ -239,7 +270,7 @@ export function BookingView() {
                   <button
                     key={t.turnId}
                     type="button"
-                    disabled={t.remaining === 0}
+                    disabled={!free(t)}
                     aria-pressed={t.turnId === turnId}
                     className={cn(
                       choice(t.turnId === turnId),
@@ -251,7 +282,11 @@ export function BookingView() {
                       {formatTime(t.startTime)} to {formatTime(t.endTime)}
                     </span>
                     <span className="block text-xs text-zinc-500">
-                      {t.remaining} of {t.capacity} free
+                      {listOf(t, visitKind).remaining} of{" "}
+                      {listOf(t, visitKind).capacity}{" "}
+                      {visitKind === "REPORT" && t.report
+                        ? "report serials free"
+                        : "free"}
                     </span>
                   </button>
                 ))}
@@ -260,9 +295,19 @@ export function BookingView() {
           )}
 
           <FormError error={book.error} />
-          <div className="flex justify-end">
+          {price && !price.allowed && (
+            <p role="alert" className="text-sm text-amber-700">
+              {price.reason}
+            </p>
+          )}
+          <div className="flex items-center justify-end gap-4">
+            {turn && price?.allowed && (
+              <p className="text-sm text-zinc-600">
+                Fee: <span className="font-semibold">{feeText(price)}</span>
+              </p>
+            )}
             <Button
-              disabled={!patient || !turn}
+              disabled={!patient || !turn || !price?.allowed}
               loading={book.isPending}
               onClick={() => book.mutate()}
             >
