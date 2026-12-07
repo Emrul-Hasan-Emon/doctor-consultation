@@ -25,6 +25,8 @@ interface Config {
    * the `role` sent at sign in. `authPath` serves when none is sent.
    */
   roles?: Record<string, string>;
+  /** The backend route that signs in, under the auth route. Default `login`. */
+  loginRoute?: string;
   /** Which backend paths (under /api) the portal's proxy may call. */
   allows: (path: string[]) => boolean;
 }
@@ -50,6 +52,7 @@ export function createSession({
   cookiePrefix,
   authPath,
   roles,
+  loginRoute = "login",
   allows,
 }: Config) {
   const ACCESS = `${cookiePrefix}_at`;
@@ -141,7 +144,7 @@ export function createSession({
       role = sent;
       body = JSON.stringify(rest);
     }
-    const res = await fetch(backend(`${authOf(role)}/login`), {
+    const res = await fetch(backend(`${authOf(role)}/${loginRoute}`), {
       method: "POST",
       headers: {
         ...clientHeaders(req.headers),
@@ -225,7 +228,9 @@ export function createSession({
     const access = req.cookies.get(ACCESS)?.value;
     const refresh = req.cookies.get(REFRESH)?.value;
 
-    let res = access ? await call(access) : undefined;
+    // Without any cookie the call still goes through: a few routes, like asking
+    // for a sign-in code, need no session, and the others answer 401 themselves.
+    let res = access || !refresh ? await call(access) : undefined;
     let renewed: Tokens | null = null;
     if ((!res || res.status === 401) && refresh) {
       renewed = await refreshSession(
@@ -252,5 +257,59 @@ export function createSession({
     return out;
   }
 
-  return { gate, login, logout, proxy: proxyRequest };
+  /**
+   * A signed-in call to an auth route that swaps the tokens, such as choosing
+   * a doctor. The refresh token is added from its cookie, so the browser never
+   * holds it, and the new tokens replace the cookies.
+   */
+  function exchange(route: string) {
+    return async (req: NextRequest) => {
+      const client = clientHeaders(req.headers);
+      let access = req.cookies.get(ACCESS)?.value;
+      let refresh = req.cookies.get(REFRESH)?.value;
+      if (!refresh) {
+        return NextResponse.json(
+          { statusCode: 401, message: "Unauthorized" },
+          { status: 401 },
+        );
+      }
+      const sent = JSON.parse((await req.text()) || "{}") as object;
+      const call = () =>
+        fetch(backend(`${authPath}/${route}`), {
+          method: "POST",
+          headers: {
+            ...client,
+            "content-type": "application/json",
+            ...(access ? { authorization: `Bearer ${access}` } : {}),
+          },
+          body: JSON.stringify({ ...sent, refreshToken: refresh }),
+          cache: "no-store",
+        });
+      let res = access ? await call() : undefined;
+      if (!res || res.status === 401) {
+        const renewed = await refreshSession(refresh, client, authPath);
+        if (renewed) {
+          access = renewed.accessToken;
+          refresh = renewed.refreshToken;
+          res = await call();
+        }
+      }
+      if (!res) {
+        const out = NextResponse.json(
+          { statusCode: 401, message: "Unauthorized" },
+          { status: 401 },
+        );
+        clearCookies(out);
+        return out;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return NextResponse.json(data, { status: res.status });
+      const { user, ...tokens } = data as { user: unknown } & Tokens;
+      const out = NextResponse.json({ user });
+      setCookies(out, tokens);
+      return out;
+    };
+  }
+
+  return { gate, login, logout, proxy: proxyRequest, exchange };
 }

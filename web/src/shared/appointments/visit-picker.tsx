@@ -16,10 +16,11 @@ import {
 export interface QuoteArgs {
   /** The portal's own API client. */
   api: Api;
-  portal: "admin" | "doctor";
+  portal: "admin" | "doctor" | "patient";
   /** Only the admin names the doctor; the doctor portal's token does. */
   doctorId?: number;
-  patientId: number | undefined;
+  /** Not for the patient portal: the token says who the patient is. */
+  patientId?: number | undefined;
   chamberId: number | undefined;
   date: string;
 }
@@ -39,7 +40,7 @@ export function useVisitQuote({
       api<AppointmentQuote>(`${portal}/appointment/quote`, {
         query: { doctorId, patientId, chamberId, date },
       }),
-    enabled: !!patientId && !!chamberId,
+    enabled: (portal === "patient" || !!patientId) && !!chamberId,
     // A consultation completed elsewhere changes the price.
     staleTime: 0,
   });
@@ -105,7 +106,7 @@ export function VisitPicker({ date, value, onChange, ...args }: Props) {
         </p>
       ) : (
         <p className="text-xs text-zinc-500">
-          {!args.patientId
+          {args.portal !== "patient" && !args.patientId
             ? "Select a patient to see the fees."
             : then.data
               ? `${last ? `Last completed consultation here: ${formatDate(last.date)}.` : "No completed consultation here yet."} Fees for ${date ? formatDate(date) : "today"}.`

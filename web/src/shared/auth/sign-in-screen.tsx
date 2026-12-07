@@ -11,6 +11,8 @@ interface Props extends LoginTarget {
   subtitle: string;
   /** Extra help under the form. */
   help?: ReactNode;
+  /** Replaces the password form, for a portal that signs in another way. */
+  form?: ReactNode;
 }
 
 /** Split sign-in page used by every portal that has accounts. */
@@ -21,6 +23,7 @@ export function SignInScreen({
   footnote,
   subtitle,
   help,
+  form,
   endpoint,
   home,
   roles,
@@ -82,7 +85,9 @@ export function SignInScreen({
           <p className="mt-2 text-sm text-zinc-500">{subtitle}</p>
           <div className="mt-2">
             <Suspense>
-              <LoginForm endpoint={endpoint} home={home} roles={roles} />
+              {form ?? (
+                <LoginForm endpoint={endpoint} home={home} roles={roles} />
+              )}
             </Suspense>
           </div>
           {help && <p className="mt-4 text-[13px] text-zinc-500">{help}</p>}
