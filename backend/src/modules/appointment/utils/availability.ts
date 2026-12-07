@@ -1,5 +1,11 @@
 import { addDays } from '../../shared/utils/date';
-import { Slot, toMinutes } from '../../schedule/utils/slots';
+import {
+  buildSlots,
+  Slot,
+  toMinutes,
+  TurnInput,
+  turnList,
+} from '../../schedule/utils/slots';
 
 export type ClosedReason =
   'DOCTOR_OFF' | 'CHAMBER_OFF' | 'NO_TURNS' | 'PAST' | 'OUT_OF_WINDOW';
@@ -40,21 +46,19 @@ export function isSlotPast(
 }
 
 /**
- * Why a scheduled appointment cannot be marked yet, or null when it can.
- * Completed: from the appointment date (a patient may be seen early that day).
+ * Why a confirmed appointment cannot be moved on yet, or null when it can.
+ * Start: from the appointment date (a patient may be seen early that day).
  * No-show: only once the slot has started.
  */
 export function prematureStatusReason(
-  status: 'COMPLETED' | 'NO_SHOW',
+  status: 'IN_PROGRESS' | 'NO_SHOW',
   date: string,
   slotStartTime: string,
   today: string,
   nowMinutes: number,
 ): string | null {
-  if (status === 'COMPLETED') {
-    return date > today
-      ? 'Cannot complete an appointment before its date'
-      : null;
+  if (status === 'IN_PROGRESS') {
+    return date > today ? 'Cannot start a consultation before its date' : null;
   }
   return isSlotPast(date, today, slotStartTime, nowMinutes)
     ? null
@@ -74,6 +78,30 @@ export function bookableCount(
       !taken.has(s.slotNumber) &&
       !isSlotPast(date, today, s.startTime, nowMinutes),
   ).length;
+}
+
+export interface ListCounts {
+  capacity: number;
+  booked: number;
+  remaining: number;
+}
+
+/** The numbers of one of a turn's lists on a date. */
+export function listCounts(
+  turn: TurnInput,
+  reportSerial: boolean,
+  taken: ReadonlySet<number> | undefined,
+  date: string,
+  today: string,
+  nowMinutes: number,
+): ListCounts {
+  const slots = buildSlots(turnList(turn, reportSerial));
+  const used = taken ?? new Set<number>();
+  return {
+    capacity: slots.length,
+    booked: used.size,
+    remaining: bookableCount(slots, used, date, today, nowMinutes),
+  };
 }
 
 export interface BookedSlotInfo<T> {
