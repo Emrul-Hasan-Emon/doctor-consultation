@@ -15,6 +15,15 @@ import { Spinner } from "@/shared/ui/spinner";
 import { useToast } from "@/shared/ui/toast";
 import { AsyncSelect, type Option } from "@/shared/forms/async-select";
 import { FormError } from "@/shared/forms/form-error";
+import {
+  feeReason,
+  feeText,
+  listOf,
+  quoteOf,
+  VISIT_LABEL,
+} from "@/shared/appointments/visit";
+import { useVisitQuote, VisitPicker } from "@/shared/appointments/visit-picker";
+import type { VisitKind } from "@/shared/chamber/fee-rules";
 import { api, ApiError, errorMessage } from "@/apps/admin/lib/api";
 import { cn } from "@/shared/lib/cn";
 import {
@@ -51,6 +60,7 @@ interface State {
   doctor: Option | null;
   patient: Option | null;
   chamberId: number | null;
+  visitKind: VisitKind | null;
   date: string | null;
   turnId: number | null;
   slotNumber: number | null;
@@ -60,6 +70,7 @@ type Action =
   | { type: "doctor"; doctor: Option | null }
   | { type: "patient"; patient: Option | null }
   | { type: "chamber"; chamberId: number }
+  | { type: "visit"; visitKind: VisitKind }
   | { type: "date"; date: string; turnId: number | null }
   | { type: "turn"; turnId: number }
   | { type: "slot"; slotNumber: number | null };
@@ -71,6 +82,7 @@ function reducer(s: State, a: Action): State {
         doctor: a.doctor,
         patient: null,
         chamberId: null,
+        visitKind: null,
         date: null,
         turnId: null,
         slotNumber: null,
@@ -82,9 +94,18 @@ function reducer(s: State, a: Action): State {
       return {
         ...s,
         chamberId: a.chamberId,
+        visitKind: null,
         date: null,
         turnId: null,
         slotNumber: null,
+      };
+    case "visit":
+      // The other type may be numbered in another list. A serial named in the
+      // address survives the first choice.
+      return {
+        ...s,
+        visitKind: a.visitKind,
+        slotNumber: s.visitKind ? null : s.slotNumber,
       };
     case "date":
       return { ...s, date: a.date, turnId: a.turnId, slotNumber: null };
@@ -105,8 +126,6 @@ const num = (v: string | null) => {
   const n = Number(v);
   return v && Number.isInteger(n) && n > 0 ? n : null;
 };
-
-const isOpenTurn = (t: TurnAvailability) => t.remaining > 0;
 
 function StepSection({
   index,
@@ -151,10 +170,12 @@ export function BookingWizard() {
     const chamberId = doctorId ? num(sp.get("chamberId")) : null;
     const date = chamberId ? sp.get("date") : null;
     const turnId = date ? num(sp.get("turnId")) : null;
+    const kind = sp.get("visitKind");
     return {
       doctor: doctorId ? { id: doctorId, label: `Doctor #${doctorId}` } : null,
       patient: null,
       chamberId,
+      visitKind: kind === "CONSULTATION" || kind === "REPORT" ? kind : null,
       date: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null,
       turnId,
       slotNumber: turnId ? num(sp.get("slotNumber")) : null,
@@ -216,6 +237,9 @@ export function BookingWizard() {
     enabled: !!doctorId && !!chamber,
   });
   const days = availQ.data?.days;
+  const { visitKind } = state;
+  const isOpenTurn = (t: TurnAvailability) =>
+    listOf(t, visitKind).remaining > 0;
   const day = days?.find((d) => d.date === state.date) ?? null;
   const dayBookable = !!day && day.isOpen && day.turns.some(isOpenTurn);
   const turn =
@@ -225,12 +249,12 @@ export function BookingWizard() {
       : null;
 
   const slotsQ = useQuery({
-    queryKey: ["appointment-slots", turn?.turnId, state.date],
+    queryKey: ["appointment-slots", turn?.turnId, state.date, visitKind],
     queryFn: () =>
       api<{ slots: SlotInfo[] }>("admin/appointment/slots", {
-        query: { turnId: turn?.turnId, date: state.date },
+        query: { turnId: turn?.turnId, date: state.date, visitKind },
       }),
-    enabled: !!turn && !!state.date,
+    enabled: !!turn && !!state.date && !!visitKind,
   });
   const slots = slotsQ.data?.slots;
   const firstFree = slots?.find((s) => s.status === "FREE") ?? null;
@@ -240,15 +264,34 @@ export function BookingWizard() {
     ) ?? firstFree;
 
   const patientDone = !!state.patient;
+  const quoteArgs = {
+    api,
+    portal: "admin" as const,
+    doctorId: doctorId ?? undefined,
+    patientId: state.patient?.id,
+    chamberId: chamber?.id,
+  };
+  const quoteQ = useVisitQuote({ ...quoteArgs, date: state.date ?? today });
+  const price =
+    visitKind && quoteQ.data ? quoteOf(quoteQ.data, visitKind) : null;
   const stepDone = [
     !!doctor,
     patientDone,
     !!chamber,
+    !!visitKind,
     !!dayBookable,
     !!turn,
     !!chosen,
   ];
-  const titles = ["Doctor", "Patient", "Chamber", "Date", "Turn", "Slot"];
+  const titles = [
+    "Doctor",
+    "Patient",
+    "Chamber",
+    "Visit type",
+    "Date",
+    "Turn",
+    "Slot",
+  ];
   const currentStep = stepDone.findIndex((d) => !d);
 
   const book = useMutation({
@@ -259,6 +302,7 @@ export function BookingWizard() {
           patientId: state.patient!.id,
           doctorId: doctorId!,
           chamberId: chamber!.id,
+          visitKind: visitKind!,
           turnId: turn!.turnId,
           date: state.date!,
           slotNumber: chosen!.slotNumber,
@@ -270,6 +314,7 @@ export function BookingWizard() {
         qc.invalidateQueries({ queryKey: ["appointments"] }),
         qc.invalidateQueries({ queryKey: ["appointment-slots"] }),
         qc.invalidateQueries({ queryKey: ["appointment-availability"] }),
+        qc.invalidateQueries({ queryKey: ["fee-quote"] }),
         qc.invalidateQueries({ queryKey: ["dashboard"] }),
       ]);
       router.push(`/admin/appointments/${created.id}`);
@@ -280,6 +325,7 @@ export function BookingWizard() {
         dispatch({ type: "slot", slotNumber: null });
         void qc.invalidateQueries({ queryKey: ["appointment-slots"] });
         void qc.invalidateQueries({ queryKey: ["appointment-availability"] });
+        void qc.invalidateQueries({ queryKey: ["fee-quote"] });
       }
     },
   });
@@ -344,7 +390,8 @@ export function BookingWizard() {
           </ol>
         </nav>
 
-        <div className="space-y-6">
+        {/* min-w-0 lets the date strip scroll inside its card. */}
+        <div className="min-w-0 space-y-6">
           <StepSection
             index={1}
             title="Doctor"
@@ -408,7 +455,7 @@ export function BookingWizard() {
               <div className="flex flex-col gap-3">
                 <div
                   role="group"
-                  aria-label="Visit type"
+                  aria-label="Consultation mode"
                   className="flex gap-2"
                 >
                   {(["IN_PERSON", "ONLINE"] as const).map((m) => (
@@ -483,9 +530,26 @@ export function BookingWizard() {
 
           <StepSection
             index={4}
-            title="Date"
+            title="Visit type"
             done={stepDone[3]}
-            locked={!stepDone[2]}
+            locked={!stepDone[1] || !stepDone[2]}
+          >
+            <VisitPicker
+              {...quoteArgs}
+              date={state.date}
+              value={visitKind}
+              onChange={(kind) => {
+                setSlotConflict(null);
+                dispatch({ type: "visit", visitKind: kind });
+              }}
+            />
+          </StepSection>
+
+          <StepSection
+            index={5}
+            title="Date"
+            done={stepDone[4]}
+            locked={!stepDone[3]}
           >
             {availQ.isLoading ? (
               <Spinner />
@@ -508,9 +572,13 @@ export function BookingWizard() {
                       : "Closed"
                     : open
                       ? null
-                      : d.date === today
-                        ? "None left"
-                        : "Fully booked";
+                      : d.turns.every(
+                            (t) => listOf(t, visitKind).capacity === 0,
+                          )
+                        ? "No report shows"
+                        : d.date === today
+                          ? "None left"
+                          : "Fully booked";
                   const selected = d.date === state.date;
                   const dt = new Date(`${d.date}T00:00:00Z`);
                   return (
@@ -567,10 +635,10 @@ export function BookingWizard() {
           </StepSection>
 
           <StepSection
-            index={5}
+            index={6}
             title="Turn"
-            done={stepDone[4]}
-            locked={!stepDone[3]}
+            done={stepDone[5]}
+            locked={!stepDone[4]}
           >
             <div
               role="radiogroup"
@@ -604,10 +672,11 @@ export function BookingWizard() {
                       {formatTime(t.startTime)} - {formatTime(t.endTime)}
                     </p>
                     <p className="mt-0.5 text-xs">
-                      {formatMoney(t.fee)} ·{" "}
                       {open
-                        ? `${t.remaining} of ${t.capacity} seats left`
-                        : "Full"}
+                        ? `${listOf(t, visitKind).remaining} of ${listOf(t, visitKind).capacity} ${visitKind === "REPORT" && t.report ? "report serials" : "seats"} left`
+                        : listOf(t, visitKind).capacity === 0
+                          ? "No report shows"
+                          : "Full"}
                     </p>
                   </button>
                 );
@@ -616,10 +685,10 @@ export function BookingWizard() {
           </StepSection>
 
           <StepSection
-            index={6}
+            index={7}
             title="Slot"
-            done={stepDone[5]}
-            locked={!stepDone[4]}
+            done={stepDone[6]}
+            locked={!stepDone[5]}
           >
             {slotsQ.isLoading ? (
               <Spinner />
@@ -701,6 +770,10 @@ export function BookingWizard() {
                     value: chamber ? chamberLabel(chamber) : "",
                   },
                   {
+                    label: "Visit type",
+                    value: visitKind ? VISIT_LABEL[visitKind] : "",
+                  },
+                  {
                     label: "Date",
                     value:
                       dayBookable && state.date ? formatDate(state.date) : "",
@@ -711,7 +784,13 @@ export function BookingWizard() {
                       ? `${formatTime(chosen.startTime)} - ${formatTime(chosen.endTime)}`
                       : "",
                   },
-                  { label: "Fee", value: turn ? formatMoney(turn.fee) : "" },
+                  {
+                    label: "Fee",
+                    value:
+                      price && visitKind
+                        ? `${feeText(price)} (${feeReason(price, visitKind)})`
+                        : "",
+                  },
                 ]}
               />
               {slotConflict && (
@@ -719,16 +798,21 @@ export function BookingWizard() {
                   role="alert"
                   className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
                 >
-                  {slotConflict} The slot list was refreshed, please pick
-                  another slot.
+                  {slotConflict} The lists were refreshed, please check your
+                  choice.
                 </div>
               )}
               {!(
                 book.error instanceof ApiError && book.error.status === 409
               ) && <FormError error={book.error} />}
+              {price && !price.allowed && (
+                <p role="alert" className="text-sm text-amber-700">
+                  {price.reason}
+                </p>
+              )}
               <div className="flex justify-end">
                 <Button
-                  disabled={stepDone.some((d) => !d)}
+                  disabled={stepDone.some((d) => !d) || !price?.allowed}
                   loading={book.isPending}
                   onClick={() => {
                     setSlotConflict(null);
