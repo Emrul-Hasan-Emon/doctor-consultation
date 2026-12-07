@@ -1,3 +1,5 @@
+import { toFeeRules } from '../utils/fee-plan';
+import { In } from 'typeorm';
 import { Injectable } from '@nestjs/common';
 import { toRef } from '../../shared/dto/ref.dto';
 import { Brackets } from 'typeorm';
@@ -80,6 +82,11 @@ export class AdminChamberService {
       openDays.set(Number(o.chamberId), list);
     }
 
+    const feeRules = rows.length
+      ? await this.db.chamberFeeRuleRepository.findBy({
+          chamberId: In(rows.map((c) => c.id)),
+        })
+      : [];
     const items = rows.map((c) => ({
       id: c.id,
       name: c.name,
@@ -97,7 +104,8 @@ export class AdminChamberService {
       district: c.district ? toRef(c.district) : null,
       address: c.address,
       fee: c.fee,
-      followupFee: c.followupFee,
+      chargesReportFee: c.chargesReportFee,
+      feeRules: toFeeRules(feeRules.filter((r) => r.chamberId === c.id)),
       isActive: c.isActive,
       openDays: (openDays.get(c.id) ?? []).sort((a, b) => a - b),
     }));
