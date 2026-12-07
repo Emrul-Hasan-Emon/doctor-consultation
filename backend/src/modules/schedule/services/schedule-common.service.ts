@@ -1,3 +1,4 @@
+import { OPEN_STATUSES } from '../../appointment/utils/status-rules';
 import {
   BadRequestException,
   ConflictException,
@@ -97,7 +98,7 @@ export class ScheduleCommonService {
         where: {
           doctorId,
           appointmentDate: dto.date,
-          status: AppointmentStatus.SCHEDULED,
+          status: In([...OPEN_STATUSES]),
         },
         lock: { mode: 'pessimistic_write' },
       });
@@ -129,7 +130,7 @@ export class ScheduleCommonService {
         await logRepo.insert(
           scheduled.map((a) => ({
             appointmentId: a.id,
-            fromStatus: AppointmentStatus.SCHEDULED,
+            fromStatus: a.status,
             toStatus: AppointmentStatus.CANCELLED,
             actorType: actorType,
             actorId: actor.profileId,
