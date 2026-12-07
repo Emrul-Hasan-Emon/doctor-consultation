@@ -78,6 +78,68 @@ export class AuthCoreService {
     return issued;
   }
 
+  /**
+   * Signs a patient in after their one-time code was checked. A patient with
+   * exactly one doctor starts with that doctor; otherwise they pick one next.
+   */
+  async loginPatient(
+    account: UserAccount,
+    device?: Record<string, unknown>,
+  ): Promise<AuthResponseDto> {
+    if (!account.isActive) {
+      throw new UnauthorizedException('Account is disabled');
+    }
+    await this.db.userAccountRepository.update(account.id, {
+      failedLoginCount: 0,
+      lockedUntil: null,
+      lastLoginAt: new Date(),
+    });
+    const profile = await this.resolveProfile(account);
+    const links = await this.db.doctorPatientRepository.find({
+      where: { patientId: profile.profileId, isActive: true },
+    });
+    const only = links.length === 1 ? links[0].doctorId : null;
+    const issued = await this.issue(account, profile, only, device);
+    await this.record(account, 'auth.login', device);
+    return issued;
+  }
+
+  /** Switches the doctor a patient acts with. Rotates the refresh token. */
+  async selectDoctor(
+    actor: AuthActor,
+    refreshToken: string,
+    doctorId: number,
+  ): Promise<AuthResponseDto> {
+    const link = await this.db.doctorPatientRepository.findOne({
+      where: { patientId: actor.profileId, doctorId, isActive: true },
+    });
+    if (!link) throw new NotFoundException('Doctor not found');
+    const row = await this.db.authTokenRepository.findOne({
+      where: {
+        tokenHash: this.hashToken(refreshToken),
+        accountId: actor.accountId,
+        revokedAt: IsNull(),
+        expiresAt: MoreThan(new Date()),
+      },
+      relations: { account: true },
+    });
+    if (!row) throw new UnauthorizedException('Invalid refresh token');
+    const claim = await this.db.authTokenRepository.update(
+      { id: row.id, revokedAt: IsNull() },
+      { revokedAt: new Date() },
+    );
+    if (claim.affected !== 1) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+    const profile = await this.resolveProfile(row.account);
+    return this.issue(
+      row.account,
+      profile,
+      doctorId,
+      row.deviceDetails ?? undefined,
+    );
+  }
+
   async refresh(
     type: UserType,
     refreshToken: string,
@@ -161,7 +223,9 @@ export class AuthCoreService {
       name: profile.name,
       mobile: account.mobile,
       email: account.email,
-      doctorId: profile.doctorId,
+      // A patient acts with the doctor chosen at sign in, which the token holds.
+      doctorId:
+        account.type === UserType.PATIENT ? actor.doctorId : profile.doctorId,
     };
   }
 
