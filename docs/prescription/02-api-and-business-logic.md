@@ -76,12 +76,12 @@ There is no "reopen", "amend" or "delete" for a completed prescription.
 1. Locks the draft so two requests cannot complete it together.
 2. Checks the visit belongs to the doctor and is not cancelled or missed.
 3. Requires at least one line (complaint, diagnosis, test, advice) **or** one medicine.
-4. If the visit is still `SCHEDULED`, marks it `COMPLETED` (refused before the visit date).
+4. If the visit is `CONFIRMED`, starts it (refused before the visit date), then marks it `COMPLETED`. An `IN_PROGRESS` or `ON_HOLD` visit is marked `COMPLETED` directly. A `PENDING` visit has no prescription.
 5. Stores the design in use (`templateId`).
 6. Sets `status = COMPLETED`, `completedAt`, and `followUpDate` (visit date + `followUpDay`).
 7. Writes an audit record.
 
-If any step fails, nothing changes: the prescription stays a draft and the visit stays scheduled.
+If any step fails, nothing changes: the prescription stays a draft and the visit keeps its status.
 
 ## 4. Business rules
 
