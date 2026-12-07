@@ -30,16 +30,23 @@ import {
   AppointmentCategory,
   AppointmentStatus,
   UserType,
+  VisitKind,
 } from '../../../database/enums';
 import { isBookable } from '../../doctor/utils/doctor-status';
-import { buildSlots, toMinutes } from '../../schedule/utils/slots';
+import { buildSlots, toMinutes, turnList } from '../../schedule/utils/slots';
 import {
   ClosedReason,
   lowestFreeSlot,
   prematureStatusReason,
   resolveClosedReason,
 } from '../utils/availability';
-import { turnToInput } from './appointment-availability.service';
+import { initialStatus, isOpen, moveError } from '../utils/status-rules';
+import {
+  turnToInput,
+  usesReportList,
+} from './appointment-availability.service';
+import { AppointmentFeeService, Priced } from './appointment-fee.service';
+import { FeeQuote, stillCovers } from '../../chamber/utils/fee-plan';
 
 export interface BookingActor {
   type: ActorType;
@@ -54,6 +61,8 @@ export interface BookInput {
   turnId: number;
   date: string;
   slotNumber?: number;
+  /** Consultation when left out. */
+  visitKind?: VisitKind;
 }
 
 /** Where an appointment moves to. The patient and doctor stay. */
@@ -89,11 +98,30 @@ function isUniqueViolation(e: unknown): boolean {
   );
 }
 
+/** The appointment columns a price fills. The caller has checked it is allowed. */
+function feeColumns(
+  kind: VisitKind,
+  { quote, referenceAppointmentId }: Priced,
+) {
+  const { fee, window } = quote as Extract<FeeQuote, { allowed: true }>;
+  return {
+    fee,
+    feeWindowValue: window?.value ?? null,
+    feeWindowUnit: window?.unit ?? null,
+    referenceAppointmentId,
+    category:
+      kind === VisitKind.REPORT || window
+        ? AppointmentCategory.FOLLOW_UP
+        : AppointmentCategory.NEW,
+  };
+}
+
 @Injectable()
 export class AppointmentBookingService {
   constructor(
     private readonly db: DatabaseService,
     private readonly audit: AuditService,
+    private readonly fees: AppointmentFeeService,
   ) {}
 
   /** Books one slot in a single transaction. Returns the new appointment id. */
@@ -156,9 +184,9 @@ export class AppointmentBookingService {
   ): Promise<void> {
     const repo = m.getRepository(Appointment);
     const movable = (a: Appointment) => {
-      if (a.status !== AppointmentStatus.SCHEDULED) {
+      if (!isOpen(a.status)) {
         throw new ConflictException(
-          'Only a scheduled appointment can be rescheduled',
+          'Only an appointment that has not started can be rescheduled',
         );
       }
     };
@@ -173,9 +201,14 @@ export class AppointmentBookingService {
       throw new NotFoundException('Appointment not found');
     }
     movable(found);
-    const { turn, chamber, slot } = await this.reserve(
+    const { turn, chamber, slot, reportSerial } = await this.reserve(
       m,
-      { ...input, patientId: found.patientId, doctorId: found.doctorId },
+      {
+        ...input,
+        patientId: found.patientId,
+        doctorId: found.doctorId,
+        visitKind: found.visitKind,
+      },
       opts.now ?? new Date(),
       appointmentId,
     );
@@ -191,21 +224,25 @@ export class AppointmentBookingService {
       turnId: appointment.chamberTurnId,
       date: appointment.appointmentDate,
       slotNumber: appointment.slotNumber,
+      reportSerial: appointment.reportSerial,
       slotStartTime: appointment.slotStartTime,
     };
     if (
       from.turnId === turn.id &&
       from.date === input.date &&
-      from.slotNumber === slot.slotNumber
+      from.slotNumber === slot.slotNumber &&
+      from.reportSerial === reportSerial
     ) {
       throw new BadRequestException('Choose a different date, turn or serial');
     }
 
-    if (chamber.id !== appointment.chamberId) appointment.fee = chamber.fee;
+    const oldFee = appointment.fee;
+    await this.reprice(m, appointment, chamber, input.date);
     appointment.chamberId = chamber.id;
     appointment.chamberTurnId = turn.id;
     appointment.appointmentDate = input.date;
     appointment.slotNumber = slot.slotNumber;
+    appointment.reportSerial = reportSerial;
     appointment.slotStartTime = slot.startTime;
     appointment.slotEndTime = slot.endTime;
     appointment.durationMinutes = turn.slotDurationMinutes;
@@ -217,8 +254,8 @@ export class AppointmentBookingService {
       m,
       actor,
       appointment.id,
-      AppointmentStatus.SCHEDULED,
-      AppointmentStatus.SCHEDULED,
+      appointment.status,
+      appointment.status,
       (reason ? `${note}: ${reason}` : note).slice(0, 255),
     );
     await this.writeAudit(m, actor, appointment, 'appointment.reschedule', {
@@ -228,9 +265,88 @@ export class AppointmentBookingService {
         turnId: turn.id,
         date: input.date,
         slotNumber: slot.slotNumber,
+        reportSerial,
       },
       reason: reason || null,
+      fee: { from: oldFee, to: appointment.fee },
     });
+  }
+
+  /**
+   * The fee an appointment would have if moved to a chamber and date, worked
+   * out as rescheduling does, saving nothing.
+   */
+  async previewMove(
+    appointmentId: number,
+    { chamberId, date }: { chamberId: number; date: string },
+    opts: BookingOptions = {},
+  ): Promise<{ allowed: boolean; fee: number | null; reason: string | null }> {
+    if (!isValidDate(date)) throw new BadRequestException('Invalid date');
+    const m = this.db.manager;
+    const appointment = await m.findOne(Appointment, {
+      where: { id: appointmentId },
+    });
+    if (
+      !appointment ||
+      (opts.restrictToDoctorId !== undefined &&
+        appointment.doctorId !== opts.restrictToDoctorId)
+    ) {
+      throw new NotFoundException('Appointment not found');
+    }
+    const chamber = await m.findOne(Chamber, {
+      where: { id: chamberId, doctorId: appointment.doctorId },
+    });
+    if (!chamber) {
+      throw new NotFoundException('Chamber not found for this doctor');
+    }
+    try {
+      // Changes the loaded copy only.
+      await this.reprice(m, appointment, chamber, date);
+    } catch (e) {
+      if (!(e instanceof ConflictException)) throw e;
+      return { allowed: false, fee: null, reason: e.message };
+    }
+    return { allowed: true, fee: appointment.fee, reason: null };
+  }
+
+  /**
+   * The fee of an appointment that is moving. In the same chamber it stays
+   * while the time frame that set it still covers the new date, and a standard
+   * fee that stays standard keeps the booked amount. Otherwise, and always in
+   * another chamber, it is worked out again for the new date; a report show
+   * that is no longer allowed cannot move there.
+   */
+  private async reprice(
+    m: EntityManager,
+    appointment: Appointment,
+    chamber: Chamber,
+    date: string,
+  ): Promise<void> {
+    const sameChamber = chamber.id === appointment.chamberId;
+    const { feeWindowValue: value, feeWindowUnit: unit } = appointment;
+    if (sameChamber && value && unit && appointment.referenceAppointmentId) {
+      const from = await m.findOne(Appointment, {
+        where: { id: appointment.referenceAppointmentId },
+      });
+      if (from && stillCovers(from.appointmentDate, { value, unit }, date)) {
+        return;
+      }
+    }
+    const priced = await this.fees.price(
+      m,
+      chamber,
+      appointment.patientId,
+      appointment.visitKind,
+      date,
+    );
+    if (!priced.quote.allowed) {
+      throw new ConflictException(priced.quote.reason);
+    }
+    if (sameChamber && !value && !priced.quote.window) {
+      appointment.referenceAppointmentId = priced.referenceAppointmentId;
+      return;
+    }
+    Object.assign(appointment, feeColumns(appointment.visitKind, priced));
   }
 
   cancel(
@@ -240,11 +356,12 @@ export class AppointmentBookingService {
     opts: BookingOptions = {},
   ): Promise<void> {
     return this.transition(actor, appointmentId, opts, (a) => {
-      if (a.status !== AppointmentStatus.SCHEDULED) {
-        throw new ConflictException(
-          'Only a scheduled appointment can be cancelled',
-        );
-      }
+      const refused = moveError(
+        a.status,
+        AppointmentStatus.CANCELLED,
+        actor.type,
+      );
+      if (refused) throw new ConflictException(refused);
       a.status = AppointmentStatus.CANCELLED;
       a.cancelledAt = new Date();
       a.cancelledByType = actor.type;
@@ -254,27 +371,37 @@ export class AppointmentBookingService {
     });
   }
 
+  /**
+   * Confirm, start, hold, resume, complete or mark a no-show. Cancelling has
+   * its own method because it carries a reason. Every move is checked against
+   * `status-rules`.
+   */
   changeStatus(
     actor: BookingActor,
     appointmentId: number,
-    status: AppointmentStatus.COMPLETED | AppointmentStatus.NO_SHOW,
+    status: Exclude<AppointmentStatus, AppointmentStatus.CANCELLED>,
     opts: BookingOptions = {},
   ): Promise<void> {
     return this.transition(actor, appointmentId, opts, (a) => {
-      if (a.status !== AppointmentStatus.SCHEDULED) {
-        throw new ConflictException(
-          'Only a scheduled appointment can change status',
-        );
+      const refused = moveError(a.status, status, actor.type);
+      if (refused) throw new ConflictException(refused);
+      if (
+        status === AppointmentStatus.IN_PROGRESS ||
+        status === AppointmentStatus.NO_SHOW
+      ) {
+        // Resuming a consultation that was on hold has no time rule.
+        if (a.status === AppointmentStatus.CONFIRMED) {
+          const now = opts.now ?? new Date();
+          const premature = prematureStatusReason(
+            status,
+            a.appointmentDate,
+            a.slotStartTime,
+            todayDhaka(now),
+            nowMinutesDhaka(now),
+          );
+          if (premature) throw new ConflictException(premature);
+        }
       }
-      const now = opts.now ?? new Date();
-      const premature = prematureStatusReason(
-        status,
-        a.appointmentDate,
-        a.slotStartTime,
-        todayDhaka(now),
-        nowMinutesDhaka(now),
-      );
-      if (premature) throw new ConflictException(premature);
       a.status = status;
       if (status === AppointmentStatus.COMPLETED) a.completedAt = new Date();
       return null;
@@ -417,12 +544,17 @@ export class AppointmentBookingService {
       );
     }
 
-    const slots = buildSlots(turnToInput(turn));
+    const reportSerial = usesReportList(chamber, input.visitKind);
+    const slots = buildSlots(turnList(turnToInput(turn), reportSerial));
     if (slots.length === 0) {
-      throw new BadRequestException('Turn has no bookable slots');
+      throw new BadRequestException(
+        reportSerial
+          ? 'This turn takes no report shows'
+          : 'Turn has no bookable slots',
+      );
     }
     const live = await m.find(Appointment, {
-      select: { slotNumber: true, patientId: true },
+      select: { slotNumber: true, patientId: true, reportSerial: true },
       where: {
         chamberTurnId: turnId,
         appointmentDate: date,
@@ -439,7 +571,10 @@ export class AppointmentBookingService {
     const nowMinutes = nowMinutesDhaka(now);
     const started = (startTime: string) =>
       date === today && toMinutes(startTime) <= nowMinutes;
-    const taken = live.map((a) => a.slotNumber);
+    const taken = live
+      .filter((a) => a.reportSerial === reportSerial)
+      .map((a) => a.slotNumber);
+    const serial = reportSerial ? 'report show serial' : 'slot';
 
     let slot;
     if (input.slotNumber !== undefined) {
@@ -460,7 +595,7 @@ export class AppointmentBookingService {
         .filter((s) => started(s.startTime))
         .map((s) => s.slotNumber);
       if (!lowestFreeSlot(slots, taken)) {
-        throw new ConflictException('No free slot left in this turn');
+        throw new ConflictException(`No free ${serial} left in this turn`);
       }
       slot = lowestFreeSlot(slots, [...taken, ...unusable]);
       if (!slot) {
@@ -470,7 +605,7 @@ export class AppointmentBookingService {
       }
     }
 
-    return { turn, chamber, patient, slot };
+    return { turn, chamber, patient, slot, reportSerial };
   }
 
   private async bookInTransaction(
@@ -480,9 +615,28 @@ export class AppointmentBookingService {
     now: Date,
   ): Promise<number> {
     const { patientId, doctorId, chamberId, turnId, date } = input;
-    const { turn, chamber, patient, slot } = await this.reserve(m, input, now);
+    const { turn, chamber, patient, slot, reportSerial } = await this.reserve(
+      m,
+      input,
+      now,
+    );
+
+    const visitKind = input.visitKind ?? VisitKind.CONSULTATION;
+    const priced = await this.fees.price(
+      m,
+      chamber,
+      patientId,
+      visitKind,
+      date,
+    );
+    if (!priced.quote.allowed) {
+      throw new ConflictException(priced.quote.reason);
+    }
+    const price = feeColumns(visitKind, priced);
 
     const repo = m.getRepository(Appointment);
+    // A patient's request waits for confirmation; staff bookings are confirmed.
+    const status = initialStatus(actor.type);
     const appointment = await repo.save(
       repo.create({
         patientId,
@@ -491,12 +645,13 @@ export class AppointmentBookingService {
         chamberTurnId: turnId,
         appointmentDate: date,
         slotNumber: slot.slotNumber,
+        reportSerial,
         slotStartTime: slot.startTime,
         slotEndTime: slot.endTime,
         durationMinutes: turn.slotDurationMinutes,
-        fee: chamber.fee,
-        status: AppointmentStatus.SCHEDULED,
-        category: AppointmentCategory.NEW,
+        visitKind,
+        ...price,
+        status,
         patientDetails: {
           fullName: patient.name,
           mobile: patient.account.mobile,
@@ -505,14 +660,7 @@ export class AppointmentBookingService {
         bookedById: actor.id,
       }),
     );
-    await this.writeLog(
-      m,
-      actor,
-      appointment.id,
-      null,
-      AppointmentStatus.SCHEDULED,
-      null,
-    );
+    await this.writeLog(m, actor, appointment.id, null, status, null);
     await this.writeAudit(m, actor, appointment, 'appointment.create', {
       patientId,
       doctorId,
@@ -520,6 +668,9 @@ export class AppointmentBookingService {
       turnId,
       date,
       slotNumber: slot.slotNumber,
+      reportSerial,
+      visitKind,
+      ...price,
     });
     return appointment.id;
   }
