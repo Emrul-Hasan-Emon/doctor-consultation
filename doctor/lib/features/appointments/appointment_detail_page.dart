@@ -8,6 +8,7 @@ import '../../core/widgets/async_body.dart';
 import '../../core/widgets/confirm.dart';
 import '../../core/widgets/status_chip.dart';
 import 'appointment_parts.dart';
+import '../prescription/prescription_page.dart';
 import 'reschedule_page.dart';
 
 /// What the buttons do, by status. The server has the last word.
@@ -111,6 +112,15 @@ class _AppointmentDetailPageState extends State<AppointmentDetailPage> {
                       FilledButton(
                         onPressed: _busy ? null : () => _status(next),
                         child: Text(key.tr),
+                      ),
+                    if (status == 'IN_PROGRESS' ||
+                        status == 'ON_HOLD' ||
+                        status == 'COMPLETED')
+                      FilledButton.tonal(
+                        onPressed: () => Get.to<void>(
+                          () => PrescriptionPage(appointmentId: widget.id),
+                        ),
+                        child: Text('rx.title'.tr),
                       ),
                     if (live)
                       OutlinedButton(

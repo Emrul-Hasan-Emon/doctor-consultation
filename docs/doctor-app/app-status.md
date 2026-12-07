@@ -16,7 +16,7 @@ Written 7 December 2026. `flutter analyze` is clean and `flutter test` passes (1
 
 ## Not built yet
 
-- Prescription editor, view, PDF and send (phase 8.9 and 8.10). Medicines shows "Coming soon".
+- Prescription PDF link and send (8.10), the five history entries (vitals, past illness, drug, family, obstetric), saved items, and the past-records panel. Medicines screen shows "Coming soon".
 - Editing the profile, chambers and weekly turns. These stay on the web portal.
 - Release build and app icons (8.11).
 - The booking screens look 30 days ahead.
@@ -29,3 +29,9 @@ Written 7 December 2026. `flutter analyze` is clean and `flutter test` passes (1
 ## Code map
 
 `lib/core/api` (client, tokens, errors), `lib/core/session`, `lib/core/format`, `lib/core/widgets`, `lib/features/{auth,dashboard,appointments,patients,more,home}`.
+
+## Prescription editor (8.9)
+- Opens from an appointment that is In progress, On hold or Completed; opening is safe to repeat.
+- Findings by kind (complaints, diagnosis, tests, advice), medicines from the catalog, the doctor's saved list or written by hand, and a follow-up in days with a note.
+- Save draft sends the whole document (`PUT doctor/diagnosis/:id`). There is no autosave; leaving with unsaved changes asks first.
+- Complete saves, then completes. Staff do not see the button, and the server refuses them too. A completed prescription is read only.
