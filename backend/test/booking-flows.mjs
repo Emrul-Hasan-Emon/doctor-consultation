@@ -926,6 +926,106 @@ await check('the doctor sees, books and moves in the report list', async () => {
   assert.equal(status(await ask(8), 200).slots[0].status, 'FREE');
 });
 
+// ================================================================ activity
+section('Activity log');
+const actDoctor = await newDoctor();
+const actRoom = await own(actDoctor, 'Activity', '09:00', '12:00', 9, { advanceBookingDays: 30 });
+const feed = async (query, token) =>
+  status(token ? await D('GET', `activity?${query}`, token) : await A('GET', `activity?${query}`), 200);
+const history = async (appointment) =>
+  (await feed(`area=appointments&entityId=${appointment.id}&limit=50`)).items;
+const wording = (items) => items.map((i) => i.label).reverse();
+let lived;
+
+await check('every step of a visit is recorded with who did it', async () => {
+  const patient = await newPatient(actDoctor);
+  lived = await booked(patient, actDoctor, actRoom, 2);
+  await sql('UPDATE appointment SET "appointmentDate" = $1, "slotNumber" = $2 WHERE id = $3', [day(-1), ++serial, lived.id]);
+  for (const next of ['IN_PROGRESS', 'ON_HOLD', 'IN_PROGRESS', 'COMPLETED']) {
+    status(await D('PATCH', `appointment/${lived.id}/status`, actDoctor.token, { status: next }), 200);
+  }
+  const items = await history(lived);
+  assert.deepEqual(wording(items), [
+    'Booked an appointment',
+    'Started the consultation',
+    'Put the consultation on hold',
+    'Resumed the consultation',
+    'Completed the appointment',
+  ]);
+  assert.deepEqual(items.map((i) => i.actor.type).reverse(), ['ADMIN', 'DOCTOR', 'DOCTOR', 'DOCTOR', 'DOCTOR']);
+  assert.ok(items.every((i) => i.actor.name), 'every entry names who acted');
+  assert.equal(items[0].appointment.patientName, 'Book Patient');
+  assert.equal(items[0].appointment.doctorName, actDoctor.name);
+  assert.match(items[4].detail, /Consultation, .*serial/);
+});
+
+await check('a cancellation keeps its reason, and a move says where it went', async () => {
+  const patient = await newPatient(actDoctor);
+  const visit = await booked(patient, actDoctor, actRoom, 3);
+  status(await move(visit, moveBody(actRoom, 4, { reason: 'Travelling' })), 200);
+  status(await cancel(visit, 'Patient asked'), 200);
+  const items = await history(visit);
+  assert.deepEqual(wording(items), ['Booked an appointment', 'Moved an appointment', 'Cancelled the appointment']);
+  assert.match(items[1].detail, new RegExp(`From ${day(3)} to ${day(4)}`));
+  assert.match(items[1].detail, /Reason: Travelling/);
+  assert.match(items[0].detail, /Reason: Patient asked/);
+});
+
+await check('signing in, out and failing to are recorded', async () => {
+  const number = mobile();
+  const doctor = await created('doctor', { name: 'Dr. Signs In', mobile: number, password: PASSWORD, status: 'APPROVED', fee: 100 });
+  status(await call('POST', '/auth/doctor/login', null, { identifier: number, password: 'not the password' }), 401);
+  const session = status(await call('POST', '/auth/doctor/login', null, { identifier: number, password: PASSWORD }), 200);
+  status(await call('POST', '/auth/doctor/logout', session.accessToken, { refreshToken: session.refreshToken }), 204);
+  const items = (await feed(`area=sign_in&actorType=DOCTOR&actorId=${doctor.id}`)).items;
+  assert.deepEqual(wording(items), ['Failed to sign in', 'Signed in', 'Signed out']);
+  assert.ok(items.every((i) => i.actor.name === 'Dr. Signs In' && i.entityType === 'Account'));
+  assert.ok(items.every((i) => i.ip), 'the address is kept');
+});
+
+await check('five failed attempts are recorded as a lock', async () => {
+  const number = mobile();
+  const doctor = await created('doctor', { name: 'Dr. Locked Out', mobile: number, password: PASSWORD, status: 'APPROVED', fee: 100 });
+  for (let i = 0; i < 5; i++) {
+    status(await call('POST', '/auth/doctor/login', null, { identifier: number, password: 'wrong-password' }), 401);
+  }
+  const items = (await feed(`area=sign_in&actorType=DOCTOR&actorId=${doctor.id}&limit=50`)).items;
+  assert.equal(items.filter((i) => i.action === 'auth.login_failed').length, 5);
+  assert.equal(items.filter((i) => i.action === 'auth.locked').length, 1);
+});
+
+await check('the feed filters by group, actor, date and words', async () => {
+  const all = await feed(`doctorId=${actDoctor.id}&limit=100`);
+  assert.ok(all.meta.total >= 9);
+  assert.ok(all.items.every((i, n) => n === 0 || all.items[n - 1].at >= i.at), 'newest first');
+  const completed = await feed(`area=appointments&action=appointment.status&search=COMPLETED&doctorId=${actDoctor.id}`);
+  assert.ok(completed.items.length >= 1 && completed.items.every((i) => i.action === 'appointment.status'));
+  assert.equal((await feed(`actorType=ADMIN&entityId=${lived.id}&area=appointments`)).meta.total, 1);
+  assert.equal((await feed(`from=${day(1)}`)).meta.total, 0);
+  assert.ok((await feed(`from=${day(0)}&to=${day(0)}`)).meta.total > 0);
+  assert.equal((await feed(`search=${encodeURIComponent('Dr. Signs In')}&area=sign_in`)).items.every((i) => i.actor.name === 'Dr. Signs In'), true);
+  status(await A('GET', 'activity?area=nothing'), 400);
+  status(await A('GET', 'activity?from=yesterday'), 400);
+  status(await call('GET', '/admin/activity', actDoctor.token), 403);
+});
+
+await check('a doctor sees only what concerns them, staff included', async () => {
+  const mine = await feed('limit=100', actDoctor.token);
+  assert.ok(mine.items.some((i) => i.entityId === lived.id && i.entityType === 'Appointment'));
+  assert.ok(mine.items.every((i) => i.appointment === null ? i.actor.id === actDoctor.id || i.onBehalfOfDoctorId === actDoctor.id || i.actor.type === 'DOCTOR_STAFF' : i.appointment.doctorId === actDoctor.id));
+  const stranger = await newDoctor();
+  const theirs = await feed('limit=100', stranger.token);
+  assert.ok(theirs.items.every((i) => i.entityId !== lived.id || i.entityType !== 'Appointment'));
+  // A doctorId in the query does not widen what a doctor sees.
+  const sneaky = await feed(`doctorId=${actDoctor.id}&limit=100`, stranger.token);
+  assert.ok(sneaky.items.every((i) => i.entityId !== lived.id || i.entityType !== 'Appointment'));
+  const number = mobile();
+  await created('doctor-staff', { doctorId: actDoctor.id, name: 'Front Desk', mobile: number, password: PASSWORD });
+  const staff = await login('doctor-staff', number);
+  assert.ok((await feed('area=appointments&limit=100', staff)).items.some((i) => i.entityId === lived.id));
+  status(await call('GET', '/doctor/activity', null), 401);
+});
+
 // ================================================================ lists
 section('Lists and summaries');
 await check('filters and pages the list', async () => {
