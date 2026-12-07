@@ -1,7 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
+import { Button } from "@/shared/ui/button";
 import { Modal } from "@/shared/ui/modal";
 import { Spinner } from "@/shared/ui/spinner";
 import { ErrorState } from "@/shared/ui/empty-state";
@@ -10,6 +12,8 @@ import { StatusBadge } from "@/shared/ui/status-badge";
 import { api, errorMessage } from "@/apps/admin/lib/api";
 import { formatTime } from "@/shared/lib/format";
 import type { SlotInfo } from "@/apps/admin/lib/types";
+import { VISIT_LABEL } from "@/shared/appointments/visit";
+import type { VisitKind } from "@/shared/chamber/fee-rules";
 
 export interface SlotTarget {
   doctorId: number;
@@ -17,6 +21,8 @@ export interface SlotTarget {
   turnId: number;
   date: string;
   title: string;
+  /** The chamber numbers report shows in a list of their own. */
+  hasReportList: boolean;
 }
 
 export function SlotsModal({
@@ -26,12 +32,20 @@ export function SlotsModal({
   target: SlotTarget | null;
   onClose: () => void;
 }) {
+  const [shown, setShown] = useState<VisitKind>("CONSULTATION");
+  const list = target?.hasReportList ? shown : undefined;
   const { data, error, isLoading, refetch } = useQuery({
-    queryKey: ["schedule", "slots", target?.turnId, target?.date],
+    queryKey: ["schedule", "slots", target?.turnId, target?.date, list],
     queryFn: () =>
       api<{ turnId: number; date: string; slots: SlotInfo[] }>(
         "admin/appointment/slots",
-        { query: { turnId: target?.turnId, date: target?.date } },
+        {
+          query: {
+            turnId: target?.turnId,
+            date: target?.date,
+            visitKind: list,
+          },
+        },
       ),
     enabled: !!target,
   });
@@ -43,6 +57,21 @@ export function SlotsModal({
       onClose={onClose}
       size="lg"
     >
+      {target?.hasReportList && (
+        <div role="group" aria-label="Serial list" className="mb-3 flex gap-2">
+          {(["CONSULTATION", "REPORT"] as const).map((kind) => (
+            <Button
+              key={kind}
+              size="sm"
+              variant={shown === kind ? "primary" : "secondary"}
+              aria-pressed={shown === kind}
+              onClick={() => setShown(kind)}
+            >
+              {VISIT_LABEL[kind]} list
+            </Button>
+          ))}
+        </div>
+      )}
       {isLoading && <Spinner />}
       {error && (
         <ErrorState message={errorMessage(error)} onRetry={() => refetch()} />
@@ -87,6 +116,8 @@ export function SlotsModal({
                     turnId: String(target.turnId),
                     date: target.date,
                     slotNumber: String(s.slotNumber),
+                    // In its own list the type is already settled.
+                    ...(list ? { visitKind: list } : {}),
                   }).toString()}`}
                 >
                   Book

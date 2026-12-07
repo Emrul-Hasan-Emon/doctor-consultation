@@ -121,8 +121,14 @@ export function DailyView() {
   const turns = working.flatMap((d) =>
     d.chambers.flatMap((c) => (c.isOff ? [] : c.turns)),
   );
-  const totalCapacity = turns.reduce((s, t) => s + t.capacity, 0);
-  const totalBooked = turns.reduce((s, t) => s + t.booked, 0);
+  const totalCapacity = turns.reduce(
+    (s, t) => s + t.capacity + (t.report?.capacity ?? 0),
+    0,
+  );
+  const totalBooked = turns.reduce(
+    (s, t) => s + t.booked + (t.report?.booked ?? 0),
+    0,
+  );
   const doctorsWorking = working.filter((d) =>
     d.chambers.some((c) => !c.isOff && c.turns.length > 0),
   ).length;
@@ -247,6 +253,7 @@ export function DailyView() {
                 chamberId,
                 turnId: turn.turnId,
                 date,
+                hasReportList: !!turn.report,
                 title: `${chamberName} ${formatTime(turn.startTime)} - ${formatTime(turn.endTime)}`,
               })
             }
@@ -324,6 +331,11 @@ function DoctorCard({
                         {t.slotDurationMinutes} min
                       </span>
                       <Occupancy turn={t} />
+                      {t.report && (
+                        <span className="text-xs text-zinc-600">
+                          Report shows {t.report.booked}/{t.report.capacity}
+                        </span>
+                      )}
                       <Button
                         size="sm"
                         variant="secondary"
