@@ -250,3 +250,44 @@ describe('planScheduleChange', () => {
     expect(plan.dayStates).toEqual([{ weekday: 1, isOff: true }]);
   });
 });
+
+describe('planScheduleChange: report show places', () => {
+  const plan = (
+    stored: number | null,
+    sent: number | null | undefined,
+    usage = used(),
+    maxPatients = 10,
+  ) => {
+    const next = day();
+    next.turns[0] = {
+      ...next.turns[0],
+      maxPatients,
+      maxReportPatients: sent,
+    };
+    return planScheduleChange(
+      [existing({ maxReportPatients: stored })],
+      [2],
+      [next],
+      usage,
+    );
+  };
+  const saved = (...args: Parameters<typeof plan>) =>
+    plan(...args).updateTurns[0].turn.maxReportPatients;
+
+  it('keeps the stored number when none is sent, and takes a sent one', () => {
+    expect(saved(4, undefined)).toBe(4);
+    expect(saved(null, undefined)).toBeNull();
+    expect(saved(4, 2)).toBe(2);
+    expect(saved(4, null)).toBeNull();
+  });
+  it('trims a kept number to what fits', () => {
+    expect(saved(40, undefined)).toBe(12);
+  });
+  it('refuses to go below a booked report serial', () => {
+    const booked = used({ scheduledCount: 1, maxScheduledReportSlot: 3 });
+    expect(plan(5, 2, booked).conflicts.join()).toMatch(/report serial/);
+    expect(plan(5, 3, booked).conflicts).toEqual([]);
+    // null follows max patients.
+    expect(plan(5, null, booked, 2).conflicts.join()).toMatch(/report serial/);
+  });
+});
