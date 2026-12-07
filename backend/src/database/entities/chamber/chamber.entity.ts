@@ -9,12 +9,13 @@ import {
 } from 'typeorm';
 import type { Relation } from 'typeorm';
 import { AppBaseEntity } from '../base/app-base.entity';
-import { ChamberType } from '../../enums';
+import { ChamberType, ReportSerialMode } from '../../enums';
 import { Doctor } from '../doctor/doctor.entity';
 import { Hospital } from '../doctor/hospital.entity';
 import { Division } from '../location/division.entity';
 import { District } from '../location/district.entity';
 import { ChamberDay } from './chamber-day.entity';
+import { ChamberFeeRule } from './chamber-fee-rule.entity';
 
 @Entity('chamber')
 @Check(
@@ -25,7 +26,7 @@ import { ChamberDay } from './chamber-day.entity';
   'CHK_chamber_place',
   `"chamberType" = 'ONLINE' OR ("divisionId" IS NOT NULL AND "districtId" IS NOT NULL AND "address" IS NOT NULL)`,
 )
-@Check('CHK_chamber_fee', '"fee" >= 0 AND "followupFee" >= 0')
+@Check('CHK_chamber_fee', '"fee" >= 0')
 // Partial unique index, created by hand in a migration.
 @Index('IDX_chamber_one_online', { synchronize: false })
 export class Chamber extends AppBaseEntity {
@@ -56,12 +57,20 @@ export class Chamber extends AppBaseEntity {
   @Column({ type: 'text', nullable: true })
   address: string | null;
 
-  /** Consultation fee (BDT) for every turn of this chamber. */
+  /** Standard consultation fee (BDT): used when no time frame covers a visit. */
   @Column({ type: 'int', default: 0 })
   fee: number;
 
-  @Column({ type: 'int', default: 0 })
-  followupFee: number;
+  /** Off: a report show is free. On: its fee comes from the report rules. */
+  @Column({ default: false })
+  chargesReportFee: boolean;
+
+  @Column({
+    type: 'enum',
+    enum: ReportSerialMode,
+    default: ReportSerialMode.SHARED,
+  })
+  reportSerialMode: ReportSerialMode;
 
   @Column({ type: 'text', nullable: true })
   addressBN: string | null;
@@ -99,4 +108,7 @@ export class Chamber extends AppBaseEntity {
 
   @OneToMany(() => ChamberDay, (day) => day.chamber)
   days: Relation<ChamberDay[]>;
+
+  @OneToMany(() => ChamberFeeRule, (rule) => rule.chamber)
+  feeRules: Relation<ChamberFeeRule[]>;
 }
