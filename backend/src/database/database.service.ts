@@ -11,6 +11,7 @@ import {
   AuditLog,
   AuthToken,
   ChamberDay,
+  ChamberFeeRule,
   ChamberTurn,
   Chamber,
   DiagnosisItem,
@@ -59,6 +60,8 @@ export class DatabaseService {
     readonly authTokenRepository: Repository<AuthToken>,
     @InjectRepository(ChamberDay)
     readonly chamberDayRepository: Repository<ChamberDay>,
+    @InjectRepository(ChamberFeeRule)
+    readonly chamberFeeRuleRepository: Repository<ChamberFeeRule>,
     @InjectRepository(ChamberTurn)
     readonly chamberTurnRepository: Repository<ChamberTurn>,
     @InjectRepository(Chamber) readonly chamberRepository: Repository<Chamber>,

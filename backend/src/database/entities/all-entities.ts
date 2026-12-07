@@ -6,6 +6,7 @@ import {
   AuditLog,
   AuthToken,
   ChamberDay,
+  ChamberFeeRule,
   ChamberTurn,
   Chamber,
   DiagnosisItem,
@@ -38,6 +39,7 @@ import {
 
 /** Single source of truth. Registered in DatabaseModule and the CLI data source. */
 export const ALL_ENTITIES = [
+  ChamberFeeRule,
   AdminUser,
   Area,
   AppointmentStatusLog,
