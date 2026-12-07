@@ -63,7 +63,13 @@ export function DoctorShell({ children }: { children: ReactNode }) {
       home="/doctor"
       title="Doctor portal"
       // The badge is the number of today's visits still to be seen.
-      nav={nav(summary?.today.scheduled, session?.type === "DOCTOR")}
+      nav={nav(
+        summary &&
+          summary.today.confirmed +
+            summary.today.inProgress +
+            summary.today.onHold,
+        session?.type === "DOCTOR",
+      )}
       user={
         isStaff
           ? {

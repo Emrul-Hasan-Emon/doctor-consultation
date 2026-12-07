@@ -65,7 +65,7 @@ const columns: Column<DoctorAppointment>[] = [
           {formatTime(a.slotStartTime)}
         </span>
         <span className="block text-xs text-zinc-500">
-          Serial {a.slotNumber}
+          {a.reportSerial ? "Report serial" : "Serial"} {a.slotNumber}
         </span>
       </span>
     ),
@@ -147,7 +147,10 @@ export function DashboardView() {
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <Stat
           label="To be seen today"
-          value={data?.today.scheduled}
+          value={
+            data &&
+            data.today.confirmed + data.today.inProgress + data.today.onHold
+          }
           href="/doctor/appointments"
           icon={Clock}
           tint="bg-blue-50 text-blue-700"
