@@ -18,9 +18,10 @@ import { AuthActor } from '../types/auth-actor';
 @Injectable()
 export class ActorContextInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
-    const actor = context
+    const request = context
       .switchToHttp()
-      .getRequest<Request & { actor?: AuthActor }>().actor;
+      .getRequest<Request & { actor?: AuthActor }>();
+    const actor = request.actor;
     if (!actor) return next.handle();
     return new Observable((subscriber) =>
       actorContext.run(
@@ -28,6 +29,7 @@ export class ActorContextInterceptor implements NestInterceptor {
           id: actor.profileId,
           name: actor.name,
           type: actor.type as unknown as ActorType,
+          ip: request.ip ?? null,
         },
         () => next.handle().subscribe(subscriber),
       ),

@@ -6,6 +6,8 @@ export interface ActorSnapshot {
   id: number;
   name: string | null;
   type: ActorType;
+  /** Where the request came from. */
+  ip?: string | null;
 }
 
 export const actorContext = new AsyncLocalStorage<ActorSnapshot>();
