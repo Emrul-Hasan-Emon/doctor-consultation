@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { serialText } from "@/shared/appointments/visit";
 import { useRouter } from "next/navigation";
 import { Person } from "@/shared/ui/avatar";
 import { DataTable, type Column } from "@/shared/ui/data-table";
@@ -21,7 +22,7 @@ const columns: Column<DoctorAppointment>[] = [
           {formatDate(a.appointmentDate)}
         </span>
         <span className="block text-xs text-zinc-500">
-          {formatTime(a.slotStartTime)}, serial {a.slotNumber}
+          {formatTime(a.slotStartTime)}, {serialText(a)}
         </span>
       </Link>
     ),

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { VISIT_LABEL } from "@/shared/appointments/visit";
 import { useState } from "react";
 import { FileText } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,6 +17,12 @@ import { PageHeader } from "@/shared/ui/page-header";
 import { Spinner } from "@/shared/ui/spinner";
 import { STATUS_LABEL, StatusBadge } from "@/shared/ui/status-badge";
 import { useToast } from "@/shared/ui/toast";
+import {
+  CHANGE_DONE,
+  isOngoing,
+  isOpen,
+  type ChangeableStatus,
+} from "@/shared/appointments/status";
 import { FormError } from "@/shared/forms/form-error";
 import { chamberLabel } from "@/shared/lib/chamber";
 import {
@@ -55,7 +62,6 @@ const rescheduleChambers = async () =>
   (await api<ChamberOption[]>("doctor/chamber/options")).map((c) => ({
     id: c.id,
     label: `${chamberLabel(c)} (${formatMoney(c.fee)})`,
-    fee: c.fee,
   }));
 
 /** Everything a status change touches. */
@@ -139,15 +145,13 @@ export function AppointmentDetailView({ id }: { id: number }) {
   });
 
   const mark = useMutation({
-    mutationFn: (status: "COMPLETED" | "NO_SHOW") =>
+    mutationFn: (status: ChangeableStatus) =>
       api(`doctor/appointment/${id}/status`, {
         method: "PATCH",
         body: { status },
       }),
     onSuccess: async (_r, status) => {
-      toast.success(
-        status === "COMPLETED" ? "Marked as completed" : "Marked as no-show",
-      );
+      toast.success(CHANGE_DONE[status]);
       await refresh();
     },
     onError: (e) => toast.error(errorMessage(e)),
@@ -171,13 +175,17 @@ export function AppointmentDetailView({ id }: { id: number }) {
     );
 
   const today = todayDhaka();
-  const scheduled = data.status === "SCHEDULED";
-  const written = data.status === "SCHEDULED" || data.status === "COMPLETED";
+  const open = isOpen(data.status);
+  const ongoing = isOngoing(data.status);
+  const written =
+    data.status !== "PENDING" &&
+    !["CANCELLED", "NO_SHOW"].includes(data.status);
+  const busy = mark.isPending;
   const finished = prescription.data?.status === "COMPLETED";
   // The server has the final say; these only hide what it would refuse.
-  const canComplete = scheduled && data.appointmentDate <= today;
+  const canStart = data.status === "CONFIRMED" && data.appointmentDate <= today;
   const canNoShow =
-    scheduled &&
+    data.status === "CONFIRMED" &&
     (data.appointmentDate < today ||
       (data.appointmentDate === today && data.slotStartTime <= timeDhaka()));
   const online = data.chamber.chamberType === "ONLINE";
@@ -189,8 +197,8 @@ export function AppointmentDetailView({ id }: { id: number }) {
         description={`${formatDate(data.appointmentDate)}, ${formatTime(data.slotStartTime)}`}
         back={back}
         actions={
-          written && (
-            <>
+          <>
+            {written && (
               <Link
                 href={`/doctor/appointments/${id}/${finished ? "prescription" : "prescribe"}`}
               >
@@ -203,34 +211,59 @@ export function AppointmentDetailView({ id }: { id: number }) {
                       : "Write prescription"}
                 </Button>
               </Link>
-              {canComplete && (
-                <Button
-                  variant="secondary"
-                  onClick={() => setConfirm("COMPLETED")}
-                >
-                  Mark completed
-                </Button>
-              )}
-              {canNoShow && (
-                <Button
-                  variant="secondary"
-                  onClick={() => setConfirm("NO_SHOW")}
-                >
-                  No show
-                </Button>
-              )}
-              {scheduled && (
-                <Button variant="secondary" onClick={() => setMoveOpen(true)}>
-                  Reschedule
-                </Button>
-              )}
-              {scheduled && (
-                <Button variant="danger" onClick={() => setCancelOpen(true)}>
-                  Cancel
-                </Button>
-              )}
-            </>
-          )
+            )}
+            {data.status === "PENDING" && (
+              <Button loading={busy} onClick={() => mark.mutate("CONFIRMED")}>
+                Confirm
+              </Button>
+            )}
+            {canStart && (
+              <Button loading={busy} onClick={() => mark.mutate("IN_PROGRESS")}>
+                Start consultation
+              </Button>
+            )}
+            {data.status === "IN_PROGRESS" && (
+              <Button
+                variant="secondary"
+                loading={busy}
+                onClick={() => mark.mutate("ON_HOLD")}
+              >
+                Put on hold
+              </Button>
+            )}
+            {data.status === "ON_HOLD" && (
+              <Button
+                variant="secondary"
+                loading={busy}
+                onClick={() => mark.mutate("IN_PROGRESS")}
+              >
+                Resume
+              </Button>
+            )}
+            {ongoing && (
+              <Button
+                variant="secondary"
+                onClick={() => setConfirm("COMPLETED")}
+              >
+                Mark completed
+              </Button>
+            )}
+            {canNoShow && (
+              <Button variant="secondary" onClick={() => setConfirm("NO_SHOW")}>
+                No show
+              </Button>
+            )}
+            {open && (
+              <Button variant="secondary" onClick={() => setMoveOpen(true)}>
+                Reschedule
+              </Button>
+            )}
+            {open && (
+              <Button variant="danger" onClick={() => setCancelOpen(true)}>
+                Cancel
+              </Button>
+            )}
+          </>
         }
       />
 
@@ -275,7 +308,11 @@ export function AppointmentDetailView({ id }: { id: number }) {
                   label: "Time",
                   value: `${formatTime(data.slotStartTime)} to ${formatTime(data.slotEndTime)}`,
                 },
-                { label: "Serial", value: data.slotNumber },
+                { label: "Visit type", value: VISIT_LABEL[data.visitKind] },
+                {
+                  label: data.reportSerial ? "Report serial" : "Serial",
+                  value: data.slotNumber,
+                },
                 { label: "Fee", value: formatMoney(data.fee) },
                 {
                   label: "Category",
