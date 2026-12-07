@@ -1,41 +1,81 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../app/routes.dart';
+import '../../core/session/session_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/coming_soon.dart';
+import '../../core/widgets/confirm.dart';
 import '../../core/widgets/language_switch.dart';
+import 'activity_page.dart';
+import 'chambers_page.dart';
+import 'profile_page.dart';
+import 'schedule_page.dart';
+import 'server_dialog.dart';
+import 'staff_page.dart';
 
 /// Everything that is not used many times a day.
 class MorePage extends StatelessWidget {
   const MorePage({super.key});
 
-  static const _items = [
-    (key: 'more.profile', icon: Icons.person_outline),
-    (key: 'more.chambers', icon: Icons.apartment_outlined),
-    (key: 'more.schedule', icon: Icons.calendar_month_outlined),
-    (key: 'more.staff', icon: Icons.group_outlined),
-    (key: 'more.medicines', icon: Icons.medication_outlined),
-  ];
-
   @override
   Widget build(BuildContext context) {
+    final session = Get.find<SessionController>();
+    final items = <({String key, IconData icon, Widget Function() page})>[
+      (
+        key: 'more.profile',
+        icon: Icons.person_outline,
+        page: () => const ProfilePage(),
+      ),
+      (
+        key: 'more.chambers',
+        icon: Icons.apartment_outlined,
+        page: () => const ChambersPage(),
+      ),
+      (
+        key: 'more.schedule',
+        icon: Icons.calendar_month_outlined,
+        page: () => const SchedulePage(),
+      ),
+      if (!session.isStaff)
+        (
+          key: 'more.staff',
+          icon: Icons.group_outlined,
+          page: () => const StaffPage(),
+        ),
+      (
+        key: 'activity.title',
+        icon: Icons.history,
+        page: () => const ActivityPage(),
+      ),
+      (
+        key: 'more.medicines',
+        icon: Icons.medication_outlined,
+        page: () => Scaffold(
+          appBar: AppBar(title: Text('more.medicines'.tr)),
+          body: const ComingSoon(icon: Icons.medication_outlined),
+        ),
+      ),
+    ];
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        Obx(
+          () => Text(
+            session.name,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        const SizedBox(height: 8),
         Card(
           child: Column(
             children: [
-              for (final item in _items)
+              for (final item in items)
                 ListTile(
                   leading: Icon(item.icon, color: AppColors.brand),
                   title: Text(item.key.tr),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Get.to<void>(
-                    () => Scaffold(
-                      appBar: AppBar(title: Text(item.key.tr)),
-                      body: ComingSoon(icon: item.icon),
-                    ),
-                  ),
+                  onTap: () => Get.to<void>(item.page),
                 ),
             ],
           ),
@@ -47,6 +87,33 @@ class MorePage extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         const LanguageSwitch(),
+        const SizedBox(height: 16),
+        Card(
+          child: Column(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.dns_outlined, color: AppColors.brand),
+                title: Text('server.title'.tr),
+                onTap: () => showServerDialog(),
+              ),
+              ListTile(
+                leading: const Icon(Icons.logout, color: AppColors.danger),
+                title: Text('more.signOut'.tr),
+                onTap: () async {
+                  if (!await confirmDialog(
+                    'more.signOut'.tr,
+                    'more.signOutAsk'.tr,
+                    'more.signOut'.tr,
+                  )) {
+                    return;
+                  }
+                  await session.signOut();
+                  await Get.offAllNamed<void>(Routes.login);
+                },
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }

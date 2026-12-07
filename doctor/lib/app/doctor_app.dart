@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 
 import '../core/i18n/app_translations.dart';
 import '../core/i18n/language_controller.dart';
+import '../core/session/session_controller.dart';
 import '../core/theme/app_theme.dart';
 import 'routes.dart';
 
@@ -22,7 +23,9 @@ class DoctorApp extends StatelessWidget {
       supportedLocales: [for (final l in AppLanguage.values) l.locale],
       // So that date pickers, menus and the like follow the language too.
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      initialRoute: Routes.home,
+      initialRoute: Get.find<SessionController>().signedIn
+          ? Routes.home
+          : Routes.login,
       getPages: Routes.pages,
     );
   }

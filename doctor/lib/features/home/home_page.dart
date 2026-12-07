@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../core/widgets/coming_soon.dart';
+import '../appointments/appointments_page.dart';
+import '../dashboard/dashboard_page.dart';
+import '../patients/patients_page.dart';
 import '../more/more_page.dart';
 
 /// The frame of the signed-in app: a title and the bottom bar.
@@ -18,19 +20,19 @@ class _HomePageState extends State<HomePage> {
       key: 'nav.dashboard',
       icon: Icons.dashboard_outlined,
       selected: Icons.dashboard,
-      page: ComingSoon(icon: Icons.dashboard_outlined),
+      page: DashboardPage(),
     ),
     (
       key: 'nav.appointments',
       icon: Icons.event_note_outlined,
       selected: Icons.event_note,
-      page: ComingSoon(icon: Icons.event_note_outlined),
+      page: AppointmentsPage(),
     ),
     (
       key: 'nav.patients',
       icon: Icons.people_outline,
       selected: Icons.people,
-      page: ComingSoon(icon: Icons.people_outline),
+      page: PatientsPage(),
     ),
     (
       key: 'nav.more',
