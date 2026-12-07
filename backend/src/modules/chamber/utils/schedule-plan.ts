@@ -1,10 +1,17 @@
-import { toMinutes, toTime, validateTurns } from '../../schedule/utils/slots';
+import {
+  slotsThatFit,
+  toMinutes,
+  toTime,
+  validateTurns,
+} from '../../schedule/utils/slots';
 
 export interface InputTurn {
   id?: number;
   startTime: string;
   endTime: string;
   maxPatients: number;
+  /** Left out: an existing turn keeps its own, a new one has null. */
+  maxReportPatients?: number | null;
   slotDurationMinutes?: number;
   isActive?: boolean;
 }
@@ -20,6 +27,7 @@ export interface PlanTurn {
   startTime: string;
   endTime: string;
   maxPatients: number;
+  maxReportPatients?: number | null;
   slotDurationMinutes: number;
   isActive: boolean;
 }
@@ -37,14 +45,17 @@ export interface ExistingTurn {
   endTime: string;
   slotDurationMinutes: number;
   maxPatients: number;
+  maxReportPatients?: number | null;
   isActive: boolean;
 }
 
 export interface TurnUsage {
   /** SCHEDULED appointments dated today or later. */
   scheduledCount: number;
-  /** Highest slot number among those. */
+  /** Highest slot number among those, in the main list. */
   maxScheduledSlot: number;
+  /** The same for the separate report show list. */
+  maxScheduledReportSlot?: number;
   /** Any appointment ever, whatever the status or date. */
   hasAnyAppointment: boolean;
 }
@@ -109,6 +120,7 @@ export function normalizeDays(
       startTime: t.startTime,
       endTime: t.endTime,
       maxPatients: t.maxPatients,
+      maxReportPatients: t.maxReportPatients,
       slotDurationMinutes: t.slotDurationMinutes ?? defaultSlotMinutes,
       isActive: t.isActive ?? true,
     }));
@@ -178,6 +190,12 @@ export function planScheduleChange(
         return;
       }
       kept.add(turn.id);
+      if (turn.maxReportPatients === undefined) {
+        // Not sent: keep it, trimmed if the turn got shorter.
+        const kept = old.maxReportPatients ?? null;
+        turn.maxReportPatients =
+          kept === null ? null : Math.min(kept, slotsThatFit(turn));
+      }
       const u = usageOf(turn.id);
       if (u.scheduledCount > 0) {
         const label = `${describe(old.weekday, old)} has ${u.scheduledCount} scheduled appointment(s)`;
@@ -197,6 +215,12 @@ export function planScheduleChange(
         if (turn.maxPatients < u.maxScheduledSlot) {
           plan.conflicts.push(
             `Turn ${label}: max patients cannot go below ${u.maxScheduledSlot}, the highest booked slot`,
+          );
+        }
+        const reportSlot = u.maxScheduledReportSlot ?? 0;
+        if ((turn.maxReportPatients ?? turn.maxPatients) < reportSlot) {
+          plan.conflicts.push(
+            `Turn ${label}: report show places cannot go below ${reportSlot}, the highest booked report serial`,
           );
         }
       }
