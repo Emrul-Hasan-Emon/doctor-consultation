@@ -156,15 +156,15 @@ Overall: 80 / 112 tasks (71%). Backend admin API and the whole admin portal are 
 - [ ] 8.10 Prescription view and send
 - [ ] 8.11 Release build
 
-## Phase 9: Patient app (0%)
+## Phase 9: Patient app (88%)
 
-- [ ] 9.1 Project structure, theme, EN/BN i18n
-- [ ] 9.2 Login: mobile, OTP, doctor selection
-- [ ] 9.3 Doctor context and doctor info
-- [ ] 9.4 Chambers list
-- [ ] 9.5 Booking flow: chamber, date, turn, slot
-- [ ] 9.6 My appointments, cancel
-- [ ] 9.7 Switch doctor
+- [x] 9.1 Project structure, theme, EN/BN i18n
+- [x] 9.2 Login: mobile, OTP, doctor selection
+- [x] 9.3 Doctor context and doctor info
+- [x] 9.4 Chambers list
+- [x] 9.5 Booking flow: chamber, date, turn, slot
+- [x] 9.6 My appointments, cancel
+- [x] 9.7 Switch doctor
 - [ ] 9.8 Release build
 
 ## Phase 10: Hardening and release (0%)
