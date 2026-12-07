@@ -121,3 +121,11 @@ These replace the older location, hospital and doctor shapes above. Swagger (`/a
 - `POST /admin/appointment` takes `visitKind: CONSULTATION|REPORT` (default CONSULTATION) and charges from the plan; 409 with the reason when a report show is not allowed. Appointments return `visitKind`, `feeWindow` and `referenceAppointmentId`. Reschedule does not take `visitKind`; how the fee changes on a move is in [fee plans](../booking/fee-plans.md).
 - A chamber with scheduled appointments from today cannot be deactivated (409), as its hours would otherwise be free to give away.
 - A doctor's active turns may not overlap across chambers or online on the same weekday (409 naming the clash). Checked on schedule save, create and reactivation.
+
+## Activity log
+
+`GET /api/admin/activity` lists the audit log, newest first: who did what and when. Filters: `area` (`appointments`, `sign_in`, `prescriptions`, `people`, `clinic`, `catalog`), `entityType`, `entityId`, `action` (exact, such as `appointment.status`), `actorType` with `actorId`, `doctorId` (what concerns that doctor: their own and their staff's actions, work done for them, their appointments), `from` and `to` (Dhaka dates, both days included), `search` (actor name, action, record type or the saved details), `page`, `limit`.
+
+Item: `{ id, at, actor: { type, id, name }, onBehalfOfDoctorId, action, label, detail, entityType, entityId, ip, changes, appointment }`. `label` and `detail` say it in words ("Confirmed the appointment", "Pending to Confirmed"). For an appointment, `appointment` has `{ id, date, startTime, patientId, patientName, doctorId, doctorName }`.
+
+What is recorded: every appointment step (booked, moved with the fee change, confirmed, started, put on hold, resumed, completed, cancelled with its reason, no show), prescriptions, sign in, sign out, failed sign in and a lock after five failures, and changes to doctors, staff, patients, chambers, schedules, days off and catalog records.

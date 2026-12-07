@@ -147,3 +147,7 @@ One per appointment, a draft until completed. Another doctor's is a 404. A compl
 ## Not built yet
 
 Self-service password reset and change, sending by SMS, the nutritionist form, coded diagnoses.
+
+## Activity log
+
+`GET /api/doctor/activity` is the same list as the admin one (see the admin contract for the filters and the item), limited to what concerns the doctor: their own actions, their staff's, work done for them by admin, and every action on their appointments, patients included. Staff see the same list as their doctor. `doctorId` in the query is ignored.
