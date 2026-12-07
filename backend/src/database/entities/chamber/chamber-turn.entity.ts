@@ -7,6 +7,7 @@ import { ChamberDay } from './chamber-day.entity';
 @Check('CHK_turn_time', '"endTime" > "startTime"')
 @Check('CHK_turn_capacity', '"maxPatients" > 0')
 @Check('CHK_turn_slot', '"slotDurationMinutes" > 0')
+@Check('CHK_turn_report_capacity', '"maxReportPatients" >= 0')
 export class ChamberTurn extends AppBaseEntity {
   @Index()
   @Column()
@@ -28,6 +29,13 @@ export class ChamberTurn extends AppBaseEntity {
 
   @Column({ type: 'int' })
   maxPatients: number;
+
+  /**
+   * Places in the turn's own report show list, used when the chamber keeps
+   * report serials separate. null: as many as `maxPatients`. 0: none.
+   */
+  @Column({ type: 'int', nullable: true })
+  maxReportPatients: number | null;
 
   @Column({ type: 'int', default: 0 })
   sortOrder: number;
