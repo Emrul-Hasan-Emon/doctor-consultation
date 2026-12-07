@@ -21,6 +21,8 @@ interface Props {
   onChange: (days: DayDraft[]) => void;
   /** The doctor's consultation duration, null while unknown. */
   defaultSlot: number | null;
+  /** The chamber numbers report shows in their own list. */
+  separateReports: boolean;
   errors: ScheduleErrors;
   showErrors: boolean;
 }
@@ -29,6 +31,7 @@ export function ScheduleEditor({
   days,
   onChange,
   defaultSlot,
+  separateReports,
   errors,
   showErrors,
 }: Props) {
@@ -215,7 +218,14 @@ export function ScheduleEditor({
                     key={t.key}
                     className="rounded-md border border-zinc-200 bg-zinc-50 p-3"
                   >
-                    <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-3 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
+                    <div
+                      className={cn(
+                        "grid grid-cols-2 items-end gap-3 sm:grid-cols-3",
+                        separateReports
+                          ? "lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1.4fr)_repeat(3,minmax(0,1fr))_auto]"
+                          : "lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]",
+                      )}
+                    >
                       <TurnInput label="Start">
                         <Input
                           type="time"
@@ -256,6 +266,23 @@ export function ScheduleEditor({
                           }
                         />
                       </TurnInput>
+                      {separateReports && (
+                        <TurnInput label="Report places">
+                          <Input
+                            type="number"
+                            min={0}
+                            aria-label={`${label} report show places`}
+                            placeholder={t.maxPatients}
+                            value={t.maxReportPatients}
+                            invalid={!!te}
+                            onChange={(e) =>
+                              patchTurn(w.value, t.key, {
+                                maxReportPatients: e.target.value,
+                              })
+                            }
+                          />
+                        </TurnInput>
+                      )}
                       <TurnInput label="Slot (min)">
                         <Input
                           type="number"
@@ -287,7 +314,7 @@ export function ScheduleEditor({
                     <p className="mt-2 text-xs text-zinc-600">
                       {cap.fit === null
                         ? "Select a doctor and valid times to see slot capacity."
-                        : `${cap.fit} slot${cap.fit === 1 ? "" : "s"} fit, bookable ${cap.bookable ?? 0}`}
+                        : `${cap.fit} slot${cap.fit === 1 ? "" : "s"} fit, bookable ${cap.bookable ?? 0}${separateReports ? `, report shows ${reportPlaces(t, cap)}` : ""}`}
                     </p>
                     {te?.map((m) => (
                       <p
@@ -308,6 +335,15 @@ export function ScheduleEditor({
     </div>
   );
 }
+
+/** Blank takes as many as consultations; never more than fit. */
+const reportPlaces = (
+  t: TurnDraft,
+  cap: { fit: number | null; bookable: number | null },
+) =>
+  t.maxReportPatients.trim() === ""
+    ? (cap.bookable ?? 0)
+    : Math.min(Number(t.maxReportPatients) || 0, cap.fit ?? 0);
 
 function TurnInput({
   label,
