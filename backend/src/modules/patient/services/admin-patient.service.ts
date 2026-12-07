@@ -1,3 +1,4 @@
+import { LIVE_STATUSES } from '../../appointment/utils/status-rules';
 import {
   ConflictException,
   Injectable,
@@ -19,11 +20,7 @@ import {
   Speciality,
   UserAccount,
 } from '../../../database/entities';
-import {
-  ActorType,
-  AppointmentStatus,
-  UserType,
-} from '../../../database/enums';
+import { ActorType, UserType } from '../../../database/enums';
 import { AccountService } from '../../auth/services/account.service';
 import { assertNotNull, pickDefined } from '../../shared/utils/pick-defined';
 import {
@@ -172,14 +169,12 @@ export class AdminPatientService {
         .getRepository(Appointment)
         .createQueryBuilder('ap')
         .where('ap.patientId = :id', { id })
-        .andWhere('ap.status = :status', {
-          status: AppointmentStatus.SCHEDULED,
-        })
+        .andWhere('ap.status IN (:...live)', { live: LIVE_STATUSES })
         .andWhere('ap.appointmentDate >= :today', { today: todayDhaka() })
         .getCount();
       if (upcoming > 0) {
         throw new ConflictException(
-          `Patient has ${upcoming} scheduled appointment(s) from today onward; cancel them first`,
+          `Patient has ${upcoming} active appointment(s) from today onward; cancel or finish them first`,
         );
       }
       await manager
