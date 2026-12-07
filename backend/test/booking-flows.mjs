@@ -273,10 +273,12 @@ await check('gives the first serial that is still ahead', async () => {
   assert.ok(minutesOf(row.slotStartTime) > nowMinutes() - 1, row.slotStartTime);
   assert.ok(minutesOf(row.slotStartTime) <= nowMinutes() + 11, row.slotStartTime);
 });
-await check('today can be completed but not marked no-show before its time', async () => {
+await check('today can be started and completed but not marked no-show before its time', async () => {
   if (!aheadToday) return console.log('        (skipped: too close to midnight)');
   const row = await booked(t2, early, allDay, 0, { slotNumber: 143 });
   status(await mark(row, 'NO_SHOW'), 409, /before the slot/i);
+  status(await mark(row, 'COMPLETED'), 409, /start the/i);
+  status(await mark(row, 'IN_PROGRESS'), 200);
   status(await mark(row, 'COMPLETED'), 200);
 });
 await check('free places that have passed are not offered as free', async () => {
@@ -332,12 +334,13 @@ const closer = await newDoctor();
 const closing = await chamberOf(closer, { days: everyDay(turn('09:00', '12:00', 12)) });
 await check('refuses unknown statuses and long reasons', async () => {
   const row = await booked(await newPatient(closer), closer, closing, 3);
-  for (const value of ['SCHEDULED', 'CANCELLED', 'done', '', null]) status(await mark(row, value), 400);
+  for (const value of ['PENDING', 'SCHEDULED', 'CANCELLED', 'done', '', null]) status(await mark(row, value), 400);
   status(await cancel(row, 'x'.repeat(256)), 400);
   status(await cancel(row, 5), 400);
-  status(await mark(row, 'COMPLETED'), 409, /before its date/);
+  status(await mark(row, 'IN_PROGRESS'), 409, /before its date/);
+  status(await mark(row, 'COMPLETED'), 409, /start the/i);
   status(await mark(row, 'NO_SHOW'), 409, /before the slot/);
-  assert.equal((await read(row)).status, 'SCHEDULED');
+  assert.equal((await read(row)).status, 'CONFIRMED');
   status(await cancel(row, 'x'.repeat(255)), 200);
 });
 await check('a closed appointment refuses every further change', async () => {
@@ -354,12 +357,39 @@ await check('cancel pressed many times cancels once', async () => {
   const results = await Promise.all([1, 2, 3, 4, 5].map(() => cancel(row)));
   assert.deepEqual(codes(results), [200, 409, 409, 409, 409]);
 });
-await check('completing and cancelling at once: one wins', async () => {
+await check('starting and cancelling at once: one wins', async () => {
   const row = await booked(await newPatient(closer), closer, closing, 3);
   await sql('UPDATE appointment SET "appointmentDate" = $1, "slotNumber" = 901 WHERE id = $2', [day(-1), row.id]);
-  const results = await Promise.all([mark(row, 'COMPLETED'), cancel(row), mark(row, 'NO_SHOW')]);
+  const results = await Promise.all([mark(row, 'IN_PROGRESS'), cancel(row), mark(row, 'NO_SHOW')]);
   assert.deepEqual(codes(results), [200, 409, 409]);
   // Put it back on a real serial for the final consistency check.
+  await sql('DELETE FROM appointment_status_log WHERE "appointmentId" = $1', [row.id]);
+  await sql('DELETE FROM appointment WHERE id = $1', [row.id]);
+});
+await check('a consultation goes through start, hold, resume and complete', async () => {
+  const row = await booked(await newPatient(closer), closer, closing, 3);
+  await sql('UPDATE appointment SET "appointmentDate" = $1, "slotNumber" = 902 WHERE id = $2', [day(-1), row.id]);
+  assert.equal((await read(row)).status, 'CONFIRMED');
+  status(await mark(row, 'CONFIRMED'), 409, /already confirmed/);
+  status(await mark(row, 'ON_HOLD'), 409);
+  status(await mark(row, 'IN_PROGRESS'), 200);
+  status(await cancel(row), 409, /has started/);
+  status(await mark(row, 'NO_SHOW'), 409);
+  status(await move(row, moveBody(closing, 4)), 409, /not started/);
+  status(await mark(row, 'ON_HOLD'), 200);
+  status(await mark(row, 'ON_HOLD'), 409);
+  status(await cancel(row), 409, /has started/);
+  status(await mark(row, 'IN_PROGRESS'), 200);
+  status(await mark(row, 'COMPLETED'), 200);
+  status(await mark(row, 'IN_PROGRESS'), 409, /already completed/);
+  const moves = (await read(row)).statusLog.map((l) => `${l.fromStatus}>${l.toStatus}`).sort();
+  assert.deepEqual(moves, [
+    'CONFIRMED>IN_PROGRESS',
+    'IN_PROGRESS>COMPLETED',
+    'IN_PROGRESS>ON_HOLD',
+    'ON_HOLD>IN_PROGRESS',
+    'null>CONFIRMED',
+  ]);
   await sql('DELETE FROM appointment_status_log WHERE "appointmentId" = $1', [row.id]);
   await sql('DELETE FROM appointment WHERE id = $1', [row.id]);
 });
@@ -443,7 +473,7 @@ await check('cancels only that day, across every chamber, and leaves closed visi
   assert.equal(off.cancelledAppointments, 2);
   assert.deepEqual([(await read(one)).status, (await read(two)).status], ['CANCELLED', 'CANCELLED']);
   assert.equal((await read(gone)).cancelReason, 'Earlier');
-  assert.equal((await read(other)).status, 'SCHEDULED');
+  assert.equal((await read(other)).status, 'CONFIRMED');
   status(await move(other, moveBody(am, 5)), 400, /off/i);
 });
 await check('booking and taking the day off at once never leaves a booking on it', async () => {
@@ -455,7 +485,7 @@ await check('booking and taking the day off at once never leaves a booking on it
       ...people.map((p) => book(p, doctor, spot, 4)),
       A('POST', `schedule/doctors/${doctor.id}/off-dates`, { date: day(4), cancelAppointments: true }),
     ]);
-    const [left] = await sql(`SELECT count(*)::int AS n FROM appointment WHERE "doctorId" = $1 AND "appointmentDate" = $2 AND status = 'SCHEDULED'`, [doctor.id, day(4)]);
+    const [left] = await sql(`SELECT count(*)::int AS n FROM appointment WHERE "doctorId" = $1 AND "appointmentDate" = $2 AND status IN ('PENDING', 'CONFIRMED')`, [doctor.id, day(4)]);
     assert.equal(left.n, 0);
   }
 });
@@ -463,7 +493,7 @@ await check('booking and taking the day off at once never leaves a booking on it
 // ============================================== removing things while booking
 section('Removing things while someone is booking');
 const orphans = async (where, values) =>
-  (await sql(`SELECT count(*)::int AS n FROM appointment a WHERE a.status = 'SCHEDULED' AND ${where}`, values))[0].n;
+  (await sql(`SELECT count(*)::int AS n FROM appointment a WHERE a.status IN ('PENDING', 'CONFIRMED') AND ${where}`, values))[0].n;
 async function race(change, orphanWhere) {
   let bad = 0;
   for (let i = 0; i < 12; i++) {
@@ -560,6 +590,342 @@ await check('a turn with only cancelled bookings can be removed and is no longer
   assert.equal((await read(row)).chamberTurn.id, turnOn(spot, day(3)));
 });
 
+// ================================================================ fees
+section('Fees from the chamber plan');
+const within = (kind, withinValue, withinUnit, fee) => ({ kind, withinValue, withinUnit, fee });
+const FOLLOW_UPS = [within('CONSULTATION', 1, 'MONTH', 400), within('CONSULTATION', 2, 'MONTH', 600)];
+const REPORTS = [within('REPORT', 3, 'DAY', 0), within('REPORT', 7, 'DAY', 200)];
+const priced = await newDoctor();
+const planned = await own(priced, 'Planned', '09:00', '12:00', 12, {
+  fee: 800,
+  advanceBookingDays: 90,
+  chargesReportFee: true,
+  feeRules: [...FOLLOW_UPS, ...REPORTS],
+});
+const elsewhere = await own(priced, 'Elsewhere', '14:00', '17:00', 12, { fee: 1000, advanceBookingDays: 90, feeRules: [] });
+const report = { visitKind: 'REPORT' };
+const fees = (row) => [row.visitKind, row.fee, row.category, row.feeWindow && `${row.feeWindow.value} ${row.feeWindow.unit}`, row.referenceAppointmentId];
+const quote = async (patient, chamber, ahead) =>
+  status(await A('GET', `appointment/quote?doctorId=${priced.id}&patientId=${patient.id}&chamberId=${chamber.id}&date=${day(ahead)}`), 200);
+
+let serial = 700;
+/** A visit that happened `daysAgo` days ago. */
+async function happened(patient, chamber, daysAgo, { visitKind = 'CONSULTATION', finish = true } = {}) {
+  const row = await booked(patient, priced, chamber, 4);
+  await sql('UPDATE appointment SET "appointmentDate" = $1, "slotNumber" = $2, "visitKind" = $3 WHERE id = $4', [day(-daysAgo), ++serial, visitKind, row.id]);
+  if (finish) {
+    status(await mark(row, 'IN_PROGRESS'), 200);
+    status(await mark(row, 'COMPLETED'), 200);
+  }
+  return row;
+}
+
+await check('a first visit pays the standard fee and cannot be a report show', async () => {
+  const patient = await newPatient(priced);
+  const asked = await quote(patient, planned, 1);
+  assert.equal(asked.lastConsultation, null);
+  assert.deepEqual([asked.standardFee, asked.consultation.fee, asked.report.allowed], [800, 800, false]);
+  assert.match(asked.report.reason, /completed consultation/);
+  status(await book(patient, priced, planned, 1, report), 409, /completed consultation/);
+  const row = await booked(patient, priced, planned, 1);
+  assert.deepEqual(fees(row), ['CONSULTATION', 800, 'NEW', null, null]);
+  status(await book(patient, priced, planned, 2, { visitKind: 'SURGERY' }), 400);
+});
+
+await check('time frames count from the last completed consultation here', async () => {
+  const patient = await newPatient(priced);
+  const seen = await happened(patient, planned, 2);
+  const asked = await quote(patient, planned, 1);
+  assert.deepEqual(asked.lastConsultation, { appointmentId: seen.id, date: day(-2) });
+  assert.deepEqual([asked.consultation.fee, asked.report.fee], [400, 0]);
+  assert.deepEqual(fees(await booked(patient, priced, planned, 1, report)), ['REPORT', 0, 'FOLLOW_UP', '3 DAY', seen.id]);
+  assert.deepEqual(fees(await booked(patient, priced, planned, 5, report)), ['REPORT', 200, 'FOLLOW_UP', '7 DAY', seen.id]);
+  status(await book(patient, priced, planned, 6, report), 409, /time has passed/);
+  assert.deepEqual(fees(await booked(patient, priced, planned, 6)), ['CONSULTATION', 400, 'FOLLOW_UP', '1 MONTH', seen.id]);
+  assert.deepEqual(fees(await booked(patient, priced, planned, 40)), ['CONSULTATION', 600, 'FOLLOW_UP', '2 MONTH', seen.id]);
+  assert.deepEqual(fees(await booked(patient, priced, planned, 80)), ['CONSULTATION', 800, 'NEW', null, null]);
+});
+
+await check('another chamber of the same doctor does not see that history', async () => {
+  const patient = await newPatient(priced);
+  await happened(patient, planned, 2);
+  const asked = await quote(patient, elsewhere, 1);
+  assert.deepEqual([asked.lastConsultation, asked.consultation.fee, asked.report.allowed], [null, 1000, false]);
+  status(await book(patient, priced, elsewhere, 1, report), 409);
+});
+
+await check('only completed consultations start the time', async () => {
+  const patient = await newPatient(priced);
+  await happened(patient, planned, 2, { finish: false });
+  assert.equal((await quote(patient, planned, 1)).lastConsultation, null);
+  await happened(patient, planned, 45);
+  // A completed report show does not restart it.
+  await happened(patient, planned, 1, { visitKind: 'REPORT' });
+  const asked = await quote(patient, planned, 1);
+  assert.equal(asked.lastConsultation.date, day(-45));
+  assert.deepEqual([asked.consultation.fee, asked.report.allowed], [600, false]);
+});
+
+await check('a completed follow-up restarts the time', async () => {
+  const patient = await newPatient(priced);
+  await happened(patient, planned, 55);
+  await happened(patient, planned, 10);
+  assert.equal((await quote(patient, planned, 1)).consultation.fee, 400);
+});
+
+await check('a free report show is open any time when the chamber does not charge', async () => {
+  const patient = await newPatient(priced);
+  const seen = await happened(patient, elsewhere, 200);
+  assert.deepEqual(fees(await booked(patient, priced, elsewhere, 3, report)), ['REPORT', 0, 'FOLLOW_UP', null, seen.id]);
+});
+
+await check('quotes only own chambers and linked patients', async () => {
+  const other = await newDoctor();
+  const stranger = await newPatient(other);
+  const patient = await newPatient(priced);
+  const query = (p, extra = '') => `appointment/quote?patientId=${p.id}&chamberId=${planned.id}&date=${day(1)}${extra}`;
+  status(await A('GET', query(stranger, `&doctorId=${priced.id}`)), 400, /not linked/);
+  status(await A('GET', query(patient, `&doctorId=${other.id}`)), 404);
+  status(await D('GET', query(patient), other.token), 404);
+  status(await D('GET', query(patient, `&doctorId=${priced.id}`), priced.token), 400);
+  assert.equal(status(await D('GET', query(patient), priced.token), 200).consultation.fee, 800);
+});
+
+await check('moving keeps the fee while its time frame still covers the date', async () => {
+  const patient = await newPatient(priced);
+  const newcomer = await newPatient(priced);
+  const seen = await happened(patient, planned, 2);
+  const follow = await booked(patient, priced, planned, 7);
+  const shown = await booked(patient, priced, planned, 1, report);
+  const first = await booked(newcomer, priced, planned, 7);
+  // Dearer from now on.
+  status(await A('PATCH', `chamber/${planned.id}`, { fee: 900, feeRules: [within('CONSULTATION', 1, 'MONTH', 450), FOLLOW_UPS[1], ...REPORTS] }), 200);
+  const moved = async (row, chamber, ahead) => fees(status(await move(row, moveBody(chamber, ahead)), 200));
+
+  assert.deepEqual(await moved(follow, planned, 8), ['CONSULTATION', 400, 'FOLLOW_UP', '1 MONTH', seen.id]);
+  assert.deepEqual(await moved(follow, planned, 40), ['CONSULTATION', 600, 'FOLLOW_UP', '2 MONTH', seen.id]);
+  assert.deepEqual(await moved(follow, planned, 9), ['CONSULTATION', 600, 'FOLLOW_UP', '2 MONTH', seen.id]);
+  assert.deepEqual(await moved(first, planned, 8), ['CONSULTATION', 800, 'NEW', null, null]);
+  assert.deepEqual(await moved(shown, planned, 5), ['REPORT', 200, 'FOLLOW_UP', '7 DAY', seen.id]);
+  status(await move(shown, moveBody(planned, 6)), 409, /time has passed/);
+  status(await move(shown, moveBody(elsewhere, 5)), 409, /completed consultation/);
+  assert.deepEqual([(await read(shown)).appointmentDate, (await read(shown)).fee], [day(5), 200]);
+  assert.deepEqual(await moved(follow, elsewhere, 9), ['CONSULTATION', 1000, 'NEW', null, null]);
+  status(await move(follow, { ...moveBody(elsewhere, 10), visitKind: 'REPORT' }), 400);
+});
+
+await check('the fee of a move can be asked first, and matches it', async () => {
+  const patient = await newPatient(priced);
+  await happened(patient, planned, 2);
+  const shown = await booked(patient, priced, planned, 1, report);
+  const ask = (row, chamber, ahead) => `appointment/${row.id}/reschedule-quote?chamberId=${chamber.id}&date=${day(ahead)}`;
+  assert.deepEqual(status(await A('GET', ask(shown, planned, 4)), 200), { allowed: true, fee: 200, reason: null });
+  const late = status(await A('GET', ask(shown, planned, 30)), 200);
+  assert.deepEqual([late.allowed, late.fee], [false, null]);
+  assert.match(late.reason, /time has passed/);
+  // Asking saves nothing.
+  assert.deepEqual([(await read(shown)).appointmentDate, (await read(shown)).fee], [day(1), 0]);
+  assert.equal(status(await move(shown, moveBody(planned, 4)), 200).fee, 200);
+  const stranger = await newDoctor();
+  status(await D('GET', ask(shown, planned, 4), stranger.token), 404);
+  assert.equal(status(await D('GET', ask(shown, planned, 4), priced.token), 200).fee, 200);
+  status(await A('GET', `appointment/${shown.id}/reschedule-quote?chamberId=999999&date=${day(4)}`), 404);
+});
+
+await check('the doctor books a report show on the same rules', async () => {
+  const patient = await newPatient(priced);
+  await happened(patient, planned, 1);
+  const { doctorId, ...own } = body(patient, priced, planned, 2, report);
+  assert.equal(status(await D('POST', 'appointment', priced.token, own), 201).fee, 0);
+});
+
+const evening = await own(priced, 'Evening', '17:00', '19:00', 8, {
+  fee: 700,
+  advanceBookingDays: 90,
+  feeRules: [within('CONSULTATION', 10, 'DAY', 0), within('CONSULTATION', 1, 'MONTH', 300)],
+});
+
+await check('cancelled, missed and unfinished consultations never start the time', async () => {
+  const patient = await newPatient(priced);
+  const cancelled = await happened(patient, evening, 3, { finish: false });
+  status(await cancel(cancelled), 200);
+  const missed = await happened(patient, evening, 2, { finish: false });
+  status(await mark(missed, 'NO_SHOW'), 200);
+  const running = await happened(patient, evening, 1, { finish: false });
+  status(await mark(running, 'IN_PROGRESS'), 200);
+  status(await mark(running, 'ON_HOLD'), 200);
+  const before = await quote(patient, evening, 1);
+  assert.deepEqual([before.lastConsultation, before.consultation.fee, before.report.allowed], [null, 700, false]);
+  status(await mark(running, 'COMPLETED'), 200);
+  const after = await quote(patient, evening, 1);
+  assert.deepEqual([after.lastConsultation.date, after.consultation.fee, after.report.fee], [day(-1), 0, 0]);
+});
+
+await check('a time frame can make a follow-up free, and its last day counts', async () => {
+  const patient = await newPatient(priced);
+  const seen = await happened(patient, evening, 5);
+  assert.deepEqual(fees(await booked(patient, priced, evening, 5)), ['CONSULTATION', 0, 'FOLLOW_UP', '10 DAY', seen.id]);
+  assert.deepEqual(fees(await booked(patient, priced, evening, 6)), ['CONSULTATION', 300, 'FOLLOW_UP', '1 MONTH', seen.id]);
+});
+
+await check('online consultation has its own plan and its own history', async () => {
+  const web = await chamberOf(priced, { fee: 600, feeRules: [within('CONSULTATION', 7, 'DAY', 250)], days: everyDay(turn('20:00', '21:00', 3, 20)) });
+  const patient = await newPatient(priced);
+  await happened(patient, evening, 1);
+  assert.deepEqual([(await quote(patient, web, 1)).consultation.fee, (await quote(patient, web, 1)).report.allowed], [600, false]);
+  const seen = await happened(patient, web, 2);
+  assert.deepEqual(fees(await booked(patient, priced, web, 1)), ['CONSULTATION', 250, 'FOLLOW_UP', '7 DAY', seen.id]);
+  // And the visit online changes nothing at the chamber.
+  assert.equal((await quote(patient, evening, 1)).lastConsultation.date, day(-1));
+});
+
+await check('a changed plan prices new bookings only', async () => {
+  const patient = await newPatient(priced);
+  await happened(patient, evening, 20);
+  const old = await booked(patient, priced, evening, 1);
+  assert.equal(old.fee, 300);
+  status(await A('PATCH', `chamber/${evening.id}`, { fee: 750, chargesReportFee: true, feeRules: [within('CONSULTATION', 1, 'MONTH', 350), within('REPORT', 5, 'DAY', 100)] }), 200);
+  assert.equal((await read(old)).fee, 300);
+  const asked = await quote(patient, evening, 2);
+  assert.deepEqual([asked.standardFee, asked.consultation.fee, asked.report.allowed], [750, 350, false]);
+  status(await A('PATCH', `chamber/${evening.id}`, { chargesReportFee: false, feeRules: [] }), 200);
+  assert.deepEqual([(await quote(patient, evening, 2)).report.fee, (await quote(patient, evening, 2)).consultation.fee], [0, 750]);
+  // The booked time frame still covers the new date, so the booked fee stays.
+  const ask = status(await A('GET', `appointment/${old.id}/reschedule-quote?chamberId=${evening.id}&date=${day(3)}`), 200);
+  assert.deepEqual(ask, { allowed: true, fee: 300, reason: null });
+  assert.equal(status(await move(old, moveBody(evening, 3)), 200).fee, 300);
+  // Another chamber prices it from its own plan.
+  assert.equal(status(await A('GET', `appointment/${old.id}/reschedule-quote?chamberId=${elsewhere.id}&date=${day(3)}`), 200).fee, 1000);
+  assert.equal(status(await move(old, moveBody(elsewhere, 3)), 200).fee, 1000);
+});
+
+// ================================================================ report serials
+section('Separate report show serials');
+const splitDoctor = await newDoctor();
+// 09:00-12:00, 12 places for consultations, 2 for report shows.
+const split = await own(splitDoctor, 'Split', '09:00', '12:00', 12, {
+  advanceBookingDays: 90,
+  reportSerialMode: 'SEPARATE',
+  days: everyDay({ ...turn('09:00', '12:00', 12), maxReportPatients: 2 }),
+});
+const asReport = { visitKind: 'REPORT' };
+const serialOf = (row) => [row.reportSerial, row.slotNumber, row.slotStartTime];
+const seenPatient = async (chamber = split) => {
+  const patient = await newPatient(splitDoctor);
+  const visit = await booked(patient, splitDoctor, chamber, 20);
+  await sql('UPDATE appointment SET "appointmentDate" = $1, "slotNumber" = $2 WHERE id = $3', [day(-1), ++serial, visit.id]);
+  status(await mark(visit, 'IN_PROGRESS'), 200);
+  status(await mark(visit, 'COMPLETED'), 200);
+  return patient;
+};
+const slotsOf = async (chamber, ahead, kind) =>
+  status(await A('GET', `appointment/slots?turnId=${turnOn(chamber, day(ahead))}&date=${day(ahead)}${kind ? `&visitKind=${kind}` : ''}`), 200);
+const turnsOn = async (chamber, ahead) => (await availability(splitDoctor, chamber, ahead))[0].turns[0];
+const [first, second, third] = [await seenPatient(), await seenPatient(), await seenPatient()];
+let shownFirst;
+let consulted;
+
+await check('both lists start at serial 1 and fill apart', async () => {
+  consulted = await booked(await newPatient(splitDoctor), splitDoctor, split, 2);
+  shownFirst = await booked(first, splitDoctor, split, 2, asReport);
+  const shownSecond = await booked(second, splitDoctor, split, 2, asReport);
+  assert.deepEqual(serialOf(consulted), [false, 1, '09:00:00']);
+  assert.deepEqual(serialOf(shownFirst), [true, 1, '09:00:00']);
+  assert.deepEqual(serialOf(shownSecond), [true, 2, '09:15:00']);
+  status(await book(third, splitDoctor, split, 2, asReport), 409, /No free report show serial/);
+  status(await book(third, splitDoctor, split, 3, { ...asReport, slotNumber: 3 }), 400, /between 1 and 2/);
+  assert.deepEqual(serialOf(await booked(await newPatient(splitDoctor), splitDoctor, split, 2)), [false, 2, '09:15:00']);
+});
+
+await check('a patient still holds one serial per turn and date', async () => {
+  status(await book(first, splitDoctor, split, 2), 409, /already has an appointment/);
+});
+
+await check('availability, slots and the daily schedule count each list', async () => {
+  const counts = await turnsOn(split, 2);
+  assert.deepEqual([counts.capacity, counts.booked, counts.remaining], [12, 2, 10]);
+  assert.deepEqual(counts.report, { capacity: 2, booked: 2, remaining: 0 });
+  const main = await slotsOf(split, 2);
+  const reports = await slotsOf(split, 2, 'REPORT');
+  assert.deepEqual([main.reportSerial, main.slots.length, main.slots[0].appointment.id], [false, 12, consulted.id]);
+  assert.deepEqual([reports.reportSerial, reports.slots.length, reports.slots[0].appointment.id], [true, 2, shownFirst.id]);
+  const daily = status(await A('GET', `schedule/daily?date=${day(2)}&doctorId=${splitDoctor.id}`), 200);
+  assert.deepEqual(daily.doctors[0].chambers.find((c) => c.chamber.id === split.id).turns[0].report, { capacity: 2, booked: 2, remaining: 0 });
+});
+
+await check('a cancelled report serial can be taken again', async () => {
+  status(await cancel(shownFirst), 200);
+  assert.deepEqual(serialOf(await booked(third, splitDoctor, split, 2, asReport)), [true, 1, '09:00:00']);
+});
+
+await check('requests at the same moment never share a report serial', async () => {
+  const crowd = [await seenPatient(), await seenPatient(), await seenPatient(), await seenPatient()];
+  const answers = await Promise.all(crowd.map((p) => book(p, splitDoctor, split, 4, asReport)));
+  const won = answers.filter((r) => r.status === 201).map((r) => r.data.slotNumber);
+  assert.deepEqual(won.sort(), [1, 2]);
+  assert.equal(answers.filter((r) => r.status === 409).length, 2);
+});
+
+await check('report places cannot drop below a booked report serial', async () => {
+  const days = (extra) => split.days.map((d) => ({ weekday: d.weekday, isOff: false, turns: d.turns.map((t) => ({ id: t.id, ...turn('09:00', '12:00', 12), ...extra })) }));
+  const save = (extra) => A('PUT', `chamber/${split.id}/schedule`, { days: days(extra) });
+  status(await save({ maxReportPatients: 1 }), 409, /report show places cannot go below 2/);
+  status(await save({ maxReportPatients: 13 }), 400, /do not fit/);
+  status(await save({ maxReportPatients: -1 }), 400);
+  // Left out, as the present chamber form does: the number stays.
+  assert.equal(status(await save({}), 200).days[0].turns[0].maxReportPatients, 2);
+});
+
+await check('one list cannot be shared while report serials are upcoming', async () => {
+  status(await A('PATCH', `chamber/${split.id}`, { reportSerialMode: 'SHARED' }), 409, /upcoming report show/);
+});
+
+await check('without a number there are as many report places as others; 0 means none', async () => {
+  const doctor = await newDoctor();
+  const same = await own(doctor, 'Same', '09:00', '10:00', 3, { reportSerialMode: 'SEPARATE' });
+  assert.deepEqual([same.days[0].turns[0].maxReportPatients, same.days[0].turns[0].reportSlotCapacity], [null, 3]);
+  const other = await newDoctor();
+  const none = await own(other, 'None', '09:00', '10:00', 3, { reportSerialMode: 'SEPARATE', days: everyDay({ ...turn('09:00', '10:00', 3), maxReportPatients: 0 }) });
+  const patient = await newPatient(other);
+  const visit = await booked(patient, other, none, 20);
+  await sql('UPDATE appointment SET "appointmentDate" = $1, "slotNumber" = $2 WHERE id = $3', [day(-1), ++serial, visit.id]);
+  status(await mark(visit, 'IN_PROGRESS'), 200);
+  status(await mark(visit, 'COMPLETED'), 200);
+  status(await book(patient, other, none, 1, asReport), 400, /takes no report shows/);
+});
+
+await check('a shared chamber numbers both types in one list', async () => {
+  const shared = await own(splitDoctor, 'Joint', '14:00', '15:00', 4);
+  const patient = await seenPatient(shared);
+  await booked(await newPatient(splitDoctor), splitDoctor, shared, 2);
+  const shown = await booked(patient, splitDoctor, shared, 2, asReport);
+  assert.deepEqual(serialOf(shown), [false, 2, '14:15:00']);
+  assert.equal((await turnsOn(shared, 2)).report, null);
+  assert.equal((await slotsOf(shared, 2, 'REPORT')).reportSerial, false);
+
+  // Moving takes a serial from the list the new chamber uses for the type.
+  const moved = status(await move(shown, moveBody(shared, 3)), 200);
+  assert.deepEqual(serialOf(moved), [false, 1, '14:00:00']);
+  status(await A('PATCH', `chamber/${shared.id}`, { reportSerialMode: 'SEPARATE' }), 200);
+  const again = status(await move(shown, moveBody(shared, 4)), 200);
+  assert.deepEqual(serialOf(again), [true, 1, '14:00:00']);
+  status(await cancel(again), 200);
+  status(await A('PATCH', `chamber/${shared.id}`, { reportSerialMode: 'SHARED' }), 200);
+});
+
+await check('the doctor sees, books and moves in the report list', async () => {
+  const patient = await seenPatient();
+  const ask = (ahead) => D('GET', `appointment/slots?turnId=${turnOn(split, day(ahead))}&date=${day(ahead)}&visitKind=REPORT`, splitDoctor.token);
+  assert.equal(status(await ask(8), 200).slots.length, 2);
+  const { doctorId, ...request } = body(patient, splitDoctor, split, 8, asReport);
+  const row = status(await D('POST', 'appointment', splitDoctor.token, request), 201);
+  assert.deepEqual(serialOf(row), [true, 1, '09:00:00']);
+  assert.equal(status(await ask(8), 200).slots[0].status, 'BOOKED');
+  const moved = status(await D('POST', `appointment/${row.id}/reschedule`, splitDoctor.token, moveBody(split, 9, { slotNumber: 2 })), 200);
+  assert.deepEqual(serialOf(moved), [true, 2, '09:15:00']);
+  assert.equal(status(await ask(8), 200).slots[0].status, 'FREE');
+});
+
 // ================================================================ lists
 section('Lists and summaries');
 await check('filters and pages the list', async () => {
@@ -594,11 +960,13 @@ const none = async (query) => {
   assert.equal(rows.length, 0, JSON.stringify(rows.slice(0, 3)));
 };
 await check('no serial is held twice', () =>
-  none(`SELECT "chamberTurnId", "appointmentDate", "slotNumber" FROM appointment WHERE status <> 'CANCELLED' GROUP BY 1, 2, 3 HAVING count(*) > 1`));
+  none(`SELECT "chamberTurnId", "appointmentDate", "reportSerial", "slotNumber" FROM appointment WHERE status <> 'CANCELLED' GROUP BY 1, 2, 3, 4 HAVING count(*) > 1`));
+await check('only report shows hold a report serial', () =>
+  none(`SELECT id FROM appointment WHERE "reportSerial" AND "visitKind" <> 'REPORT'`));
 await check('no patient is twice in one turn on one date', () =>
   none(`SELECT "chamberTurnId", "appointmentDate", "patientId" FROM appointment WHERE status <> 'CANCELLED' GROUP BY 1, 2, 3 HAVING count(*) > 1`));
-await check('no scheduled appointment is on a doctor day off', () =>
-  none(`SELECT a.id FROM appointment a JOIN doctor_off_date o ON o."doctorId" = a."doctorId" AND o.date = a."appointmentDate" AND o."deletedAt" IS NULL WHERE a.status = 'SCHEDULED'`));
+await check('no open appointment is on a doctor day off', () =>
+  none(`SELECT a.id FROM appointment a JOIN doctor_off_date o ON o."doctorId" = a."doctorId" AND o.date = a."appointmentDate" AND o."deletedAt" IS NULL WHERE a.status IN ('PENDING', 'CONFIRMED')`));
 await check('every history ends at the present status', () =>
   none(`SELECT a.id, a.status, l."toStatus" FROM appointment a JOIN LATERAL (SELECT "toStatus" FROM appointment_status_log WHERE "appointmentId" = a.id ORDER BY id DESC LIMIT 1) l ON true WHERE a.status::text <> l."toStatus"::text`));
 await check("every appointment's turn belongs to its chamber and doctor", () =>
