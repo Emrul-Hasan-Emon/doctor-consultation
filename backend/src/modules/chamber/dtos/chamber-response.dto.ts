@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { ChamberType } from '../../../database/enums';
+import { ChamberType, ReportSerialMode } from '../../../database/enums';
+import { FeeRuleDto } from './fee-rule.dto';
 import { ChamberRefDto } from './chamber-ref.dto';
 
 export class ChamberTurnDto {
@@ -7,10 +8,18 @@ export class ChamberTurnDto {
   @ApiProperty({ example: '09:00:00' }) startTime: string;
   @ApiProperty({ example: '12:00:00' }) endTime: string;
   @ApiProperty() maxPatients: number;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Places in the separate report show list; null: maxPatients',
+  })
+  maxReportPatients: number | null;
   @ApiProperty() slotDurationMinutes: number;
   @ApiProperty() isActive: boolean;
   @ApiProperty() sortOrder: number;
   @ApiProperty({ description: 'Bookable slots' }) slotCapacity: number;
+  @ApiProperty({ description: 'Serials the separate report show list gives' })
+  reportSlotCapacity: number;
 }
 
 export class ChamberDayDto {
@@ -38,7 +47,9 @@ export class ChamberResourceDto {
   @ApiProperty({ type: String, nullable: true }) address: string | null;
   @ApiProperty({ type: String, nullable: true }) addressBN: string | null;
   @ApiProperty() fee: number;
-  @ApiProperty() followupFee: number;
+  @ApiProperty() chargesReportFee: boolean;
+  @ApiProperty({ enum: ReportSerialMode }) reportSerialMode: ReportSerialMode;
+  @ApiProperty({ type: [FeeRuleDto] }) feeRules: FeeRuleDto[];
   @ApiProperty({ type: String, nullable: true }) description: string | null;
   @ApiProperty({ type: String, nullable: true }) descriptionBN: string | null;
   @ApiProperty() advanceBookingDays: number;
@@ -63,7 +74,8 @@ export class ChamberListItemDto {
   district: ChamberRefDto | null;
   @ApiProperty({ type: String, nullable: true }) address: string | null;
   @ApiProperty() fee: number;
-  @ApiProperty() followupFee: number;
+  @ApiProperty() chargesReportFee: boolean;
+  @ApiProperty({ type: [FeeRuleDto] }) feeRules: FeeRuleDto[];
   @ApiProperty() isActive: boolean;
   @ApiProperty({ type: [Number] }) openDays: number[];
 }
