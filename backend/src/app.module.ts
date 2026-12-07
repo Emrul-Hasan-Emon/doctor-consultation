@@ -18,6 +18,7 @@ import { AppointmentModule } from './modules/appointment/appointment.module';
 import { DiagnosisModule } from './modules/diagnosis/diagnosis.module';
 import { PrescriptionTemplateModule } from './modules/prescription-template/prescription-template.module';
 import { MedicineModule } from './modules/medicine/medicine.module';
+import { ActivityModule } from './modules/activity/activity.module';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { MedicineModule } from './modules/medicine/medicine.module';
     DiagnosisModule,
     PrescriptionTemplateModule,
     MedicineModule,
+    ActivityModule,
   ],
 })
 export class AppModule {}
