@@ -1,0 +1,169 @@
+"use client";
+
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/shared/ui/button";
+import { Card, CardBody, CardHeader } from "@/shared/ui/card";
+import { DescriptionList } from "@/shared/ui/description-list";
+import { ErrorState } from "@/shared/ui/empty-state";
+import { Field } from "@/shared/ui/field";
+import { Textarea } from "@/shared/ui/input";
+import { Modal } from "@/shared/ui/modal";
+import { PageHeader } from "@/shared/ui/page-header";
+import { Spinner } from "@/shared/ui/spinner";
+import { StatusBadge, STATUS_LABEL } from "@/shared/ui/status-badge";
+import { useToast } from "@/shared/ui/toast";
+import { FormError } from "@/shared/forms/form-error";
+import { isOpen } from "@/shared/appointments/status";
+import { serialText, VISIT_LABEL } from "@/shared/appointments/visit";
+import { chamberLabel } from "@/shared/lib/chamber";
+import {
+  bilingual,
+  formatDate,
+  formatDateTime,
+  formatMoney,
+  formatTime,
+} from "@/shared/lib/format";
+import { api, errorMessage } from "@/apps/patient/lib/api";
+import type { PatientAppointmentDetail } from "@/apps/patient/lib/types";
+
+function CancelModal({ id, onClose }: { id: number; onClose: () => void }) {
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [reason, setReason] = useState("");
+  const cancel = useMutation({
+    mutationFn: () =>
+      api(`patient/appointment/${id}/cancel`, {
+        method: "POST",
+        body: reason.trim() ? { reason: reason.trim() } : {},
+      }),
+    onSuccess: async () => {
+      toast.success("Appointment cancelled");
+      await Promise.all(
+        ["appointments", "appointment", "availability"].map((key) =>
+          queryClient.invalidateQueries({ queryKey: [key] }),
+        ),
+      );
+      onClose();
+    },
+  });
+  return (
+    <Modal open title="Cancel appointment" onClose={onClose} size="sm">
+      <div className="space-y-4">
+        <p className="text-sm text-zinc-600">
+          Your serial becomes free for someone else. This cannot be undone.
+        </p>
+        <Field label="Reason (optional)">
+          <Textarea
+            value={reason}
+            maxLength={255}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </Field>
+        <FormError error={cancel.error} />
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>
+            Keep appointment
+          </Button>
+          <Button
+            variant="danger"
+            loading={cancel.isPending}
+            onClick={() => cancel.mutate()}
+          >
+            Cancel appointment
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+export function AppointmentDetailView({ id }: { id: number }) {
+  const [cancelling, setCancelling] = useState(false);
+  const { data, error, isLoading, refetch } = useQuery({
+    queryKey: ["appointment", id],
+    queryFn: () => api<PatientAppointmentDetail>(`patient/appointment/${id}`),
+  });
+
+  if (isLoading) return <Spinner />;
+  if (error || !data) {
+    return <ErrorState message={errorMessage(error)} onRetry={refetch} />;
+  }
+  return (
+    <>
+      <PageHeader
+        title={`Appointment on ${formatDate(data.appointmentDate)}`}
+        back={{ href: "/patient/appointments", label: "My appointments" }}
+        actions={
+          isOpen(data.status) && (
+            <Button variant="danger" onClick={() => setCancelling(true)}>
+              Cancel
+            </Button>
+          )
+        }
+      />
+      {data.status === "PENDING" && (
+        <p className="mb-5 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          The clinic has not confirmed this yet. Your serial is held for you.
+        </p>
+      )}
+      <Card className="mb-6">
+        <CardHeader
+          title="Visit"
+          actions={<StatusBadge status={data.status} />}
+        />
+        <CardBody>
+          <DescriptionList
+            items={[
+              {
+                label: "Doctor",
+                value: bilingual(data.doctor.name, data.doctor.nameBN),
+              },
+              { label: "Date", value: formatDate(data.appointmentDate) },
+              {
+                label: "Time",
+                value: `${formatTime(data.slotStartTime)} to ${formatTime(data.slotEndTime)}`,
+              },
+              { label: "Serial", value: serialText(data) },
+              { label: "Type", value: VISIT_LABEL[data.visitKind] },
+              { label: "Fee", value: formatMoney(data.fee) },
+              { label: "Chamber", value: chamberLabel(data.chamber) },
+              {
+                label: "Address",
+                value: data.chamber.address
+                  ? bilingual(data.chamber.address, data.chamber.addressBN)
+                  : null,
+              },
+              ...(data.status === "CANCELLED"
+                ? [{ label: "Cancel reason", value: data.cancelReason }]
+                : []),
+            ]}
+          />
+        </CardBody>
+      </Card>
+      <Card>
+        <CardHeader title="History" />
+        <CardBody>
+          <ol className="space-y-3 text-sm">
+            {data.statusLog.map((l, i) => (
+              <li key={i} className="flex flex-wrap gap-x-3">
+                <span className="font-semibold text-zinc-800">
+                  {l.fromStatus === null
+                    ? `Requested (${STATUS_LABEL[l.toStatus]})`
+                    : STATUS_LABEL[l.toStatus]}
+                </span>
+                <span className="text-zinc-500">
+                  {formatDateTime(l.createdAt)}
+                </span>
+                {l.reason && <span className="text-zinc-600">{l.reason}</span>}
+              </li>
+            ))}
+          </ol>
+        </CardBody>
+      </Card>
+      {cancelling && (
+        <CancelModal id={id} onClose={() => setCancelling(false)} />
+      )}
+    </>
+  );
+}
