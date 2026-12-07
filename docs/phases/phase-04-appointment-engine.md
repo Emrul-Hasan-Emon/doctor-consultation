@@ -19,7 +19,7 @@ Engine and admin routes done.
 - **Booking** runs in one transaction. It locks the turn row, re-counts live appointments, picks the lowest free slot when none is given, then snapshots slot times, duration and fee. The partial unique index on (turn, date, slot) is the last guard. Queries inside the transaction run one after another because a transaction is one connection.
 - **Rules:** active patient with an active link to the doctor, chamber belongs to the doctor, open weekday, no doctor off-date, not in the past (today: slot must start later than now in Asia/Dhaka), within `advanceBookingDays`, one live booking per patient per turn and date.
 - **Closed reasons** reported by availability, in this order: past, out of window, doctor off, chamber off, no turns.
-- Every transition writes `AppointmentStatusLog`. Only `SCHEDULED` can be cancelled, completed or marked no-show.
+- Every transition writes `AppointmentStatusLog`. Allowed moves are in one table (`status-rules.ts`, see [appointment statuses](../booking/appointment-statuses.md)). Since 2 December 2026 `SCHEDULED` is `CONFIRMED`, and `PENDING`, `IN_PROGRESS` and `ON_HOLD` exist.
 
 ### Verified
 - 10 parallel requests for the last free slot: one 201, nine 409 (`backend/test/appointment-concurrency.mjs`).
