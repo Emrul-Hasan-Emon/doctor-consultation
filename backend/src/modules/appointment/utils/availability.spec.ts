@@ -3,11 +3,12 @@ import {
   buildSlotViews,
   DayFacts,
   isSlotPast,
+  listCounts,
   lowestFreeSlot,
   prematureStatusReason,
   resolveClosedReason,
 } from './availability';
-import { buildSlots } from '../../schedule/utils/slots';
+import { buildSlots, turnList } from '../../schedule/utils/slots';
 
 const base: DayFacts = {
   date: '2026-10-10',
@@ -102,13 +103,16 @@ describe('bookableCount', () => {
 
 describe('prematureStatusReason', () => {
   const today = '2026-10-08';
-  const check = (status: 'COMPLETED' | 'NO_SHOW', date: string, now: number) =>
-    prematureStatusReason(status, date, '10:00:00', today, now);
+  const check = (
+    status: 'IN_PROGRESS' | 'NO_SHOW',
+    date: string,
+    now: number,
+  ) => prematureStatusReason(status, date, '10:00:00', today, now);
 
-  it('completes from the appointment date, even before the slot', () => {
-    expect(check('COMPLETED', '2026-10-07', 0)).toBeNull();
-    expect(check('COMPLETED', today, 0)).toBeNull();
-    expect(check('COMPLETED', '2026-10-09', 1439)).not.toBeNull();
+  it('starts from the appointment date, even before the slot', () => {
+    expect(check('IN_PROGRESS', '2026-10-07', 0)).toBeNull();
+    expect(check('IN_PROGRESS', today, 0)).toBeNull();
+    expect(check('IN_PROGRESS', '2026-10-09', 1439)).not.toBeNull();
   });
   it('marks a no-show only once the slot has started', () => {
     expect(check('NO_SHOW', '2026-10-07', 0)).toBeNull();
@@ -161,5 +165,60 @@ describe('lowestFreeSlot', () => {
   });
   it('returns null when full', () => {
     expect(lowestFreeSlot(slots, [1, 2, 3])).toBeNull();
+  });
+});
+
+describe('listCounts', () => {
+  const turn = {
+    startTime: '09:00',
+    endTime: '10:00',
+    maxPatients: 4,
+    maxReportPatients: 2,
+    slotDurationMinutes: 15,
+  };
+  const counts = (reportSerial: boolean, taken?: number[]) =>
+    listCounts(
+      turn,
+      reportSerial,
+      taken && new Set(taken),
+      '2026-03-02',
+      '2026-03-01',
+      0,
+    );
+
+  it('counts the main and the report show list apart', () => {
+    expect(counts(false, [1])).toEqual({
+      capacity: 4,
+      booked: 1,
+      remaining: 3,
+    });
+    expect(counts(true, [1, 2])).toEqual({
+      capacity: 2,
+      booked: 2,
+      remaining: 0,
+    });
+    expect(counts(true)).toEqual({ capacity: 2, booked: 0, remaining: 2 });
+  });
+});
+
+describe('turnList', () => {
+  const turn = {
+    startTime: '09:00',
+    endTime: '10:00',
+    maxPatients: 3,
+    slotDurationMinutes: 15,
+  };
+  it('keeps the main list as the turn', () => {
+    expect(turnList(turn, false)).toBe(turn);
+  });
+  it('gives the report list its own places, from the same start', () => {
+    const slots = buildSlots(turnList({ ...turn, maxReportPatients: 2 }, true));
+    expect(slots.map((s) => s.startTime)).toEqual(['09:00:00', '09:15:00']);
+  });
+  it('takes as many places as the turn when no number is set; 0 is none', () => {
+    expect(buildSlots(turnList(turn, true))).toHaveLength(3);
+    expect(
+      buildSlots(turnList({ ...turn, maxReportPatients: 0 }, true)),
+    ).toEqual([]);
   });
 });
