@@ -8,6 +8,8 @@ export interface TurnInput {
   startTime: string;
   endTime: string;
   maxPatients: number;
+  /** Places in a separate report show list; null or left out: `maxPatients`. */
+  maxReportPatients?: number | null;
   slotDurationMinutes: number;
 }
 
@@ -50,6 +52,20 @@ export function slotCapacity(t: TurnInput): number {
   return Math.max(0, Math.min(t.maxPatients, slotsThatFit(t)));
 }
 
+/**
+ * One of a turn's lists, as a turn of its own: the main list, or the separate
+ * report show list. Both start with the turn and use its slot length.
+ */
+export function turnList(t: TurnInput, reportSerial: boolean): TurnInput {
+  if (!reportSerial) return t;
+  return {
+    startTime: t.startTime,
+    endTime: t.endTime,
+    slotDurationMinutes: t.slotDurationMinutes,
+    maxPatients: t.maxReportPatients ?? t.maxPatients,
+  };
+}
+
 export function buildSlots(t: TurnInput): Slot[] {
   const start = toMinutes(t.startTime);
   return Array.from({ length: slotCapacity(t) }, (_, i) => ({
@@ -85,6 +101,15 @@ export function validateTurns(turns: TurnInput[]): string[] {
     } else if (t.maxPatients > fit) {
       errors.push(
         `${label}: ${t.maxPatients} patients do not fit in ${fit} slots of ${t.slotDurationMinutes} min`,
+      );
+    }
+    const reports = t.maxReportPatients;
+    if (reports === undefined || reports === null) return;
+    if (!Number.isInteger(reports) || reports < 0) {
+      errors.push(`${label}: report show places must be 0 or more`);
+    } else if (fit >= 1 && reports > fit) {
+      errors.push(
+        `${label}: ${reports} report shows do not fit in ${fit} slots of ${t.slotDurationMinutes} min`,
       );
     }
   });
