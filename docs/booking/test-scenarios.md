@@ -33,7 +33,7 @@ How the features work is explained in the [booking guide](schedule-and-booking-g
 - [J. Booking for today](#j-booking-for-today)
 - [K. Serials and full turns](#k-serials-and-full-turns)
 - [L. Rescheduling](#l-rescheduling)
-- [M. Cancel, completed and no-show](#m-cancel-completed-and-no-show)
+- [M. Cancel, the consultation and no-show](#m-cancel-the-consultation-and-no-show)
 - [N. Prescription and the visit](#n-prescription-and-the-visit)
 - [O. Lists, search and dashboard](#o-lists-search-and-dashboard)
 - [P. Doctor or patient changes after booking](#p-doctor-or-patient-changes-after-booking)
@@ -41,6 +41,8 @@ How the features work is explained in the [booking guide](schedule-and-booking-g
 - [R. Who is allowed to see and do what](#r-who-is-allowed-to-see-and-do-what)
 - [S. Two people at the same moment](#s-two-people-at-the-same-moment)
 - [T. Screen behaviour](#t-screen-behaviour)
+- [V. Fee plans and report shows](#v-fee-plans-and-report-shows)
+- [W. Separate report show serials](#w-separate-report-show-serials)
 - [U. Checks only a developer can run](#u-checks-only-a-developer-can-run)
 - [Known limits: do not report these](#known-limits-do-not-report-these)
 - [Summary sheet](#summary-sheet)
@@ -162,8 +164,8 @@ First book Patient A in **Own** for a coming date.
 | D7 | Lower max patients below the booked serial | Refused | Yes | |
 | D8 | Raise max patients (if they fit) | Saved | Yes | |
 | D9 | Add another turn the same day | Saved | Yes | |
-| D10 | Switch the chamber off | Refused: has scheduled appointments | Yes | |
-| D11 | Delete the chamber | Refused: has scheduled appointments | Yes | |
+| D10 | Switch the chamber off | Refused: has appointments | Yes | |
+| D11 | Delete the chamber | Refused: has appointments | Yes | |
 | D12 | Cancel the booking, then remove the turn | Allowed; the old appointment still shows its time | Yes | |
 | D13 | Change the chamber's fee | The existing booking keeps the old fee; new ones get the new fee | Yes | |
 
@@ -179,7 +181,7 @@ First book Patient A in **Own** for a coming date.
 | E4 | Choose a past date | Refused | Yes | |
 | E5 | Add an off date on a booked date | Message with the number of appointments; nothing cancelled yet | Yes | |
 | E6 | Then press Cancel (close the window) | Appointments unchanged | No | |
-| E7 | Tick **Cancel existing appointments on that day** and add | Appointments cancelled with "Doctor unavailable" | Yes | |
+| E7 | Tick **Cancel existing appointments on that day** and add | Appointments not yet started are cancelled with "Doctor unavailable" | Yes | |
 | E8 | Bookings in **two chambers** that day | Both cancelled | Yes | |
 | E9 | A booking on the next day | Not touched | Yes | |
 | E10 | An already cancelled appointment that day | Keeps its own reason | Yes | |
@@ -208,8 +210,8 @@ First book Patient A in **Own** for a coming date.
 
 | ID | Do this | You should see | Computer | Result |
 |---|---|---|---|---|
-| G1 | Appointments → Book: doctor, patient, chamber, date, turn, slot, **Confirm booking** | Appointment page, status Scheduled | Yes | |
-| G2 | Look at the fee | The chamber's fee | Yes | |
+| G1 | Appointments → Book: doctor, patient, chamber, visit type, date, turn, slot, **Confirm booking** | Appointment page, status **Confirmed** | Yes | |
+| G2 | Look at the fee of a first visit | The chamber's consultation fee | Yes | |
 | G3 | Choose the third serial | Booked as serial 3 with its time | Yes | |
 | G4 | Do not choose a serial | The first free one is selected | Yes | |
 | G5 | Look at the patient list | Only patients linked to that doctor | No | |
@@ -221,6 +223,7 @@ First book Patient A in **Own** for a coming date.
 | G11 | Same patient, same date, **another turn** | Allowed | No | |
 | G12 | Two bookings in one turn by two patients | Different serials | Yes | |
 | G13 | History of the new appointment | "Booked by Admin" | No | |
+| G14 | Try to pick a date before choosing the visit type | The date step is locked | No | |
 
 ---
 
@@ -228,7 +231,7 @@ First book Patient A in **Own** for a coming date.
 
 | ID | Do this | You should see | Computer | Result |
 |---|---|---|---|---|
-| H1 | Doctor books: patient, chamber, date, turn | Booked with the first free serial | Yes | |
+| H1 | Doctor books: patient, chamber, visit type, date, turn | Booked with the first free serial; the fee was shown before | Yes | |
 | H2 | Staff books | Booked; history says staff | Yes | |
 | H3 | Open a patient and press **Book appointment** | Patient already chosen | No | |
 | H4 | Look at the patient list | Only own patients | Yes | |
@@ -294,15 +297,15 @@ Create a chamber: 09:00 to 12:00, max 3, 20 minutes.
 
 | ID | Do this | You should see | Computer | Result |
 |---|---|---|---|---|
-| L1 | Open a scheduled appointment | A **Reschedule** button | No | |
+| L1 | Open a confirmed appointment | A **Reschedule** button | No | |
 | L2 | Press it | Present date, time and serial at the top | No | |
-| L3 | Move to another date | Same appointment number, new date, still Scheduled | Yes | |
+| L3 | Move to another date | Same appointment number, new date, still Confirmed | Yes | |
 | L4 | Look at the history | "Rescheduled" with the old date and time | Yes | |
 | L5 | Write a reason | Shown in the history | Yes | |
 | L6 | Move within the same turn to another serial | Allowed | Yes | |
 | L7 | Move to another turn the same day | Allowed | No | |
-| L8 | Move from Own to Hosp | Warning, then the fee becomes 900 | Yes (fee), No (warning) | |
-| L9 | Change Own's fee, then move within Own | The old fee stays | No | |
+| L8 | Move from Own to Hosp | The window says the fee changes from 500 to 900, then it does | Yes (fee), No (message) | |
+| L9 | Change Own's fee, then move within Own | The window says the fee stays | Yes (fee) | |
 | L10 | Move to Online | Allowed, online fee | Yes | |
 | L11 | Book the old serial for another patient | Allowed | Yes | |
 | L12 | Press **Keep the time** | Nothing changes | No | |
@@ -315,13 +318,15 @@ Create a chamber: 09:00 to 12:00, max 3, 20 minutes.
 | L19 | Move several times | Each move is in the history | Yes | |
 | L20 | Staff moves it | Works; history says staff | Yes | |
 | L21 | Admin moves a doctor's booking | Works; history says admin | Yes | |
-| L22 | A cancelled, completed or no-show appointment | No Reschedule button | Yes (server) | |
-| L23 | A past appointment still Scheduled | Can be moved to a coming date | No | |
+| L22 | A started, cancelled, completed or no-show appointment | No Reschedule button | Yes (server) | |
+| L23 | A past appointment still Confirmed | Can be moved to a coming date | No | |
 | L24 | Two appointments exchange their dates | Both work | Yes | |
 
 ---
 
-## M. Cancel, completed and no-show
+## M. Cancel, the consultation and no-show
+
+Statuses are explained in [appointment statuses](appointment-statuses.md).
 
 | ID | Do this | You should see | Computer | Result |
 |---|---|---|---|---|
@@ -330,14 +335,18 @@ Create a chamber: 09:00 to 12:00, max 3, 20 minutes.
 | M3 | A very long reason | The box stops at 255 letters | Yes (server) | |
 | M4 | Close the cancel window without confirming | Unchanged | No | |
 | M5 | A cancelled appointment | No more action buttons | Yes (server) | |
-| M6 | Admin: coming appointment | **Mark completed** and **Mark no-show** cannot be pressed | Yes (server) | |
-| M7 | Doctor: coming appointment | Those buttons are not shown | No | |
-| M8 | Today, before the serial time: mark completed | Allowed | Yes | |
-| M9 | Today, before the serial time: no-show | Refused or not shown | Yes (server) | |
-| M10 | After the serial time: no-show | Status No-show | Yes | |
-| M11 | Completed appointment: try to cancel or mark no-show | Not possible | Yes | |
-| M12 | A past appointment nobody marked | Still Scheduled | No | |
-| M13 | Choose "no" in the confirmation window | Nothing changes | No | |
+| M6 | Admin: a coming appointment | **Start consultation** and **Mark no-show** cannot be pressed | Yes (server) | |
+| M7 | Doctor: a coming appointment | Those buttons are not shown | No | |
+| M8 | Today, even before the serial time: **Start consultation** | Status **In progress** | Yes | |
+| M9 | **Put on hold**, then **Resume** | **On hold**, then **In progress** again; both in the history | Yes | |
+| M10 | **Mark completed** while in progress, and on another while on hold | Completed | Yes | |
+| M11 | A confirmed appointment that has not started | No **Mark completed** button | Yes (server) | |
+| M12 | A started consultation | No **Cancel** or **Reschedule** | Yes (server) | |
+| M13 | Today, before the serial time: no-show | Refused or not shown | Yes (server) | |
+| M14 | After the serial time: no-show | Status **No show** | Yes | |
+| M15 | A completed appointment: try to cancel or mark no-show | Not possible | Yes | |
+| M16 | A past appointment nobody marked | Still **Confirmed** | No | |
+| M17 | Choose "no" in a confirmation window | Nothing changes | No | |
 
 ---
 
@@ -352,7 +361,7 @@ Only the parts that touch booking.
 | N3 | Staff tries to complete | Not possible | Yes | |
 | N4 | Cancelled visit | No writing button | Yes (server) | |
 | N5 | No-show visit | No writing button | Yes (server) | |
-| N6 | Visit marked completed by hand | A prescription can still be written | Yes | |
+| N6 | Visit completed by hand (start, then mark completed) | A prescription can still be written | Yes | |
 | N7 | Start a draft, then reschedule the visit | The draft is still there | Yes | |
 
 ---
@@ -457,6 +466,70 @@ Use two browsers. Prepare both screens, then press the buttons one right after t
 
 ---
 
+## V. Fee plans and report shows
+
+Rules: [fee plans and report shows](fee-plans.md).
+
+Make one more chamber for Doctor 1, **Plan**: own chamber, every day 16:00 to 18:00, max 8, 15 minutes, fee **800**.
+
+| In the chamber form | Enter |
+|---|---|
+| Follow-up consultation fees | **400** within **10 days**; **600** within **20 days** |
+| Charge for report show | Ticked: **0** within **3 days**; **200** within **7 days** |
+
+Then give Patient A a **completed consultation** today: book A today, press **Start consultation**, then **Mark completed**. (If 18:00 has passed, first give the chamber hours that are still ahead.) Below, "+5" means a date five days after that consultation.
+
+| ID | Do this | You should see | Computer | Result |
+|---|---|---|---|---|
+| V1 | Save the plan and open the chamber again | The same time frames are shown | Yes (server) | |
+| V2 | Tick **Charge for report show** with no report time frame and save | Refused: add at least one | Yes | |
+| V3 | Enter the same time frame twice | Refused | Yes | |
+| V4 | Book Patient B (never seen here) in **Plan**: look at **Visit type** | Consultation ৳800; **Report show** cannot be chosen and says why | Yes (server) | |
+| V5 | Choose Patient A | The date of the last completed consultation is shown | No | |
+| V6 | A, report show, +2 | Free | Yes (rule) | |
+| V7 | A, report show, +5 | ৳200 | Yes (rule) | |
+| V8 | A, report show, +10 | Message that the report show time has passed; cannot confirm | Yes (rule) | |
+| V9 | A, consultation, +10 (last day of the first frame) | ৳400 | Yes (rule) | |
+| V10 | A, consultation, +11 | ৳600 | Yes (rule) | |
+| V11 | A, consultation, +21 | ৳800 | Yes (rule) | |
+| V12 | Confirm one report show and one follow-up, and open them | Visit type and fee as shown before; category **Follow-up** | Yes | |
+| V13 | Look at the appointment list (admin) | The report show is marked **Report show** | No | |
+| V14 | A patient whose only visit here is cancelled, no-show or not completed | Standard fee; report show not possible | Yes | |
+| V15 | Patient A in another chamber of Doctor 1 | That chamber\x27s standard fee; no report show | Yes | |
+| V16 | Complete a follow-up for A on a later day, then look at the fees | The days count again from that visit | Yes | |
+| V17 | Untick **Charge for report show**, save, book a report show for A | Free on any date offered | Yes | |
+| V18 | Change the chamber\x27s fees | Booked appointments keep their fee; new ones use the new plan | Yes | |
+| V19 | Reschedule a ৳400 follow-up to another date inside 10 days | "The fee stays ৳400" | Yes (fee) | |
+| V20 | Reschedule it to +15 | "The fee changes from ৳400 to ৳600" | Yes (fee) | |
+| V21 | With charging on, reschedule a report show to +10 | Message that the time has passed; cannot move | Yes (rule) | |
+| V22 | The doctor, then staff, book the same cases | The same fees | Yes (doctor) | |
+
+---
+
+## W. Separate report show serials
+
+Use **Plan** from group V with charging **unticked**, and patients who each have a completed consultation there.
+
+| ID | Do this | You should see | Computer | Result |
+|---|---|---|---|---|
+| W1 | Set **Report show serials** to a separate list, **Save changes**; set **Report places** 2 on today\x27s and coming days, **Save schedule** | Saved; the field is shown only for a separate list | Yes (server) | |
+| W2 | Report places more than fit in the turn | Refused | Yes | |
+| W3 | Book one consultation and one report show on the same date | Consultation **serial 1** and **report serial 1**, both at the turn\x27s start | Yes | |
+| W4 | Book a second and a third report show | The second gets report serial 2; the third finds no report place, while consultations stay open | Yes | |
+| W5 | Report places 0 | The turn shows **No report shows** | Yes (rule) | |
+| W6 | Report places left blank | As many as max patients | Yes | |
+| W7 | Admin **Schedules** on that date, then **View slots** | "Report shows" counted apart; buttons switch between the two lists | Yes (counts) | |
+| W8 | In **Report show list**, press **Book** on a free serial | The booking form has report show already chosen | No | |
+| W9 | The same patient: consultation and report show in one turn and date | The second is refused | Yes | |
+| W10 | Cancel report serial 1 and book another report show | It gets report serial 1 | Yes | |
+| W11 | Lower report places below a booked report serial | Refused | Yes | |
+| W12 | Change back to one list while report shows are coming | Refused | Yes | |
+| W13 | Cancel or move them, then change back | Allowed; both types share one list | Yes | |
+| W14 | Reschedule a report show | Serials offered from the report list | Yes (server) | |
+| W15 | Two people take the last report place at once | One succeeds | Yes | |
+
+---
+
 ## U. Checks only a developer can run
 
 These send requests that the screens cannot create. A developer runs:
@@ -474,7 +547,7 @@ It uses a temporary database and does not touch your data. Chrome or Edge must b
 | U3 | A doctor's request cannot name another doctor |
 | U4 | Requests without sign-in, or by the wrong kind of account, are refused |
 | U5 | The date range for availability is limited to 31 days |
-| U6 | After all tests: no serial held twice, no patient twice in a turn, no booking on a day off, history matches status |
+| U6 | After all tests: no serial held twice in a list, only report shows hold a report serial, no patient twice in a turn, no open booking on a day off, history matches status |
 
 ---
 
@@ -484,11 +557,11 @@ These are how the system works today. Report them only if you want them changed.
 
 - A serial whose time has passed cannot be booked, even for a walk-in.
 - Doctor and staff cannot choose the serial when booking (they can reschedule to another).
-- Every visit is marked "New" and charged the full fee; the follow-up fee is not used.
 - No SMS or reminder is sent.
 - Payment is not recorded.
 - Patients cannot book for themselves.
 - The screens show about 30 days ahead.
+- Nothing on screen creates a **Pending** appointment, because patients cannot book yet.
 - One chamber cannot be closed for a single date.
 - One off date at a time.
 
@@ -504,13 +577,13 @@ These are how the system works today. Report them only if you want them changed.
 | D Booked schedules | 13 | | | | |
 | E Days off | 14 | | | | |
 | F Patients | 7 | | | | |
-| G Admin booking | 13 | | | | |
+| G Admin booking | 14 | | | | |
 | H Doctor and staff booking | 8 | | | | |
 | I Window and closed dates | 10 | | | | |
 | J Today | 8 | | | | |
 | K Serials | 6 | | | | |
 | L Rescheduling | 24 | | | | |
-| M Closing a visit | 13 | | | | |
+| M Closing a visit | 17 | | | | |
 | N Prescription | 7 | | | | |
 | O Lists | 13 | | | | |
 | P Changes after booking | 7 | | | | |
@@ -518,6 +591,8 @@ These are how the system works today. Report them only if you want them changed.
 | R Access | 8 | | | | |
 | S Same moment | 13 | | | | |
 | T Screens | 7 | | | | |
-| **Total** | **214** | | | | |
+| V Fee plans | 22 | | | | |
+| W Report show serials | 15 | | | | |
+| **Total** | **256** | | | | |
 
 Section U (6 checks) is run by a developer and is not counted here.
