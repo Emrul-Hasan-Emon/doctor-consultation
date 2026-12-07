@@ -42,16 +42,18 @@ export class AppointmentCommonService {
     }>();
     const by = (s: AppointmentStatus) =>
       Number(rows.find((r) => r.status === s)?.count ?? 0);
-    const scheduled = by(AppointmentStatus.SCHEDULED);
-    const completed = by(AppointmentStatus.COMPLETED);
-    const cancelled = by(AppointmentStatus.CANCELLED);
-    const noShow = by(AppointmentStatus.NO_SHOW);
+    const counts = {
+      pending: by(AppointmentStatus.PENDING),
+      confirmed: by(AppointmentStatus.CONFIRMED),
+      inProgress: by(AppointmentStatus.IN_PROGRESS),
+      onHold: by(AppointmentStatus.ON_HOLD),
+      completed: by(AppointmentStatus.COMPLETED),
+      cancelled: by(AppointmentStatus.CANCELLED),
+      noShow: by(AppointmentStatus.NO_SHOW),
+    };
     return {
-      total: scheduled + completed + cancelled + noShow,
-      scheduled,
-      completed,
-      cancelled,
-      noShow,
+      total: Object.values(counts).reduce((sum, n) => sum + n, 0),
+      ...counts,
     };
   }
 
@@ -180,11 +182,18 @@ export function toListItem(a: Appointment): AppointmentListItemDto {
     id: a.id,
     appointmentDate: a.appointmentDate,
     slotNumber: a.slotNumber,
+    reportSerial: a.reportSerial,
     slotStartTime: normTime(a.slotStartTime),
     slotEndTime: normTime(a.slotEndTime),
     status: a.status,
     category: a.category,
     fee: a.fee,
+    visitKind: a.visitKind,
+    feeWindow:
+      a.feeWindowValue && a.feeWindowUnit
+        ? { value: a.feeWindowValue, unit: a.feeWindowUnit }
+        : null,
+    referenceAppointmentId: a.referenceAppointmentId,
     patient: {
       id: a.patient.id,
       name: a.patient.name,
