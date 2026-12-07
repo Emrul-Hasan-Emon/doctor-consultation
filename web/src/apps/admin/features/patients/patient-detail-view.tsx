@@ -302,8 +302,8 @@ export function PatientDetailView({ id }: { id: number }) {
           <div className="flex flex-col gap-3">
             <p>
               This is a soft delete: the patient is hidden from the portal but
-              the record is kept. It is refused when the patient has future
-              scheduled appointments.
+              the record is kept. It is refused when the patient has appointments
+              that are not finished.
             </p>
             <FormError error={del.error} />
           </div>

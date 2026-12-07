@@ -1,5 +1,6 @@
 "use client";
 
+import { followUpText, reportText } from "@/shared/chamber/fee-rules";
 import Link from "next/link";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -39,7 +40,8 @@ const columns: Column<ChamberListItem>[] = [
     cell: (c) => bilingual(c.district?.name, c.district?.nameBN),
   },
   { header: "Fee", cell: (c) => formatMoney(c.fee) },
-  { header: "Follow-up", cell: (c) => formatMoney(c.followupFee) },
+  { header: "Follow-up", cell: (c) => followUpText(c.feeRules) },
+  { header: "Report show", cell: (c) => reportText(c) },
   {
     header: "Open days",
     cell: (c) => c.openDays.map((d) => weekdayName(d).slice(0, 3)).join(", "),
@@ -77,7 +79,7 @@ export function DoctorChambersTab({ doctorId }: { doctorId: number }) {
               : !onlineChamber
                 ? "Not set up. Add weekly online hours and fees to switch it on."
                 : onlineChamber.isActive
-                  ? `On. Fee ${formatMoney(onlineChamber.fee)}, follow-up ${formatMoney(onlineChamber.followupFee)}.`
+                  ? `On. Fee ${formatMoney(onlineChamber.fee)}. Follow-up: ${followUpText(onlineChamber.feeRules)}.`
                   : "Off. Turn it on from its settings."
           }
           actions={

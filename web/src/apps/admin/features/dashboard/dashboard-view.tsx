@@ -70,8 +70,11 @@ function Stat({
 /** Fixed order and colours, so a status never changes colour between days. */
 const STATUSES = [
   { key: "completed", label: "Completed", color: "bg-[#059669]" },
-  { key: "noShow", label: "No show", color: "bg-[#d97706]" },
-  { key: "scheduled", label: "Scheduled", color: "bg-[#2563eb]" },
+  { key: "inProgress", label: "In progress", color: "bg-[#0d9488]" },
+  { key: "onHold", label: "On hold", color: "bg-[#7c3aed]" },
+  { key: "confirmed", label: "Confirmed", color: "bg-[#2563eb]" },
+  { key: "pending", label: "Pending", color: "bg-[#d97706]" },
+  { key: "noShow", label: "No show", color: "bg-[#71717a]" },
   { key: "cancelled", label: "Cancelled", color: "bg-[#dc2626]" },
 ] as const;
 

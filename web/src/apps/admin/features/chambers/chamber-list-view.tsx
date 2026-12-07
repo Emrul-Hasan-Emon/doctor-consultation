@@ -1,5 +1,6 @@
 "use client";
 
+import { followUpText } from "@/shared/chamber/fee-rules";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -84,8 +85,13 @@ const columns: Column<ChamberListItem>[] = [
       ),
   },
   {
-    header: "Fee / follow-up",
-    cell: (c) => `${formatMoney(c.fee)} / ${formatMoney(c.followupFee)}`,
+    header: "Fees",
+    cell: (c) => (
+      <div>
+        <p>{formatMoney(c.fee)}</p>
+        <p className="text-xs text-zinc-500">{followUpText(c.feeRules)}</p>
+      </div>
+    ),
   },
   {
     header: "Open days",

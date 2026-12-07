@@ -1,5 +1,8 @@
 /** Mirrors docs/api/admin-api-contract.md. Keep in sync with the backend. */
+import type { FeeRule } from "@/shared/chamber/fee-rules";
 import type { AppointmentStatus, ChamberType, Ref } from "@/shared/lib/types";
+import type { ListCounts } from "@/shared/appointments/visit";
+import type { VisitKind } from "@/shared/chamber/fee-rules";
 
 export type {
   Chamber,
@@ -259,7 +262,8 @@ export interface ChamberListItem {
   district: Ref | null;
   address: string | null;
   fee: number;
-  followupFee: number;
+  chargesReportFee: boolean;
+  feeRules: FeeRule[];
   isActive: boolean;
   openDays: number[];
 }
@@ -273,6 +277,8 @@ export interface TurnAvailability {
   capacity: number;
   booked: number;
   remaining: number;
+  /** The separate report show list; null where the chamber shares one. */
+  report: ListCounts | null;
 }
 
 export interface DailyDoctor {
@@ -330,6 +336,8 @@ export interface AppointmentListItem {
   id: number;
   appointmentDate: string;
   slotNumber: number;
+  reportSerial: boolean;
+  visitKind: VisitKind;
   slotStartTime: string;
   slotEndTime: string;
   status: AppointmentStatus;
@@ -377,7 +385,10 @@ export interface DashboardSummary {
   activeChambers: number;
   today: {
     total: number;
-    scheduled: number;
+    pending: number;
+    confirmed: number;
+    inProgress: number;
+    onHold: number;
     completed: number;
     cancelled: number;
     noShow: number;
