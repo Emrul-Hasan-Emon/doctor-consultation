@@ -1,30 +1,219 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:patient_app/app/patient_app.dart';
+import 'package:patient_app/app/routes.dart';
+import 'package:patient_app/core/api/api_client.dart';
+import 'package:patient_app/core/i18n/bn_bd.dart';
+import 'package:patient_app/core/i18n/en_us.dart';
+import 'package:patient_app/core/i18n/language_controller.dart';
+import 'package:patient_app/core/session/session_controller.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:patient_app/main.dart';
+/// The requests the pretend server saw, as "METHOD path".
+final seen = <String>[];
+
+Map<String, dynamic> user({int? doctorId}) => {
+  'type': 'PATIENT',
+  'name': 'Karim Hossain',
+  'mobile': '01811000003',
+  'doctorId': doctorId,
+};
+
+const doctor = {
+  'id': 7,
+  'name': 'Dr Test',
+  'nameBN': null,
+  'specialities': [
+    {'id': 1, 'name': 'Cardiology'},
+  ],
+  'degrees': [
+    {'id': 1, 'name': 'MBBS'},
+  ],
+};
+
+const page = {
+  'items': [],
+  'meta': {'page': 1, 'limit': 20, 'total': 0, 'totalPages': 1},
+};
+
+Future<RawResponse> server(
+  String method,
+  Uri uri,
+  Map<String, String> headers,
+  String? body,
+) async {
+  final path = uri.path.replaceFirst('/api/', '');
+  seen.add('$method $path');
+  RawResponse ok(Object data) => RawResponse(200, jsonEncode(data));
+  switch (path) {
+    case 'auth/patient/otp/request':
+      return ok({'sent': true, 'expiresInSeconds': 300});
+    case 'auth/patient/otp/verify':
+      final sent = jsonDecode(body!) as Map;
+      return sent['code'] == '123456'
+          ? ok({
+              'accessToken': 'a',
+              'refreshToken': 'r',
+              'user': user(doctorId: null),
+            })
+          : RawResponse(
+              401,
+              jsonEncode({'message': 'Invalid or expired code'}),
+            );
+    case 'auth/patient/select-doctor':
+      expect((jsonDecode(body!) as Map)['refreshToken'], 'r');
+      return ok({
+        'accessToken': 'a2',
+        'refreshToken': 'r2',
+        'user': user(doctorId: 7),
+      });
+    case 'auth/patient/session':
+      return ok(user(doctorId: 7));
+    case 'auth/patient/logout':
+      return ok({});
+    case 'patient/doctor':
+      return ok([doctor]);
+    case 'patient/doctor/current':
+      return ok(doctor);
+    case 'patient/appointment':
+      return ok(page);
+    default:
+      return ok({});
+  }
+}
+
+Future<void> start(
+  WidgetTester tester, {
+  Map<String, Object> saved = const {},
+  bool signedIn = true,
+}) async {
+  Get.reset();
+  seen.clear();
+  SharedPreferences.setMockInitialValues({
+    if (signedIn) ...{
+      'refreshToken': 'r',
+      'accessToken': 'a',
+      'role': 'patient',
+    },
+    ...saved,
+  });
+  final prefs = await SharedPreferences.getInstance();
+  Get.put(LanguageController(prefs));
+  final api = Get.put(ApiClient(prefs, transport: server));
+  final session = Get.put(SessionController(api));
+  api.onSignedOut = () => Get.offAllNamed<void>(Routes.login);
+  await session.restore();
+  await tester.pumpWidget(const PatientApp());
+  await tester.pumpAndSettle();
+}
+
+Finder inBar(String label) =>
+    find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
+
+Future<void> signInWithCode(WidgetTester tester, String code) async {
+  await tester.enterText(find.byType(TextField).first, '01811000003');
+  await tester.tap(find.byType(FilledButton));
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byType(TextField).last, code);
+  await tester.tap(find.byType(FilledButton));
+  await tester.pumpAndSettle();
+}
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  test('both languages have the same words, none empty', () {
+    expect(bnBd.keys.toSet(), enUs.keys.toSet());
+    for (final words in [...enUs.values, ...bnBd.values]) {
+      expect(words.trim(), isNotEmpty);
+    }
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  testWidgets('without a session the sign in screen opens', (tester) async {
+    await start(tester, signedIn: false);
+    expect(find.text('Send code'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  testWidgets('a code is asked for, then a wrong one is refused', (
+    tester,
+  ) async {
+    await start(tester, signedIn: false);
+    await signInWithCode(tester, '000000');
+    expect(seen, contains('POST auth/patient/otp/request'));
+    expect(find.text('Invalid or expired code'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  testWidgets('with no doctor yet the patient chooses one, then lands home', (
+    tester,
+  ) async {
+    await start(tester, signedIn: false);
+    await signInWithCode(tester, '123456');
+    // Several doctors: the choice comes first.
+    expect(find.text('Book with this doctor'), findsOneWidget);
+    await tester.tap(find.text('Book with this doctor'));
+    await tester.pumpAndSettle();
+    expect(inBar('Home'), findsOneWidget);
+    expect(seen, contains('POST auth/patient/select-doctor'));
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('refreshToken'), 'r2');
+  });
+
+  testWidgets('a saved session opens home with the chosen doctor', (
+    tester,
+  ) async {
+    await start(tester);
+    for (final label in ['Home', 'Appointments', 'More']) {
+      expect(inBar(label), findsOneWidget);
+    }
+    expect(find.text('Dr Test'), findsOneWidget);
+    expect(find.text('Nothing booked yet'), findsOneWidget);
+  });
+
+  testWidgets('switches to Bangla at once and remembers it', (tester) async {
+    await start(tester);
+    await tester.tap(inBar('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('বাংলা'));
+    await tester.pumpAndSettle();
+    expect(inBar('হোম'), findsOneWidget);
+    expect(find.text('প্রোফাইল'), findsOneWidget);
+    expect(
+      (await SharedPreferences.getInstance()).getString('language'),
+      'bangla',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('signing out returns to the sign in screen', (tester) async {
+    await start(tester);
+    await tester.tap(inBar('More'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Sign out'), 200);
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(seen, contains('POST auth/patient/logout'));
+    expect(
+      (await SharedPreferences.getInstance()).getString('refreshToken'),
+      isNull,
+    );
+  });
+
+  testWidgets('fits a small phone with large text in Bangla', (tester) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await start(tester, saved: {'language': 'bangla'});
+    expect(tester.takeException(), isNull);
+    await tester.tap(inBar('আরও'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }

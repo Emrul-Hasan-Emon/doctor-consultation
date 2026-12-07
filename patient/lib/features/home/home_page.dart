@@ -1,0 +1,60 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import '../appointments/appointments_page.dart';
+import '../more/more_page.dart';
+import 'home_tab.dart';
+
+/// The frame of the signed-in app: a title and the bottom bar.
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  static const _tabs = [
+    (
+      key: 'nav.home',
+      icon: Icons.home_outlined,
+      selected: Icons.home,
+      page: HomeTab(),
+    ),
+    (
+      key: 'nav.appointments',
+      icon: Icons.event_note_outlined,
+      selected: Icons.event_note,
+      page: AppointmentsPage(),
+    ),
+    (
+      key: 'nav.more',
+      icon: Icons.menu,
+      selected: Icons.menu_open,
+      page: MorePage(),
+    ),
+  ];
+
+  var _index = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final tab = _tabs[_index];
+    return Scaffold(
+      appBar: AppBar(title: Text(tab.key.tr)),
+      body: SafeArea(child: tab.page),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _index,
+        onDestinationSelected: (index) => setState(() => _index = index),
+        destinations: [
+          for (final t in _tabs)
+            NavigationDestination(
+              icon: Icon(t.icon),
+              selectedIcon: Icon(t.selected),
+              label: t.key.tr,
+            ),
+        ],
+      ),
+    );
+  }
+}
