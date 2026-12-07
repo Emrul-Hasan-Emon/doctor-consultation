@@ -8,6 +8,8 @@ export interface TurnDraft {
   startTime: string;
   endTime: string;
   maxPatients: string;
+  /** Separate report list only. Blank means "as many as max patients". */
+  maxReportPatients: string;
   /** Blank means "use the doctor's consultation duration". */
   slotDurationMinutes: string;
 }
@@ -29,6 +31,7 @@ export function emptyTurn(defaultSlot: number | null): TurnDraft {
     startTime: "09:00",
     endTime: "12:00",
     maxPatients: String(Math.min(10, fit || 10)),
+    maxReportPatients: "",
     slotDurationMinutes: "",
   };
 }
@@ -51,6 +54,8 @@ export function toDrafts(days: ChamberDay[]): DayDraft[] {
           startTime: toInputTime(t.startTime),
           endTime: toInputTime(t.endTime),
           maxPatients: String(t.maxPatients),
+          maxReportPatients:
+            t.maxReportPatients != null ? String(t.maxReportPatients) : "",
           slotDurationMinutes:
             t.slotDurationMinutes !== undefined
               ? String(t.slotDurationMinutes)
@@ -123,6 +128,7 @@ export type ScheduleErrors = Record<number, DayErrors>;
 export function validateSchedule(
   days: DayDraft[],
   defaultSlot: number | null,
+  separateReports: boolean,
 ): { errors: ScheduleErrors; valid: boolean } {
   const errors: ScheduleErrors = {};
   let valid = true;
@@ -155,6 +161,14 @@ export function validateSchedule(
         if (fit < 1) te.push("The time window is shorter than one slot.");
         else if (max !== null && max > fit)
           te.push(`Max patients cannot exceed the ${fit} slots that fit.`);
+      }
+      if (separateReports && t.maxReportPatients.trim() !== "") {
+        const places = toInt(t.maxReportPatients);
+        if (places === null) te.push("Report show places must be 0 or more.");
+        else if (fit !== null && fit > 0 && places > fit)
+          te.push(
+            `Report show places cannot exceed the ${fit} slots that fit.`,
+          );
       }
       if (te.length) de.turns[t.key] = te;
     }
@@ -218,7 +232,11 @@ export function withClashes(
   return { errors: out, clashes };
 }
 
-export function toPayloadDays(days: DayDraft[]) {
+/**
+ * A shared list sends no report show places, so a turn keeps the number it
+ * has for when the lists are separate again.
+ */
+export function toPayloadDays(days: DayDraft[], separateReports: boolean) {
   return days.map((d) => ({
     weekday: d.weekday,
     isOff: d.isOff,
@@ -229,6 +247,14 @@ export function toPayloadDays(days: DayDraft[]) {
           startTime: t.startTime,
           endTime: t.endTime,
           maxPatients: Number(t.maxPatients),
+          ...(separateReports
+            ? {
+                maxReportPatients:
+                  t.maxReportPatients.trim() === ""
+                    ? null
+                    : Number(t.maxReportPatients),
+              }
+            : {}),
           ...(t.slotDurationMinutes.trim() !== ""
             ? { slotDurationMinutes: Number(t.slotDurationMinutes) }
             : {}),
