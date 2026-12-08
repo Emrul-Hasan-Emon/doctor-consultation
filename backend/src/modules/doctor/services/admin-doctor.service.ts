@@ -518,6 +518,7 @@ export class AdminDoctorService {
         name: l.patient.name,
         nameBN: l.patient.nameBN,
         mobile: l.patient.account.mobile,
+        profilePicUrl: l.patient.profilePicUrl,
         division: toRef(l.patient.division),
         district: toRef(l.patient.district),
         linkedAt: l.createdAt,

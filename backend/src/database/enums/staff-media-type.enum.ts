@@ -1,7 +1,6 @@
-/** What a staff document is. Only the national ID (both sides) is required. */
+/** What a staff document is. Only the national ID is required. */
 export enum StaffMediaType {
-  NID_FRONT = 'NID_FRONT',
-  NID_BACK = 'NID_BACK',
+  NID = 'NID',
   SSC = 'SSC',
   HSC = 'HSC',
   OTHER = 'OTHER',

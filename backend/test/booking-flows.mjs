@@ -1231,9 +1231,9 @@ await check('every doctor has a six character key, and a new key replaces the ol
   status(await call('POST', '/doctor/doctor/access-key', null), 401);
 });
 
-await check('staff keep addresses, and the national ID is missing until both sides are uploaded', async () => {
+await check('staff keep addresses, and the national ID is missing until it is uploaded', async () => {
   aide = await created('doctor-staff', { doctorId: sDoctor.id, name: 'Aide One', mobile: mobile(), password: PASSWORD, ...Object.fromEntries([['presentDivisionId', division.id], ['presentDistrictId', district.id], ['presentAddress', 'House 1'], ['permanentAddress', 'Village']]) });
-  assert.deepEqual(aide.missingDocuments, ['NID_FRONT', 'NID_BACK']);
+  assert.deepEqual(aide.missingDocuments, ['NID']);
   assert.equal(aide.present.division.name, 'Bookland');
   assert.equal(aide.permanent.address, 'Village');
   status(await A('PATCH', `doctor-staff/${aide.id}`, { presentDivisionId: division.id, presentDistrictId: 999999 }), 400);
@@ -1242,22 +1242,19 @@ await check('staff keep addresses, and the national ID is missing until both sid
   assert.equal(kept.present.address, 'House 1');
 });
 
-await check('documents are checked by their bytes, replaced for the ID and piled up for the rest', async () => {
+await check('documents are checked by their bytes, piled up by type', async () => {
   const up = (type, file, token = admin, base = '/admin/doctor-staff') => upload(`${base}/${aide.id}/media`, token, file, type ? { type } : {});
-  status(await up('NID_FRONT', { data: Buffer.from('just some text here'), name: 'x.png' }), 400, /image, PDF/);
-  status(await up('NID_FRONT', { data: Buffer.concat([Buffer.from('PK\x03\x04'), Buffer.alloc(40)]), name: 'x.zip' }), 400);
+  status(await up('NID', { data: Buffer.from('just some text here'), name: 'x.png' }), 400, /image, PDF/);
+  status(await up('NID', { data: Buffer.concat([Buffer.from('PK\x03\x04'), Buffer.alloc(40)]), name: 'x.zip' }), 400);
   status(await up('PASSPORT', png), 400);
   status(await up(null, png), 400);
   status(await upload(`/admin/doctor-staff/${aide.id}/media`, admin, null, { type: 'SSC' }), 400);
-  let r = status(await up('NID_FRONT', png), 201);
-  assert.deepEqual(r.missingDocuments, ['NID_BACK']);
-  r = status(await up('NID_BACK', png), 201);
+  let r = status(await up('NID', png), 201);
   assert.deepEqual(r.missingDocuments, []);
-  const firstFront = r.media.find((m) => m.type === 'NID_FRONT');
-  assert.equal(firstFront.mediaType, 'IMAGE');
-  r = status(await up('NID_FRONT', { data: PDF, name: 'front.pdf' }), 201);
-  assert.equal(r.media.filter((m) => m.type === 'NID_FRONT').length, 1);
-  assert.equal(r.media.find((m) => m.type === 'NID_FRONT').mediaType, 'PDF');
+  assert.equal(r.media.find((m) => m.type === 'NID').mediaType, 'IMAGE');
+  r = status(await up('NID', { data: PDF, name: 'back.pdf' }), 201);
+  assert.equal(r.media.filter((m) => m.type === 'NID').length, 2);
+  status(await up('NID_FRONT', png), 400);
   await up('SSC', png);
   r = status(await up('OTHER', { data: PDF, name: 'a.pdf' }), 201);
   r = status(await up('OTHER', { data: PDF, name: 'b.pdf' }), 201);

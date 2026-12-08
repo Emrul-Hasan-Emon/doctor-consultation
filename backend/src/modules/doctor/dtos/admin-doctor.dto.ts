@@ -306,6 +306,7 @@ export class DoctorPatientItemDto {
   @ApiProperty() name: string;
   @ApiProperty({ type: String, nullable: true }) nameBN: string | null;
   @ApiProperty() mobile: string;
+  @ApiProperty({ type: String, nullable: true }) profilePicUrl: string | null;
   @ApiProperty({ type: RefDto }) division: RefDto;
   @ApiProperty({ type: RefDto }) district: RefDto;
   @ApiProperty() linkedAt: Date;

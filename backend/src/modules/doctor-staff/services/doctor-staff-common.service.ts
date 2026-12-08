@@ -61,16 +61,8 @@ const IMAGES = {
 } as const;
 export type StaffImageKind = keyof typeof IMAGES;
 
-/** The national ID must be on file, both sides. The rest is optional. */
-const REQUIRED_DOCUMENTS = [
-  StaffMediaType.NID_FRONT,
-  StaffMediaType.NID_BACK,
-] as const;
-/** One of these at a time; a new upload replaces the old one. */
-const SINGLE = new Set<StaffMediaType>([
-  StaffMediaType.NID_FRONT,
-  StaffMediaType.NID_BACK,
-]);
+/** The national ID must be on file. The rest is optional. */
+const REQUIRED_DOCUMENTS = [StaffMediaType.NID] as const;
 
 const addressOf = (s: Partial<DoctorStaff>, prefix: Prefix) => ({
   divisionId: s[`${prefix}DivisionId`] ?? null,
@@ -335,7 +327,7 @@ export class DoctorStaffCommonService {
     });
   }
 
-  /** Adds a document. A national ID side is replaced, others pile up. */
+  /** Adds a document. Documents of one type pile up. */
   async addMedia(
     id: number,
     type: StaffMediaType,
@@ -350,14 +342,9 @@ export class DoctorStaffCommonService {
     });
     if (!staff) throw new NotFoundException('Doctor staff not found');
     const stored = await this.uploads.saveDocument(file, 'staff-media');
-    let replaced: string[] = [];
     try {
-      replaced = await this.db.transaction(async (manager) => {
+      await this.db.transaction(async (manager) => {
         const repo = manager.getRepository(StaffMedia);
-        const old = SINGLE.has(type)
-          ? await repo.find({ where: { staffId: id, type } })
-          : [];
-        if (old.length) await repo.softRemove(old);
         const row = await repo.save(
           repo.create({
             staffId: id,
@@ -379,13 +366,11 @@ export class DoctorStaffCommonService {
           },
           manager,
         );
-        return old.map((o) => o.mediaPath);
       });
     } catch (error) {
       await this.uploads.remove(stored.path);
       throw error;
     }
-    for (const path of replaced) await this.uploads.remove(path);
     return this.get(id, ownerId);
   }
 
