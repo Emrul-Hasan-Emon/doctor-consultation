@@ -3,12 +3,25 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FormSection, StickyActions } from "@/shared/forms/form-section";
-import { UserCog } from "lucide-react";
+import {
+  FormLayout,
+  FormSection,
+  sectionId,
+  StickyActions,
+} from "@/shared/forms/form-section";
+import {
+  Home,
+  IdCard,
+  ImageIcon,
+  MapPin,
+  ShieldCheck,
+  UserCog,
+} from "lucide-react";
+import { Avatar } from "@/shared/ui/avatar";
 import { Field } from "@/shared/ui/field";
 import { Input } from "@/shared/ui/input";
 import { Button } from "@/shared/ui/button";
@@ -59,6 +72,14 @@ const createSchema = z
 const editSchema = z.object(baseShape);
 type Values = z.infer<typeof editSchema>;
 
+const SECTIONS = [
+  { title: "Staff details", icon: UserCog },
+  { title: "Photo and signature", icon: ImageIcon },
+  { title: "Present address", icon: MapPin },
+  { title: "Permanent address", icon: Home },
+  { title: "Documents", icon: IdCard },
+];
+
 const text = (v: string) => v.trim() || null;
 
 /** A create body leaves out what was not filled in. */
@@ -102,6 +123,8 @@ function StaffForm({
       isActive: staff?.isActive ?? true,
     },
   });
+
+  const name = useWatch({ control, name: "name" });
 
   const removeDocument = async (doc: StaffDocument) => {
     if (!staff) return;
@@ -175,115 +198,140 @@ function StaffForm({
           mutation.mutate(v);
         })}
         noValidate
+        className="flex flex-col gap-6"
       >
-        <FormSection
-          title="Staff details"
-          description="Who they work for and how they sign in."
-          icon={UserCog}
-        >
-          <div className="flex flex-col gap-4">
-            <Field label="Doctor" required error={errors.doctor?.message}>
-              {edit ? (
-                <p className="flex h-10 items-center text-sm text-zinc-800">
-                  {bilingual(staff.doctor.name, staff.doctor.nameBN)}
-                </p>
-              ) : (
-                <Controller
-                  control={control}
-                  name="doctor"
-                  render={({ field }) => (
-                    <AsyncSelect
-                      cacheKey="doctor-options"
-                      fetchOptions={fetchDoctorOptions}
-                      placeholder="Select doctor"
-                      value={field.value ?? null}
-                      onChange={field.onChange}
-                      invalid={!!errors.doctor}
-                    />
-                  )}
-                />
-              )}
-            </Field>
-            <BilingualRow
-              en={
-                <Field label="Name" required error={errors.name?.message}>
-                  <Input invalid={!!errors.name} {...register("name")} />
-                </Field>
-              }
-              bn={
-                <Field label="Name (Bangla)">
-                  <Input lang="bn" {...register("nameBN")} />
-                </Field>
-              }
-            />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Mobile" required error={errors.mobile?.message}>
-                <Input
-                  type="tel"
-                  placeholder="01XXXXXXXXX"
-                  invalid={!!errors.mobile}
-                  {...register("mobile")}
-                />
+        <section className="flex flex-wrap items-center gap-5 overflow-hidden rounded-2xl bg-linear-to-br from-ink-900 via-ink-800 to-ink-700 p-6 shadow-lift">
+          <Avatar
+            name={name || "New staff"}
+            src={staff?.profilePicUrl}
+            className="size-16 rounded-2xl text-xl ring-4 ring-white/15"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-bold uppercase tracking-widest text-teal-300">
+              {edit ? "Editing staff" : "New staff"}
+            </p>
+            <h2 className="truncate text-xl font-bold tracking-tight text-white">
+              {name.trim() || "Name not entered yet"}
+            </h2>
+            <p className="text-sm text-white/60">
+              {edit
+                ? "Changes apply as soon as you save."
+                : "Staff sign in with the mobile number and the password set here."}
+            </p>
+          </div>
+          {edit && (
+            <Button variant="secondary" onClick={() => setResetOpen(true)}>
+              <ShieldCheck className="size-4" aria-hidden />
+              Reset password
+            </Button>
+          )}
+        </section>
+        <FormLayout sections={SECTIONS}>
+          <FormSection
+            id={sectionId("Staff details")}
+            title="Staff details"
+            description="Who they work for and how they sign in."
+            icon={UserCog}
+          >
+            <div className="flex flex-col gap-4">
+              <Field label="Doctor" required error={errors.doctor?.message}>
+                {edit ? (
+                  <p className="flex h-10 items-center text-sm text-zinc-800">
+                    {bilingual(staff.doctor.name, staff.doctor.nameBN)}
+                  </p>
+                ) : (
+                  <Controller
+                    control={control}
+                    name="doctor"
+                    render={({ field }) => (
+                      <AsyncSelect
+                        cacheKey="doctor-options"
+                        fetchOptions={fetchDoctorOptions}
+                        placeholder="Select doctor"
+                        value={field.value ?? null}
+                        onChange={field.onChange}
+                        invalid={!!errors.doctor}
+                      />
+                    )}
+                  />
+                )}
               </Field>
-              <Field label="Email" error={errors.email?.message}>
-                <Input
-                  type="email"
-                  invalid={!!errors.email}
-                  {...register("email")}
-                />
-              </Field>
-              {!edit && (
-                <Field
-                  label="Password"
-                  required
-                  error={errors.password?.message}
-                  hint="At least 8 characters"
-                >
+              <BilingualRow
+                en={
+                  <Field label="Name" required error={errors.name?.message}>
+                    <Input invalid={!!errors.name} {...register("name")} />
+                  </Field>
+                }
+                bn={
+                  <Field label="Name (Bangla)">
+                    <Input lang="bn" {...register("nameBN")} />
+                  </Field>
+                }
+              />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Mobile" required error={errors.mobile?.message}>
                   <Input
-                    type="password"
-                    autoComplete="new-password"
-                    invalid={!!errors.password}
-                    {...register("password")}
+                    type="tel"
+                    placeholder="01XXXXXXXXX"
+                    invalid={!!errors.mobile}
+                    {...register("mobile")}
                   />
                 </Field>
+                <Field label="Email" error={errors.email?.message}>
+                  <Input
+                    type="email"
+                    invalid={!!errors.email}
+                    {...register("email")}
+                  />
+                </Field>
+                {!edit && (
+                  <Field
+                    label="Password"
+                    required
+                    error={errors.password?.message}
+                    hint="At least 8 characters"
+                  >
+                    <Input
+                      type="password"
+                      autoComplete="new-password"
+                      invalid={!!errors.password}
+                      {...register("password")}
+                    />
+                  </Field>
+                )}
+              </div>
+              {edit && (
+                <label className="flex items-center gap-2 text-sm text-zinc-700">
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-teal-600"
+                    {...register("isActive")}
+                  />
+                  Active
+                </label>
               )}
             </div>
-            {edit && (
-              <label className="flex items-center gap-2 text-sm text-zinc-700">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-teal-600"
-                  {...register("isActive")}
-                />
-                Active
-              </label>
-            )}
-          </div>
-        </FormSection>
-        <div className="mt-6 flex flex-col gap-6">
-          <StaffExtrasFields
-            value={extras}
-            onChange={setExtras}
-            source={staff}
-            useOptions={useAdminGeo}
-            documentError={documentError}
-            onRemoveDocument={staff ? removeDocument : undefined}
-          />
-          <FormError error={mutation.error} />
-          <StickyActions>
-            {edit && (
-              <Button variant="secondary" onClick={() => setResetOpen(true)}>
-                Reset password
+          </FormSection>
+          <>
+            <StaffExtrasFields
+              value={extras}
+              onChange={setExtras}
+              source={staff}
+              useOptions={useAdminGeo}
+              documentError={documentError}
+              onRemoveDocument={staff ? removeDocument : undefined}
+            />
+            <FormError error={mutation.error} />
+            <StickyActions>
+              <Link href="/admin/staff">
+                <Button variant="secondary">Cancel</Button>
+              </Link>
+              <Button type="submit" loading={mutation.isPending}>
+                {edit ? "Save changes" : "Create staff"}
               </Button>
-            )}
-            <Link href="/admin/staff">
-              <Button variant="secondary">Cancel</Button>
-            </Link>
-            <Button type="submit" loading={mutation.isPending}>
-              {edit ? "Save changes" : "Create staff"}
-            </Button>
-          </StickyActions>
-        </div>
+            </StickyActions>
+          </>
+        </FormLayout>
       </form>
       {staff && (
         <ResetPasswordModal

@@ -13,7 +13,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { FormSection } from "@/shared/forms/form-section";
+import { FormSection, sectionId } from "@/shared/forms/form-section";
 import { Field } from "@/shared/ui/field";
 import { Textarea } from "@/shared/ui/input";
 import { Button } from "@/shared/ui/button";
@@ -181,7 +181,11 @@ const SECTION_ICONS: Record<string, LucideIcon> = {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <FormSection title={title} icon={SECTION_ICONS[title]}>
+    <FormSection
+      id={sectionId(title)}
+      title={title}
+      icon={SECTION_ICONS[title]}
+    >
       {children}
     </FormSection>
   );
