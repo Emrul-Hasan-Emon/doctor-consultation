@@ -69,7 +69,12 @@ class ApiClient {
 
   /// An emulator reaches the computer at 10.0.2.2. A phone needs the
   /// computer's own address: set it under More, Server.
-  static const defaultBase = 'http://10.0.2.2:3001';
+  ///
+  /// A build can set its own with `--dart-define=API_BASE=http://192.168.0.5:3001`.
+  static const defaultBase = String.fromEnvironment(
+    'API_BASE',
+    defaultValue: 'http://10.0.2.2:3001',
+  );
 
   static const _base = 'apiBase';
   static const _access = 'accessToken';
