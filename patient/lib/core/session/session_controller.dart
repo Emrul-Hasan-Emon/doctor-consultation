@@ -13,6 +13,10 @@ class SessionController extends GetxController {
   String get name => (user.value?['name'] as String?) ?? '';
   String get mobile => (user.value?['mobile'] as String?) ?? '';
 
+  /// A patient who just registered is named by their number until they say
+  /// who they are.
+  bool get profileIncomplete => name.isEmpty || name == mobile;
+
   /// The doctor chosen at sign in; null until one is chosen.
   int? get doctorId => user.value?['doctorId'] as int?;
 
@@ -58,6 +62,12 @@ class SessionController extends GetxController {
       // No connection: keep the session and let the screens say so.
       return e.offline;
     }
+  }
+
+  /// After the profile changed: show the new name everywhere.
+  void renamed(String name) {
+    final current = user.value;
+    if (current != null) user.value = {...current, 'name': name};
   }
 
   Future<void> signOut() async {

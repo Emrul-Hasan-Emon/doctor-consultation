@@ -13,8 +13,8 @@ class PatientApp extends StatelessWidget {
 
   String get _first {
     final session = Get.find<SessionController>();
-    if (!session.signedIn) return Routes.login;
-    return session.doctorId == null ? Routes.doctors : Routes.home;
+    if (!session.signedIn) return Routes.welcome;
+    return session.profileIncomplete ? Routes.completeProfile : Routes.home;
   }
 
   @override

@@ -40,16 +40,11 @@ const doctor = {
   ],
 };
 
-const page = {
-  'items': [],
-  'meta': {'page': 1, 'limit': 20, 'total': 0, 'totalPages': 1},
-};
-
 Future<RawResponse> server(
   String method,
   Uri uri,
   Map<String, String> headers,
-  String? body,
+  Object? body,
 ) async {
   final path = uri.path.replaceFirst('/api/', '');
   seen.add('$method $path');
@@ -58,7 +53,7 @@ Future<RawResponse> server(
     case 'auth/patient/otp/request':
       return ok({'sent': true, 'expiresInSeconds': 300});
     case 'auth/patient/otp/verify':
-      final sent = jsonDecode(body!) as Map;
+      final sent = jsonDecode(body! as String) as Map;
       return sent['code'] == '123456'
           ? ok({
               'accessToken': 'a',
@@ -69,13 +64,6 @@ Future<RawResponse> server(
               401,
               jsonEncode({'message': 'Invalid or expired code'}),
             );
-    case 'auth/patient/select-doctor':
-      expect((jsonDecode(body!) as Map)['refreshToken'], 'r');
-      return ok({
-        'accessToken': 'a2',
-        'refreshToken': 'r2',
-        'user': user(doctorId: 7),
-      });
     case 'auth/patient/session':
       return ok(user(doctorId: 7));
     case 'auth/patient/logout':
@@ -88,7 +76,8 @@ Future<RawResponse> server(
       return ok(requests);
     case 'patient/patient/join':
       // The real server ignores case, so the pretend one does too.
-      final key = ((jsonDecode(body!) as Map)['key'] as String).toUpperCase();
+      final key = ((jsonDecode(body! as String) as Map)['key'] as String)
+          .toUpperCase();
       if (key != 'K7M2PQ') {
         return RawResponse(
           404,
@@ -108,8 +97,17 @@ Future<RawResponse> server(
     case 'patient/call/9/reject':
       ringing = [];
       return ok({'id': 9, 'status': 'REJECTED'});
-    case 'patient/appointment':
-      return ok(page);
+    case 'patient/appointment/feed':
+      return ok({'items': [], 'nextCursor': null});
+    case 'patient/doctor/browse':
+      return ok({
+        'items': [
+          {...doctor, 'canBook': true, 'profilePicUrl': null},
+        ],
+        'nextCursor': null,
+      });
+    case 'patient/speciality/mine':
+      return ok(doctor['specialities']!);
     default:
       return ok({});
   }
@@ -145,7 +143,18 @@ Future<void> start(
 Finder inBar(String label) =>
     find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
 
+/// The welcome slides, then the sign in screen.
+Future<void> pastWelcome(WidgetTester tester) async {
+  await tester.tap(find.text('Next'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Next'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Get started'));
+  await tester.pumpAndSettle();
+}
+
 Future<void> signInWithCode(WidgetTester tester, String code) async {
+  await pastWelcome(tester);
   await tester.enterText(find.byType(TextField).first, '01811000003');
   await tester.tap(find.byType(FilledButton));
   await tester.pumpAndSettle();
@@ -170,10 +179,14 @@ void main() {
     }
   });
 
-  testWidgets('without a session the sign in screen opens', (tester) async {
+  testWidgets('without a session the welcome screen opens, then sign in', (
+    tester,
+  ) async {
     await start(tester, signedIn: false);
-    expect(find.text('Send code'), findsOneWidget);
+    expect(find.text('Next'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
+    await pastWelcome(tester);
+    expect(find.text('Send code'), findsOneWidget);
   });
 
   testWidgets('a code is asked for, then a wrong one is refused', (
@@ -186,29 +199,19 @@ void main() {
     expect(find.byType(NavigationBar), findsNothing);
   });
 
-  testWidgets('with no doctor yet the patient chooses one, then lands home', (
-    tester,
-  ) async {
+  testWidgets('the right code signs in and lands on home', (tester) async {
     await start(tester, signedIn: false);
     await signInWithCode(tester, '123456');
-    // Several doctors: the choice comes first.
-    expect(find.text('Book with this doctor'), findsOneWidget);
-    await tester.tap(find.text('Book with this doctor'));
-    await tester.pumpAndSettle();
     expect(inBar('Home'), findsOneWidget);
-    expect(seen, contains('POST auth/patient/select-doctor'));
+    expect(seen, contains('POST auth/patient/otp/verify'));
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('refreshToken'), 'r2');
+    expect(prefs.getString('refreshToken'), 'r');
   });
 
-  testWidgets('a key asks to join a doctor, and a wrong key says so', (
+  testWidgets('a key on the landing page asks to join a doctor', (
     tester,
   ) async {
     await start(tester);
-    await tester.tap(inBar('More'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('My doctor'));
-    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'ZZZZZZ');
     await tester.tap(find.text('Send'));
     await tester.pumpAndSettle();
@@ -223,15 +226,23 @@ void main() {
     await toastsGo(tester);
   });
 
-  testWidgets('a saved session opens home with the chosen doctor', (
+  testWidgets('a saved session opens home with four tabs', (tester) async {
+    await start(tester);
+    for (final label in ['Home', 'Doctors', 'Appointments', 'More']) {
+      expect(inBar(label), findsOneWidget);
+    }
+    expect(find.text('Nothing booked yet'), findsOneWidget);
+  });
+
+  testWidgets('the Doctors tab lists the doctors of the patient', (
     tester,
   ) async {
     await start(tester);
-    for (final label in ['Home', 'Appointments', 'More']) {
-      expect(inBar(label), findsOneWidget);
-    }
+    await tester.tap(inBar('Doctors'));
+    await tester.pumpAndSettle();
+    expect(seen, contains('GET patient/doctor/browse'));
     expect(find.text('Dr Test'), findsOneWidget);
-    expect(find.text('Nothing booked yet'), findsOneWidget);
+    expect(find.text('Cardiology'), findsWidgets);
   });
 
   testWidgets('a ringing call opens the call screen, and declining closes it', (
@@ -293,11 +304,14 @@ void main() {
 
   testWidgets('switches to Bangla at once and remembers it', (tester) async {
     await start(tester);
-    await tester.tap(inBar('More'));
+    // The language switch is at the top of every tab.
+    await tester.tap(find.byIcon(Icons.translate));
     await tester.pumpAndSettle();
     await tester.tap(find.text('বাংলা'));
     await tester.pumpAndSettle();
     expect(inBar('হোম'), findsOneWidget);
+    await tester.tap(inBar('আরও'));
+    await tester.pumpAndSettle();
     expect(find.text('প্রোফাইল'), findsOneWidget);
     expect(
       (await SharedPreferences.getInstance()).getString('language'),

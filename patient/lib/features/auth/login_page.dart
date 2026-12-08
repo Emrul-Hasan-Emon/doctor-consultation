@@ -6,7 +6,7 @@ import '../../core/api/api_client.dart';
 import '../../core/session/session_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/async_body.dart';
-import '../../core/widgets/language_switch.dart';
+import '../../core/widgets/language_action.dart';
 import '../more/server_dialog.dart';
 
 /// Patients sign in with their mobile number and a code sent to it.
@@ -57,14 +57,16 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _verify() => _run(() async {
     await _session.verify(_mobile.text, _code.text);
+    // A new patient first says who they are; everyone else goes in.
     Get.offAllNamed<void>(
-      _session.doctorId == null ? Routes.doctors : Routes.home,
+      _session.profileIncomplete ? Routes.completeProfile : Routes.home,
     );
   });
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: AppBar(actions: const [LanguageAction()]),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -74,16 +76,26 @@ class _LoginPageState extends State<LoginPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(Icons.favorite, size: 48, color: AppColors.brand),
-                  const SizedBox(height: 12),
+                  const CircleAvatar(
+                    radius: 36,
+                    backgroundColor: AppColors.brandTint,
+                    child: Icon(
+                      Icons.phone_android,
+                      size: 36,
+                      color: AppColors.brand,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
                   Text(
-                    'app.name'.tr,
+                    _sent ? 'login.codeTitle'.tr : 'login.title'.tr,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 6),
                   Text(
-                    'login.subtitle'.tr,
+                    _sent
+                        ? 'login.sent'.trParams({'mobile': _mobile.text})
+                        : 'login.subtitle'.tr,
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: AppColors.textMuted),
                   ),
@@ -98,8 +110,6 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ),
                   if (_sent) ...[
-                    const SizedBox(height: 12),
-                    Text('login.sent'.trParams({'mobile': _mobile.text})),
                     const SizedBox(height: 12),
                     TextField(
                       controller: _code,
@@ -147,7 +157,6 @@ class _LoginPageState extends State<LoginPage> {
                       ],
                     ),
                   const SizedBox(height: 24),
-                  const Center(child: LanguageSwitch()),
                   TextButton(
                     onPressed: showServerDialog,
                     child: Text('server.title'.tr),

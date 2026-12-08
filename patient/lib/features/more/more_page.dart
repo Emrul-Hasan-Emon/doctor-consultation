@@ -5,9 +5,8 @@ import '../../app/routes.dart';
 import '../../core/session/session_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/confirm.dart';
-import '../../core/widgets/language_switch.dart';
-import '../doctors/doctors_page.dart';
-import 'profile_page.dart';
+import '../documents/documents_page.dart';
+import '../profile/profile_page.dart';
 import 'server_dialog.dart';
 
 /// Everything that is not used many times a day.
@@ -46,21 +45,14 @@ class MorePage extends StatelessWidget {
                 onTap: () => Get.to<void>(() => const ProfilePage()),
               ),
               ListTile(
-                leading: const Icon(Icons.swap_horiz, color: AppColors.brand),
-                title: Text('doctors.title'.tr),
+                leading: const Icon(Icons.folder_open, color: AppColors.brand),
+                title: Text('docs.title'.tr),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => Get.to<void>(() => const DoctorsPage()),
+                onTap: () => Get.to<void>(() => const DocumentsPage()),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 24),
-        Text(
-          'language.title'.tr,
-          style: Theme.of(context).textTheme.titleSmall,
-        ),
-        const SizedBox(height: 8),
-        const LanguageSwitch(),
         const SizedBox(height: 16),
         Card(
           child: Column(

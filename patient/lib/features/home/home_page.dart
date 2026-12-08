@@ -1,26 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../core/widgets/language_action.dart';
 import '../appointments/appointments_page.dart';
 import '../calls/call_watcher.dart';
+import '../doctors/doctors_tab.dart';
 import '../more/more_page.dart';
+import 'home_nav.dart';
 import 'home_tab.dart';
 
-/// The frame of the signed-in app: a title and the bottom bar.
-class HomePage extends StatefulWidget {
+/// The frame of the signed-in app: a title, the language switch and the
+/// bottom bar.
+class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
-  @override
-  State<HomePage> createState() => _HomePageState();
-}
-
-class _HomePageState extends State<HomePage> {
   static const _tabs = [
     (
       key: 'nav.home',
       icon: Icons.home_outlined,
       selected: Icons.home,
       page: HomeTab(),
+    ),
+    (
+      key: 'nav.doctors',
+      icon: Icons.medical_services_outlined,
+      selected: Icons.medical_services,
+      page: DoctorsTab(),
     ),
     (
       key: 'nav.appointments',
@@ -36,28 +41,37 @@ class _HomePageState extends State<HomePage> {
     ),
   ];
 
-  var _index = 0;
-
   @override
   Widget build(BuildContext context) {
-    final tab = _tabs[_index];
+    final nav = Get.put(HomeNav());
     return CallWatcher(
-      child: Scaffold(
-        appBar: AppBar(title: Text(tab.key.tr)),
-        body: SafeArea(child: tab.page),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _index,
-          onDestinationSelected: (index) => setState(() => _index = index),
-          destinations: [
-            for (final t in _tabs)
-              NavigationDestination(
-                icon: Icon(t.icon),
-                selectedIcon: Icon(t.selected),
-                label: t.key.tr,
-              ),
-          ],
-        ),
-      ),
+      child: Obx(() {
+        final index = nav.tab.value;
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(_tabs[index].key.tr),
+            actions: const [LanguageAction()],
+          ),
+          body: SafeArea(
+            child: IndexedStack(
+              index: index,
+              children: [for (final t in _tabs) t.page],
+            ),
+          ),
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: index,
+            onDestinationSelected: (i) => nav.tab.value = i,
+            destinations: [
+              for (final t in _tabs)
+                NavigationDestination(
+                  icon: Icon(t.icon),
+                  selectedIcon: Icon(t.selected),
+                  label: t.key.tr,
+                ),
+            ],
+          ),
+        );
+      }),
     );
   }
 }

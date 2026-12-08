@@ -5,6 +5,7 @@ import '../../core/api/api_client.dart';
 import '../../core/format/format.dart';
 import '../../core/i18n/language_controller.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/media.dart';
 import '../../core/widgets/status_chip.dart';
 
 bool get isBangla =>
@@ -38,7 +39,7 @@ String serialText(Json a) {
   return a['reportSerial'] == true ? '${'visit.reportSerial'.tr} $n' : '#$n';
 }
 
-/// One appointment in a list.
+/// One appointment in a list: the doctor's picture, who and where, when.
 class AppointmentTile extends StatelessWidget {
   const AppointmentTile({super.key, required this.item, this.onTap});
 
@@ -47,61 +48,59 @@ class AppointmentTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final doctor = item['doctor'] as Json;
     final report = item['visitKind'] == 'REPORT';
+    final online = (item['chamber'] as Json)['chamberType'] == 'ONLINE';
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(14),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                width: 84,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      fmtDate(item['appointmentDate'] as String?),
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    Text(
-                      fmtTime(item['slotStartTime'] as String?),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                    Text(
-                      serialText(item),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
+              AppAvatar(
+                url: doctor['profilePicUrl'] as String?,
+                name: doctorName(doctor),
+                radius: 28,
               ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      doctorName(item['doctor'] as Json),
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    Text(
-                      '${chamberName(item['chamber'] as Json)} · ${fmtMoney(item['fee'] as num?)}'
-                      '${report ? ' · ${'visit.report'.tr}' : ''}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textMuted,
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            doctorName(doctor),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ),
+                        StatusChip(item['status'] as String),
+                      ],
                     ),
                     const SizedBox(height: 6),
-                    StatusChip(item['status'] as String),
+                    _Line(
+                      Icons.event,
+                      '${fmtDate(item['appointmentDate'] as String?)}, ${fmtTime(item['slotStartTime'] as String?)}',
+                    ),
+                    _Line(
+                      online ? Icons.videocam_outlined : Icons.place_outlined,
+                      chamberName(item['chamber'] as Json),
+                    ),
+                    _Line(
+                      Icons.confirmation_number_outlined,
+                      '${serialText(item)} · ${fmtMoney(item['fee'] as num?)}'
+                      '${report ? ' · ${'visit.report'.tr}' : ''}',
+                    ),
                   ],
                 ),
               ),
@@ -111,6 +110,32 @@ class AppointmentTile extends StatelessWidget {
       ),
     );
   }
+}
+
+class _Line extends StatelessWidget {
+  const _Line(this.icon, this.text);
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 2),
+    child: Row(
+      children: [
+        Icon(icon, size: 14, color: AppColors.textMuted),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// A label and its value on one line.
