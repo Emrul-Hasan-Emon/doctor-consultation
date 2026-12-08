@@ -18,6 +18,9 @@ final seen = <String>[];
 /// What the patient asked for with a key, as the server holds it.
 var requests = <Map<String, dynamic>>[];
 
+/// Calls the pretend server says are ringing for the patient.
+var ringing = <Map<String, dynamic>>[];
+
 Map<String, dynamic> user({int? doctorId}) => {
   'type': 'PATIENT',
   'name': 'Karim Hossain',
@@ -100,6 +103,11 @@ Future<RawResponse> server(
         },
       ];
       return ok(requests.single);
+    case 'patient/call/incoming':
+      return ok(ringing);
+    case 'patient/call/9/reject':
+      ringing = [];
+      return ok({'id': 9, 'status': 'REJECTED'});
     case 'patient/appointment':
       return ok(page);
     default:
@@ -115,6 +123,7 @@ Future<void> start(
   Get.reset();
   seen.clear();
   requests = [];
+  ringing = [];
   SharedPreferences.setMockInitialValues({
     if (signedIn) ...{
       'refreshToken': 'r',
@@ -223,6 +232,63 @@ void main() {
     }
     expect(find.text('Dr Test'), findsOneWidget);
     expect(find.text('Nothing booked yet'), findsOneWidget);
+  });
+
+  testWidgets('a ringing call opens the call screen, and declining closes it', (
+    tester,
+  ) async {
+    await start(tester);
+    ringing = [
+      {
+        'id': 9,
+        'appointmentId': 4,
+        'kind': 'VIDEO',
+        'status': 'RINGING',
+        'ringingUntil': DateTime.now()
+            .add(const Duration(seconds: 40))
+            .toUtc()
+            .toIso8601String(),
+        'doctorName': 'Dr Test',
+      },
+    ];
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    expect(find.text('Video call from your doctor'), findsOneWidget);
+    expect(find.text('Answer'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.call_end));
+    await tester.pumpAndSettle();
+    expect(seen, contains('POST patient/call/9/reject'));
+    expect(find.text('Answer'), findsNothing);
+    expect(inBar('Home'), findsOneWidget);
+  });
+
+  testWidgets('a call the doctor hangs up closes the call screen', (
+    tester,
+  ) async {
+    await start(tester);
+    ringing = [
+      {
+        'id': 9,
+        'appointmentId': 4,
+        'kind': 'AUDIO',
+        'status': 'RINGING',
+        'ringingUntil': DateTime.now()
+            .add(const Duration(seconds: 40))
+            .toUtc()
+            .toIso8601String(),
+        'doctorName': 'Dr Test',
+      },
+    ];
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    expect(find.text('Audio call from your doctor'), findsOneWidget);
+    // The doctor cancels: the server no longer lists it.
+    ringing = [];
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('Answer'), findsNothing);
+    expect(inBar('Home'), findsOneWidget);
+    await toastsGo(tester);
   });
 
   testWidgets('switches to Bangla at once and remembers it', (tester) async {

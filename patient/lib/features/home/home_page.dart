@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../appointments/appointments_page.dart';
+import '../calls/call_watcher.dart';
 import '../more/more_page.dart';
 import 'home_tab.dart';
 
@@ -40,20 +41,22 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final tab = _tabs[_index];
-    return Scaffold(
-      appBar: AppBar(title: Text(tab.key.tr)),
-      body: SafeArea(child: tab.page),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (index) => setState(() => _index = index),
-        destinations: [
-          for (final t in _tabs)
-            NavigationDestination(
-              icon: Icon(t.icon),
-              selectedIcon: Icon(t.selected),
-              label: t.key.tr,
-            ),
-        ],
+    return CallWatcher(
+      child: Scaffold(
+        appBar: AppBar(title: Text(tab.key.tr)),
+        body: SafeArea(child: tab.page),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _index,
+          onDestinationSelected: (index) => setState(() => _index = index),
+          destinations: [
+            for (final t in _tabs)
+              NavigationDestination(
+                icon: Icon(t.icon),
+                selectedIcon: Icon(t.selected),
+                label: t.key.tr,
+              ),
+          ],
+        ),
       ),
     );
   }

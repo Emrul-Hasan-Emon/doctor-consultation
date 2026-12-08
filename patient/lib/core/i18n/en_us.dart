@@ -98,4 +98,19 @@ const enUs = <String, String>{
   'join.waiting': 'Waiting for the doctor to accept',
   'join.refused':
       'The doctor did not accept this request. You can send it again.',
+  'call.incomingAudio': 'Audio call from your doctor',
+  'call.incomingVideo': 'Video call from your doctor',
+  'call.left': '@seconds seconds left',
+  'call.answer': 'Answer',
+  'call.decline': 'Decline',
+  'call.connecting': 'Connecting...',
+  'call.mute': 'Mute',
+  'call.unmute': 'Unmute',
+  'call.cameraOff': 'Camera off',
+  'call.cameraOn': 'Camera on',
+  'call.end': 'End call',
+  'call.cancelled': 'The call ended before you answered',
+  'call.over': 'The call has ended',
+  'call.failed':
+      'Could not join the call. Check the connection and the microphone.',
 };
