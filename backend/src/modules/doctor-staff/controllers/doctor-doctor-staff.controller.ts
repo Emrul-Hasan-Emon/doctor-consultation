@@ -9,14 +9,30 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import { Actor } from '../../auth/decorators/actor.decorator';
 import { DoctorGuard } from '../../auth/guards/doctor.guard';
 import type { AuthActor } from '../../auth/types/auth-actor';
 import { ResetPasswordDto } from '../../doctor/dtos/reset-password.dto';
-import { UpdateDoctorStaffDto } from '../dtos/admin-doctor-staff.dto';
+import {
+  DocumentUpload,
+  IMAGE_BODY,
+  ImageUpload,
+} from '../../shared/upload/image-upload.interceptor';
+import {
+  UpdateDoctorStaffDto,
+  UploadStaffMediaDto,
+} from '../dtos/admin-doctor-staff.dto';
 import {
   DoctorCreateStaffDto,
   DoctorStaffQueryDto,
@@ -73,5 +89,61 @@ export class DoctorDoctorStaffController {
   @HttpCode(204)
   remove(@Actor() actor: AuthActor, @Id() id: number) {
     return this.service.remove(actor, own(actor), id);
+  }
+
+  @Post(':id/profile-pic')
+  @UseInterceptors(ImageUpload())
+  @ApiConsumes('multipart/form-data')
+  @ApiBody(IMAGE_BODY)
+  setProfilePic(
+    @Actor() actor: AuthActor,
+    @Id() id: number,
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ) {
+    return this.service.setImage(actor, own(actor), id, 'profilePic', file);
+  }
+
+  @Delete(':id/profile-pic')
+  removeProfilePic(@Actor() actor: AuthActor, @Id() id: number) {
+    return this.service.removeImage(actor, own(actor), id, 'profilePic');
+  }
+
+  @Post(':id/signature')
+  @UseInterceptors(ImageUpload())
+  @ApiConsumes('multipart/form-data')
+  @ApiBody(IMAGE_BODY)
+  setSignature(
+    @Actor() actor: AuthActor,
+    @Id() id: number,
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ) {
+    return this.service.setImage(actor, own(actor), id, 'signature', file);
+  }
+
+  @Delete(':id/signature')
+  removeSignature(@Actor() actor: AuthActor, @Id() id: number) {
+    return this.service.removeImage(actor, own(actor), id, 'signature');
+  }
+
+  @Post(':id/media')
+  @UseInterceptors(DocumentUpload())
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Add a document (national ID, certificate, other)' })
+  addMedia(
+    @Actor() actor: AuthActor,
+    @Id() id: number,
+    @Body() dto: UploadStaffMediaDto,
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ) {
+    return this.service.addMedia(actor, own(actor), id, dto.type, file);
+  }
+
+  @Delete(':id/media/:mediaId')
+  removeMedia(
+    @Actor() actor: AuthActor,
+    @Id() id: number,
+    @Param('mediaId', ParseIntPipe) mediaId: number,
+  ) {
+    return this.service.removeMedia(actor, own(actor), id, mediaId);
   }
 }

@@ -6,11 +6,14 @@ import {
   Logger,
 } from '@nestjs/common';
 import { detectImage } from './image-type';
+import { detectMedia } from './media-type';
+import type { MediaType } from './media-type';
 import { isPrivateKey } from './storage-driver';
 import type { StorageDriver } from './storage-driver';
 
 export const STORAGE_DRIVER = Symbol('STORAGE_DRIVER');
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+export const MAX_DOCUMENT_BYTES = 20 * 1024 * 1024;
 const PRIVATE_LINK_SECONDS = 10 * 60;
 
 export interface StoredFile {
@@ -44,6 +47,26 @@ export class UploadService {
     const path = `${visibility}/${folder}/${randomUUID()}.${type.ext}`;
     await this.driver.put(path, file.buffer, type.mime);
     return { path, url: this.driver.objectUrl(path) };
+  }
+
+  /** Any document kind (image, PDF, Word, video), always private. */
+  async saveDocument(
+    file: UploadedImage | undefined,
+    folder: string,
+  ): Promise<StoredFile & { media: MediaType }> {
+    if (!file) throw new BadRequestException('Choose a file');
+    if (file.size > MAX_DOCUMENT_BYTES) {
+      throw new BadRequestException('File must be 20 MB or smaller');
+    }
+    const media = detectMedia(file.buffer);
+    if (!media) {
+      throw new BadRequestException(
+        'File must be an image, PDF, Word document or video (MP4, WebM)',
+      );
+    }
+    const path = `private/${folder}/${randomUUID()}.${media.ext}`;
+    await this.driver.put(path, file.buffer, media.mime);
+    return { path, url: this.driver.objectUrl(path), media };
   }
 
   /** A file this server made itself, kept private. Returns its key. */

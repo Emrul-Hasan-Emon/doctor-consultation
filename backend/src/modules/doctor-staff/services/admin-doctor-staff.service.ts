@@ -7,6 +7,9 @@ import {
   DoctorStaffResponseDto,
   UpdateDoctorStaffDto,
 } from '../dtos/admin-doctor-staff.dto';
+import { StaffMediaType } from '../../../database/enums';
+import type { UploadedImage } from '../../shared/upload/upload.service';
+import type { StaffImageKind } from './doctor-staff-common.service';
 import { DoctorStaffCommonService } from './doctor-staff-common.service';
 
 @Injectable()
@@ -44,5 +47,31 @@ export class AdminDoctorStaffService {
 
   remove(id: number, actor: AuthActor): Promise<void> {
     return this.common.remove(id, actor);
+  }
+
+  setImage(
+    id: number,
+    kind: StaffImageKind,
+    file: UploadedImage | undefined,
+    actor: AuthActor,
+  ) {
+    return this.common.setImage(id, kind, file, actor);
+  }
+
+  removeImage(id: number, kind: StaffImageKind, actor: AuthActor) {
+    return this.common.removeImage(id, kind, actor);
+  }
+
+  addMedia(
+    id: number,
+    type: StaffMediaType,
+    file: Express.Multer.File | undefined,
+    actor: AuthActor,
+  ) {
+    return this.common.addMedia(id, type, file, file?.originalname, actor);
+  }
+
+  removeMedia(id: number, mediaId: number, actor: AuthActor) {
+    return this.common.removeMedia(id, mediaId, actor);
   }
 }

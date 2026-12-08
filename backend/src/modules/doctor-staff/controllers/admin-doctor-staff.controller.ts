@@ -10,10 +10,14 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiOkResponse,
@@ -29,7 +33,13 @@ import {
   DoctorStaffListQueryDto,
   DoctorStaffResponseDto,
   UpdateDoctorStaffDto,
+  UploadStaffMediaDto,
 } from '../dtos/admin-doctor-staff.dto';
+import {
+  DocumentUpload,
+  IMAGE_BODY,
+  ImageUpload,
+} from '../../shared/upload/image-upload.interceptor';
 import { AdminDoctorStaffService } from '../services/admin-doctor-staff.service';
 
 @ApiTags('Admin / Doctor staff')
@@ -91,5 +101,77 @@ export class AdminDoctorStaffController {
     @Actor() actor: AuthActor,
   ) {
     await this.service.resetPassword(id, dto.password, actor);
+  }
+
+  @Post(':id/profile-pic')
+  @UseInterceptors(ImageUpload())
+  @ApiConsumes('multipart/form-data')
+  @ApiBody(IMAGE_BODY)
+  @ApiOperation({ summary: 'Upload or replace the profile picture' })
+  @ApiOkResponse({ type: DoctorStaffResponseDto })
+  setProfilePic(
+    @Param('id', ParseIntPipe) id: number,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Actor() actor: AuthActor,
+  ) {
+    return this.service.setImage(id, 'profilePic', file, actor);
+  }
+
+  @Delete(':id/profile-pic')
+  @ApiOkResponse({ type: DoctorStaffResponseDto })
+  removeProfilePic(
+    @Param('id', ParseIntPipe) id: number,
+    @Actor() actor: AuthActor,
+  ) {
+    return this.service.removeImage(id, 'profilePic', actor);
+  }
+
+  @Post(':id/signature')
+  @UseInterceptors(ImageUpload())
+  @ApiConsumes('multipart/form-data')
+  @ApiBody(IMAGE_BODY)
+  @ApiOperation({ summary: 'Upload or replace the signature (private)' })
+  @ApiOkResponse({ type: DoctorStaffResponseDto })
+  setSignature(
+    @Param('id', ParseIntPipe) id: number,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Actor() actor: AuthActor,
+  ) {
+    return this.service.setImage(id, 'signature', file, actor);
+  }
+
+  @Delete(':id/signature')
+  @ApiOkResponse({ type: DoctorStaffResponseDto })
+  removeSignature(
+    @Param('id', ParseIntPipe) id: number,
+    @Actor() actor: AuthActor,
+  ) {
+    return this.service.removeImage(id, 'signature', actor);
+  }
+
+  @Post(':id/media')
+  @UseInterceptors(DocumentUpload())
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({
+    summary: 'Add a document (national ID, certificate, other)',
+  })
+  @ApiOkResponse({ type: DoctorStaffResponseDto })
+  addMedia(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UploadStaffMediaDto,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Actor() actor: AuthActor,
+  ) {
+    return this.service.addMedia(id, dto.type, file, actor);
+  }
+
+  @Delete(':id/media/:mediaId')
+  @ApiOkResponse({ type: DoctorStaffResponseDto })
+  removeMedia(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('mediaId', ParseIntPipe) mediaId: number,
+    @Actor() actor: AuthActor,
+  ) {
+    return this.service.removeMedia(id, mediaId, actor);
   }
 }
