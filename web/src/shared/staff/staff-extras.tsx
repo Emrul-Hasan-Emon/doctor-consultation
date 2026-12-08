@@ -339,6 +339,7 @@ export function StaffExtrasFields({
   documentError,
   onRemoveDocument,
 }: Props) {
+  const [otherProblem, setOtherProblem] = useState<string | null>(null);
   const set = (patch: Partial<StaffExtrasState>) =>
     onChange({ ...value, ...patch });
   const present = (type: DocumentType) =>
@@ -346,7 +347,27 @@ export function StaffExtrasFields({
     value.pending[type].length > 0 ||
     !!source?.media.some((m) => m.type === type);
   const shown = DOCUMENT_TYPES.filter((d) => d.required || present(d.type));
-  const hidden = DOCUMENT_TYPES.filter((d) => !d.required && !present(d.type));
+  // Other can be picked again and again; the others only once.
+  const hidden = DOCUMENT_TYPES.filter(
+    (d) => !d.required && (d.type === "OTHER" || !present(d.type)),
+  );
+  const otherInput = useRef<HTMLInputElement>(null);
+  const addOther = (list: FileList | null) => {
+    if (!list?.length) return;
+    const chosen = Array.from(list);
+    const big = chosen.find((f) => f.size > MAX_BYTES);
+    if (big) {
+      setOtherProblem(`${big.name} is larger than 20 MB`);
+      return;
+    }
+    setOtherProblem(null);
+    set({
+      more: value.more.includes("OTHER")
+        ? value.more
+        : [...value.more, "OTHER"],
+      pending: { ...value.pending, OTHER: [...value.pending.OTHER, ...chosen] },
+    });
+  };
   const hasNid =
     value.pending.NID.length > 0 ||
     !!source?.media.some((m) => m.type === "NID");
@@ -445,6 +466,11 @@ export function StaffExtrasFields({
             />
           ))}
         </div>
+        {otherProblem && (
+          <p role="alert" className="text-sm text-red-600">
+            {otherProblem}
+          </p>
+        )}
         {hidden.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             <span className="flex items-center gap-1 text-sm font-medium text-zinc-600">
@@ -456,11 +482,26 @@ export function StaffExtrasFields({
                 key={type}
                 size="sm"
                 variant="secondary"
-                onClick={() => set({ more: [...value.more, type] })}
+                onClick={() =>
+                  type === "OTHER"
+                    ? otherInput.current?.click()
+                    : set({ more: [...value.more, type] })
+                }
               >
                 {label}
               </Button>
             ))}
+            <input
+              ref={otherInput}
+              type="file"
+              multiple
+              accept={ACCEPT}
+              className="hidden"
+              onChange={(e) => {
+                addOther(e.target.files);
+                e.target.value = "";
+              }}
+            />
           </div>
         )}
       </Section>
