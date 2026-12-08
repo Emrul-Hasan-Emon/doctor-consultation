@@ -19,3 +19,4 @@ export * from './window-unit.enum';
 export * from './link-approval.enum';
 export * from './staff-media-type.enum';
 export * from './call.enum';
+export * from './chamber-change.enum';

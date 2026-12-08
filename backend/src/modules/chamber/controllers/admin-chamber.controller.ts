@@ -31,6 +31,9 @@ import {
 } from '../dtos/chamber-response.dto';
 import { ReplaceScheduleDto } from '../dtos/chamber-schedule-input.dto';
 import { CreateChamberDto } from '../dtos/create-chamber.dto';
+import { ChamberChangeLogPageDto } from '../dtos/chamber-change-log.dto';
+import { ChamberChangeLogService } from '../services/chamber-change-log.service';
+import { PaginationQueryDto } from '../../shared/dto/pagination-query.dto';
 import { UpdateChamberDto } from '../dtos/update-chamber.dto';
 import { AdminChamberService } from '../services/admin-chamber.service';
 
@@ -39,7 +42,10 @@ import { AdminChamberService } from '../services/admin-chamber.service';
 @UseGuards(AdminGuard)
 @Controller('api/admin/chamber')
 export class AdminChamberController {
-  constructor(private readonly service: AdminChamberService) {}
+  constructor(
+    private readonly service: AdminChamberService,
+    private readonly history: ChamberChangeLogService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'List chambers' })
@@ -53,6 +59,16 @@ export class AdminChamberController {
   @ApiOkResponse({ type: ChamberResourceDto })
   get(@Param('id', ParseIntPipe) id: number) {
     return this.service.get(id);
+  }
+
+  @Get(':id/changes')
+  @ApiOperation({ summary: 'Every change made to a chamber, newest first' })
+  @ApiOkResponse({ type: ChamberChangeLogPageDto })
+  changes(
+    @Param('id', ParseIntPipe) id: number,
+    @Query() query: PaginationQueryDto,
+  ) {
+    return this.history.list(id, query.page, query.limit);
   }
 
   @Post()

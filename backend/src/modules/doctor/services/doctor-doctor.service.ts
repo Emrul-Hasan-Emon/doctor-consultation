@@ -1,4 +1,11 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { AccountService } from '../../auth/services/account.service';
+import { verifyPassword } from '../../shared/utils/password';
+import { ChangePasswordDto } from '../dtos/change-password.dto';
 import type { AuthActor } from '../../auth/types/auth-actor';
 import { GeoCommonService } from '../../geo/services/geo-common.service';
 import { AuditService } from '../../shared/audit/audit.service';
@@ -26,7 +33,41 @@ export class DoctorDoctorService {
     private readonly uploads: UploadService,
     private readonly geo: GeoCommonService,
     private readonly common: DoctorCommonService,
+    private readonly accounts: AccountService,
   ) {}
+
+  /**
+   * The doctor changes their own password. Every sign in, this one too, ends,
+   * so the new password is the only way back in.
+   */
+  async changePassword(
+    actor: AuthActor,
+    dto: ChangePasswordDto,
+  ): Promise<void> {
+    const account = await this.db.userAccountRepository
+      .createQueryBuilder('a')
+      .addSelect('a.passwordHash')
+      .where('a.id = :id', { id: actor.accountId })
+      .getOne();
+    // Not a 401: the portal treats that as a lost session and signs out.
+    if (
+      !account?.passwordHash ||
+      !(await verifyPassword(dto.currentPassword, account.passwordHash))
+    ) {
+      throw new BadRequestException('The current password is wrong');
+    }
+    if (dto.currentPassword === dto.newPassword) {
+      throw new BadRequestException(
+        'The new password must differ from the current one',
+      );
+    }
+    await this.accounts.setPassword(actor.accountId, dto.newPassword);
+    await this.audit.log(actor, {
+      action: 'DOCTOR_PASSWORD_CHANGE',
+      entityType: 'Doctor',
+      entityId: actor.profileId,
+    });
+  }
 
   async profile(doctorId: number): Promise<DoctorProfileDto> {
     const d = await this.db.doctorRepository.findOne({

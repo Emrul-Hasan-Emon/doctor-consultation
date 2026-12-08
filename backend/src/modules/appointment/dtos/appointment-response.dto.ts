@@ -93,6 +93,12 @@ export class AppointmentListItemDto {
   @ApiProperty({ type: AppointmentChamberDto })
   chamber: AppointmentChamberDto;
   @ApiProperty({ enum: ActorType }) bookedByType: ActorType;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Name of whoever booked it, as recorded at the time',
+  })
+  bookedByName: string | null;
   @ApiProperty() createdAt: Date;
 }
 
@@ -179,8 +185,15 @@ export class DoctorSummaryDto {
   @ApiProperty() patients: number;
   @ApiProperty({ description: 'Active chambers, online included' })
   chambers: number;
+  @ApiProperty({ description: 'Active staff accounts of the doctor' })
+  staff: number;
   @ApiProperty() completedTotal: number;
   @ApiProperty({ type: AppointmentTodayDto }) today: AppointmentTodayDto;
+  @ApiProperty({
+    type: AppointmentTodayDto,
+    description: 'Appointments of all dates, by status',
+  })
+  allTime: AppointmentTodayDto;
   @ApiProperty({
     description: 'Pending and confirmed appointments from tomorrow to +7 days',
   })

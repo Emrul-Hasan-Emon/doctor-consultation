@@ -26,6 +26,7 @@ import {
   IMAGE_BODY,
   ImageUpload,
 } from '../../shared/upload/image-upload.interceptor';
+import { ChangePasswordDto } from '../dtos/change-password.dto';
 import { DoctorProfileDto, UpdateProfileDto } from '../dtos/doctor-profile.dto';
 import { DoctorDoctorService } from '../services/doctor-doctor.service';
 
@@ -45,6 +46,19 @@ export class DoctorDoctorController {
   @ApiOkResponse({ type: DoctorProfileDto })
   profile(@Actor() actor: AuthActor) {
     return this.service.profile(own(actor));
+  }
+
+  @UseGuards(DoctorGuard)
+  @Post('password')
+  @HttpCode(204)
+  @ApiOperation({
+    summary: 'Change the own password; every sign in then ends',
+  })
+  async changePassword(
+    @Actor() actor: AuthActor,
+    @Body() dto: ChangePasswordDto,
+  ): Promise<void> {
+    await this.service.changePassword(actor, dto);
   }
 
   @UseGuards(DoctorGuard)

@@ -97,7 +97,12 @@ try {
   }
   // Both always run; either failing fails the whole run.
   code = 0;
-  for (const file of ['test/portal-flows.mjs', 'test/booking-flows.mjs', 'test/call-flows.mjs']) {
+  for (const file of [
+    'test/portal-flows.mjs',
+    'test/booking-flows.mjs',
+    'test/call-flows.mjs',
+    'test/chamber-history-flows.mjs',
+  ]) {
     const tests = spawn(process.execPath, [file], {
       cwd: root,
       env,

@@ -25,16 +25,18 @@ export class AppointmentCommonService {
   constructor(private readonly db: DatabaseService) {}
 
   /** Appointments of one date by status, for one doctor or for everyone. */
+  /** Appointments by status on one date, or on every date when none is given. */
   async countsForDate(
-    date: string,
+    date: string | null,
     doctorId?: number,
   ): Promise<AppointmentTodayDto> {
     const qb = this.db.appointmentRepository
       .createQueryBuilder('a')
       .select('a.status', 'status')
       .addSelect('COUNT(*)::int', 'count')
-      .where('a.appointmentDate = :date', { date })
+      .where('1 = 1')
       .groupBy('a.status');
+    if (date) qb.andWhere('a.appointmentDate = :date', { date });
     if (doctorId) qb.andWhere('a.doctorId = :doctorId', { doctorId });
     const rows = await qb.getRawMany<{
       status: AppointmentStatus;
@@ -219,6 +221,7 @@ export function toListItem(a: Appointment): AppointmentListItemDto {
         : null,
     },
     bookedByType: a.bookedByType,
+    bookedByName: a.creatorName,
     createdAt: a.createdAt,
   };
 }

@@ -10,6 +10,7 @@ import type { AuthActor } from '../../auth/types/auth-actor';
 import { DatabaseService } from '../../../database/database.service';
 import { Chamber, ChamberFeeRule } from '../../../database/entities';
 import {
+  ChamberChangeKind,
   ChamberType,
   ReportSerialMode,
   VisitKind,
@@ -20,7 +21,11 @@ import { ReplaceScheduleDto } from '../dtos/chamber-schedule-input.dto';
 import { CreateChamberDto } from '../dtos/create-chamber.dto';
 import { UpdateChamberDto } from '../dtos/update-chamber.dto';
 import { FeeRule, feePlanErrors, toFeeRules } from '../utils/fee-plan';
+import { ChamberChangeLogService } from './chamber-change-log.service';
 import { ChamberScheduleService } from './chamber-schedule.service';
+
+/** What a chamber looked like before it existed: every tracked field empty. */
+const blank = (doctorId: number) => ({ doctorId }) as Chamber;
 
 /** Chamber writes shared by the role services. */
 @Injectable()
@@ -29,6 +34,7 @@ export class ChamberCommonService {
     private readonly db: DatabaseService,
     private readonly audit: AuditService,
     private readonly schedule: ChamberScheduleService,
+    private readonly history: ChamberChangeLogService,
   ) {}
 
   async create(
@@ -99,6 +105,44 @@ export class ChamberCommonService {
       if (dto.days) {
         await this.schedule.replaceSchedule(manager, chamber.id, dto.days);
       }
+      await this.history.record(
+        manager,
+        actor,
+        chamber,
+        ChamberChangeKind.CREATED,
+        [
+          ...(await this.history.diff(manager, blank(chamber.doctorId), {
+            name: chamber.name,
+            hospitalId: chamber.hospitalId,
+            divisionId: chamber.divisionId,
+            districtId: chamber.districtId,
+            address: chamber.address,
+            fee: chamber.fee,
+            chargesReportFee: chamber.chargesReportFee,
+            reportSerialMode: chamber.reportSerialMode,
+            advanceBookingDays: chamber.advanceBookingDays,
+            isActive: chamber.isActive,
+          })),
+          ...(feeRules.length
+            ? [
+                {
+                  field: 'feeRules',
+                  from: null,
+                  to: this.history.describeFeeRules(toFeeRules(feeRules)),
+                },
+              ]
+            : []),
+          ...(dto.days?.length
+            ? [
+                {
+                  field: 'schedule',
+                  from: null,
+                  to: this.history.describeSchedule(dto.days),
+                },
+              ]
+            : []),
+        ],
+      );
       await this.audit.log(
         actor,
         {
@@ -197,6 +241,11 @@ export class ChamberCommonService {
       );
       const fields = { ...dto };
       delete fields.feeRules;
+      const changes = await this.history.diff(manager, chamber, {
+        ...fields,
+        ...place,
+        hospitalId,
+      });
       await manager
         .getRepository(Chamber)
         .update(id, { ...fields, ...place, chamberType, hospitalId });
@@ -206,7 +255,19 @@ export class ChamberCommonService {
         JSON.stringify(toFeeRules(stored))
       ) {
         await this.saveFeeRules(manager, id, feeRules);
+        changes.push({
+          field: 'feeRules',
+          from: this.history.describeFeeRules(toFeeRules(stored)),
+          to: this.history.describeFeeRules(toFeeRules(feeRules)),
+        });
       }
+      await this.history.record(
+        manager,
+        actor,
+        chamber,
+        ChamberChangeKind.UPDATED,
+        changes,
+      );
       // Switching a chamber back on must not put the doctor in two places.
       if (dto.isActive === true && !chamber.isActive) {
         await this.schedule.assertNoOverlap(manager, id, chamber.doctorId);
@@ -234,7 +295,20 @@ export class ChamberCommonService {
   ): Promise<ChamberResourceDto> {
     await this.db.transaction(async (manager) => {
       const chamber = await this.lockOwned(manager, id, ownerId);
+      const before = this.history.describeSchedule(
+        (await this.schedule.getResource(id)).days,
+      );
       await this.schedule.replaceSchedule(manager, id, dto.days);
+      const after = this.history.describeSchedule(dto.days);
+      if (JSON.stringify(before) !== JSON.stringify(after)) {
+        await this.history.record(
+          manager,
+          actor,
+          chamber,
+          ChamberChangeKind.SCHEDULE_CHANGED,
+          [{ field: 'schedule', from: before, to: after }],
+        );
+      }
       await this.audit.log(
         actor,
         {
@@ -260,6 +334,13 @@ export class ChamberCommonService {
         );
       }
       await manager.getRepository(Chamber).softDelete(id);
+      await this.history.record(
+        manager,
+        actor,
+        chamber,
+        ChamberChangeKind.DELETED,
+        [],
+      );
       await this.audit.log(
         actor,
         {

@@ -1,0 +1,6 @@
+export enum ChamberChangeKind {
+  CREATED = 'CREATED',
+  UPDATED = 'UPDATED',
+  SCHEDULE_CHANGED = 'SCHEDULE_CHANGED',
+  DELETED = 'DELETED',
+}

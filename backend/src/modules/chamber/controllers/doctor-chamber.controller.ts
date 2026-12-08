@@ -9,6 +9,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -28,6 +29,9 @@ import {
   DoctorChamberOptionDto,
   DoctorCreateChamberDto,
 } from '../dtos/doctor-chamber.dto';
+import { ChamberChangeLogPageDto } from '../dtos/chamber-change-log.dto';
+import { ChamberChangeLogService } from '../services/chamber-change-log.service';
+import { PaginationQueryDto } from '../../shared/dto/pagination-query.dto';
 import { UpdateChamberDto } from '../dtos/update-chamber.dto';
 import { DoctorChamberService } from '../services/doctor-chamber.service';
 
@@ -39,7 +43,10 @@ const own = (actor: AuthActor) => actor.doctorId as number;
 @UseGuards(DoctorPortalGuard)
 @Controller('api/doctor/chamber')
 export class DoctorChamberController {
-  constructor(private readonly service: DoctorChamberService) {}
+  constructor(
+    private readonly service: DoctorChamberService,
+    private readonly history: ChamberChangeLogService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'Own chambers with their weekly schedules' })
@@ -59,6 +66,19 @@ export class DoctorChamberController {
   @ApiOkResponse({ type: ChamberResourceDto })
   get(@Actor() actor: AuthActor, @Param('id', ParseIntPipe) id: number) {
     return this.service.get(own(actor), id);
+  }
+
+  @Get(':id/changes')
+  @ApiOperation({
+    summary: 'Every change made to an own chamber, newest first',
+  })
+  @ApiOkResponse({ type: ChamberChangeLogPageDto })
+  changes(
+    @Actor() actor: AuthActor,
+    @Param('id', ParseIntPipe) id: number,
+    @Query() query: PaginationQueryDto,
+  ) {
+    return this.history.list(id, query.page, query.limit, own(actor));
   }
 
   @Post()

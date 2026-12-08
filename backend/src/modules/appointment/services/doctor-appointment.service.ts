@@ -163,8 +163,10 @@ export class DoctorAppointmentService {
     const [
       patients,
       chambers,
+      staff,
       completedTotal,
       counts,
+      allTime,
       next7Days,
       appointments,
       upcoming,
@@ -179,10 +181,14 @@ export class DoctorAppointmentService {
       this.db.chamberRepository.count({
         where: { doctorId, isActive: true },
       }),
+      this.db.doctorStaffRepository.count({
+        where: { doctorId, isActive: true },
+      }),
       repo.count({
         where: { doctorId, status: AppointmentStatus.COMPLETED },
       }),
       this.common.countsForDate(today, doctorId),
+      this.common.countsForDate(null, doctorId),
       repo.count({
         where: {
           doctorId,
@@ -211,8 +217,10 @@ export class DoctorAppointmentService {
     return {
       patients,
       chambers,
+      staff,
       completedTotal,
       today: counts,
+      allTime,
       next7Days,
       appointments: appointments.map(toListItem),
       upcoming: upcoming.map(toListItem),
