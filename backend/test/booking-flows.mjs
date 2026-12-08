@@ -1197,6 +1197,189 @@ await check('filters and pages the list', async () => {
   assert.equal(summary.next7Days, 2);
 });
 
+// ====================================================== staff, photos, keys
+section('Staff documents, photos and joining a doctor');
+const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+const PDF = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n');
+const upload = async (path, token, file, fields = {}) => {
+  client++;
+  const form = new FormData();
+  for (const [k, v] of Object.entries(fields)) form.append(k, v);
+  if (file) form.append('file', new Blob([file.data]), file.name);
+  const response = await fetch(`${API}${path}`, {
+    method: 'POST',
+    headers: { 'x-forwarded-for': `11.${(client >> 16) & 255}.${(client >> 8) & 255}.${client & 255}`, authorization: `Bearer ${token}` },
+    body: form,
+  });
+  return { status: response.status, data: await response.json().catch(() => null) };
+};
+const png = { data: PNG, name: 'id.png' };
+const sDoctor = await newDoctor();
+const sOther = await newDoctor();
+let aide;
+
+await check('every doctor has a six character key, and a new key replaces the old one', async () => {
+  const first = status(await A('GET', `doctor/${sDoctor.id}`), 200).accessKey;
+  assert.match(first, /^[A-HJ-NP-Z2-9]{6}$/);
+  assert.notEqual(first, status(await A('GET', `doctor/${sOther.id}`), 200).accessKey);
+  assert.equal(status(await D('GET', 'doctor/profile', sDoctor.token), 200).accessKey, first);
+  const next = status(await D('POST', 'doctor/access-key', sDoctor.token), 200).accessKey;
+  assert.match(next, /^[A-HJ-NP-Z2-9]{6}$/);
+  assert.notEqual(next, first);
+  const viaAdmin = status(await A('POST', `doctor/${sDoctor.id}/access-key`), 200).accessKey;
+  assert.notEqual(viaAdmin, next);
+  status(await call('POST', '/doctor/doctor/access-key', null), 401);
+});
+
+await check('staff keep addresses, and the national ID is missing until both sides are uploaded', async () => {
+  aide = await created('doctor-staff', { doctorId: sDoctor.id, name: 'Aide One', mobile: mobile(), password: PASSWORD, ...Object.fromEntries([['presentDivisionId', division.id], ['presentDistrictId', district.id], ['presentAddress', 'House 1'], ['permanentAddress', 'Village']]) });
+  assert.deepEqual(aide.missingDocuments, ['NID_FRONT', 'NID_BACK']);
+  assert.equal(aide.present.division.name, 'Bookland');
+  assert.equal(aide.permanent.address, 'Village');
+  status(await A('PATCH', `doctor-staff/${aide.id}`, { presentDivisionId: division.id, presentDistrictId: 999999 }), 400);
+  const kept = status(await A('PATCH', `doctor-staff/${aide.id}`, { permanentAddress: 'Town' }), 200);
+  assert.equal(kept.permanent.address, 'Town');
+  assert.equal(kept.present.address, 'House 1');
+});
+
+await check('documents are checked by their bytes, replaced for the ID and piled up for the rest', async () => {
+  const up = (type, file, token = admin, base = '/admin/doctor-staff') => upload(`${base}/${aide.id}/media`, token, file, type ? { type } : {});
+  status(await up('NID_FRONT', { data: Buffer.from('just some text here'), name: 'x.png' }), 400, /image, PDF/);
+  status(await up('NID_FRONT', { data: Buffer.concat([Buffer.from('PK\x03\x04'), Buffer.alloc(40)]), name: 'x.zip' }), 400);
+  status(await up('PASSPORT', png), 400);
+  status(await up(null, png), 400);
+  status(await upload(`/admin/doctor-staff/${aide.id}/media`, admin, null, { type: 'SSC' }), 400);
+  let r = status(await up('NID_FRONT', png), 201);
+  assert.deepEqual(r.missingDocuments, ['NID_BACK']);
+  r = status(await up('NID_BACK', png), 201);
+  assert.deepEqual(r.missingDocuments, []);
+  const firstFront = r.media.find((m) => m.type === 'NID_FRONT');
+  assert.equal(firstFront.mediaType, 'IMAGE');
+  r = status(await up('NID_FRONT', { data: PDF, name: 'front.pdf' }), 201);
+  assert.equal(r.media.filter((m) => m.type === 'NID_FRONT').length, 1);
+  assert.equal(r.media.find((m) => m.type === 'NID_FRONT').mediaType, 'PDF');
+  await up('SSC', png);
+  r = status(await up('OTHER', { data: PDF, name: 'a.pdf' }), 201);
+  r = status(await up('OTHER', { data: PDF, name: 'b.pdf' }), 201);
+  assert.equal(r.media.filter((m) => m.type === 'OTHER').length, 2);
+  assert.ok(r.media.every((m) => /^https?:\/\//.test(m.url)));
+  // The same, as the doctor who employs the aide, and not for another doctor.
+  status(await up('HSC', png, sDoctor.token, '/doctor/doctor-staff'), 201);
+  status(await up('HSC', png, sOther.token, '/doctor/doctor-staff'), 404);
+  const gone = r.media.find((m) => m.type === 'OTHER');
+  status(await call('DELETE', `/doctor/doctor-staff/${aide.id}/media/${gone.id}`, sOther.token), 404);
+  r = status(await call('DELETE', `/admin/doctor-staff/${aide.id}/media/${gone.id}`, admin), 200);
+  assert.equal(r.media.filter((m) => m.type === 'OTHER').length, 1);
+  status(await call('DELETE', `/admin/doctor-staff/${aide.id}/media/${gone.id}`, admin), 404);
+  const files = await sql(`SELECT count(*)::int AS n FROM staff_media WHERE "staffId" = $1 AND "deletedAt" IS NULL`, [aide.id]);
+  assert.equal(files[0].n, 5);
+});
+
+await check('staff photo and signature upload, and only their own doctor may', async () => {
+  const photo = status(await upload(`/doctor/doctor-staff/${aide.id}/profile-pic`, sDoctor.token, png), 201);
+  assert.match(photo.profilePicUrl, /^https?:\/\//);
+  status(await upload(`/doctor/doctor-staff/${aide.id}/profile-pic`, sOther.token, png), 404);
+  const signed = status(await upload(`/admin/doctor-staff/${aide.id}/signature`, admin, png), 201);
+  assert.match(signed.signatureUrl, /signature=/);
+  status(await upload(`/admin/doctor-staff/${aide.id}/profile-pic`, admin, { data: PDF, name: 'p.png' }), 400);
+  const cleared = status(await call('DELETE', `/admin/doctor-staff/${aide.id}/profile-pic`, admin), 200);
+  assert.equal(cleared.profilePicUrl, null);
+  // Staff cannot add or change staff.
+  const aideToken = await login('doctor-staff', aide.mobile);
+  status(await upload(`/doctor/doctor-staff/${aide.id}/media`, aideToken, png, { type: 'SSC' }), 403);
+});
+
+await check('a patient photo can be set by admin, by the doctor on their list and by the patient', async () => {
+  const mine = await newPatient(sDoctor);
+  const theirs = await newPatient(sOther);
+  const a = status(await upload(`/admin/patient/${mine.id}/photo`, admin, png), 201);
+  assert.match(a.profilePicUrl, /^https?:\/\//);
+  const d = status(await upload(`/doctor/patient/${mine.id}/photo`, sDoctor.token, png), 201);
+  assert.match(d.profilePicUrl, /^https?:\/\//);
+  status(await upload(`/doctor/patient/${theirs.id}/photo`, sDoctor.token, png), 404);
+  status(await upload(`/admin/patient/${mine.id}/photo`, admin, { data: Buffer.from('not an image at all'), name: 'x.png' }), 400);
+  const token = (await signIn(mine.mobile)).accessToken;
+  const own = status(await upload('/patient/patient/photo', token, png), 201);
+  assert.match(own.profilePicUrl, /^https?:\/\//);
+  assert.match(status(await P('GET', 'patient/profile', token), 200).profilePicUrl, /^https?:\/\//);
+  assert.equal(status(await call('DELETE', '/patient/patient/photo', token), 200).profilePicUrl, null);
+  status(await upload('/patient/patient/photo', sDoctor.token, png), 403);
+});
+
+await check('a patient asks to join with the key; nothing changes until it is approved', async () => {
+  const key = status(await A('GET', `doctor/${sOther.id}`), 200).accessKey;
+  const joiner = await newPatient(sDoctor);
+  const token = (await signIn(joiner.mobile)).accessToken;
+  const join = (text) => call('POST', '/patient/patient/join', token, { key: text });
+  status(await join('ABCDEF'), 404, /No doctor has this key/);
+  status(await join('short'), 404);
+  status(await join('00000O'), 404);
+  const asked = status(await join(key.toLowerCase().replace(/^(...)/, '$1 ')), 200);
+  assert.equal(asked.approval, 'PENDING');
+  assert.equal(asked.doctor.id, sOther.id);
+  status(await join(key), 409, /waiting/);
+  // Pending: on no list, cannot see the doctor, cannot book.
+  const mineList = status(await P('GET', 'doctor', token), 200);
+  assert.deepEqual(mineList.map((d) => d.id), [sDoctor.id]);
+  const onList = status(await D('GET', 'patient?limit=100', sOther.token), 200).items.map((p) => p.id);
+  assert.ok(!onList.includes(joiner.id));
+  const waiting = status(await P('GET', 'patient/requests', token), 200);
+  assert.equal(waiting.length, 1);
+  assert.equal(waiting[0].approval, 'PENDING');
+  // The doctor and the administrator both see it; another doctor does not.
+  const seenByDoctor = status(await D('GET', 'patient-request', sOther.token), 200);
+  const req = seenByDoctor.items.find((r) => r.patientId === joiner.id);
+  assert.ok(req);
+  assert.equal(req.mobile, joiner.mobile);
+  assert.ok(!status(await D('GET', 'patient-request', sDoctor.token), 200).items.some((r) => r.patientId === joiner.id));
+  assert.ok(status(await A('GET', `patient-request?doctorId=${sOther.id}`), 200).items.some((r) => r.id === req.id));
+  status(await D('POST', `patient-request/${req.id}/approve`, sDoctor.token), 404);
+  status(await D('POST', `patient-request/${req.id}/approve`, sOther.token), 204);
+  status(await D('POST', `patient-request/${req.id}/approve`, sOther.token), 409);
+  status(await D('POST', `patient-request/${req.id}/reject`, sOther.token), 409);
+  assert.ok(status(await D('GET', 'patient?limit=100', sOther.token), 200).items.some((p) => p.id === joiner.id));
+  assert.deepEqual((await P('GET', 'doctor', token).then((r) => status(r, 200))).map((d) => d.id).sort(), [sDoctor.id, sOther.id].sort());
+  assert.equal(status(await P('GET', 'patient/requests', token), 200).length, 0);
+  status(await join(key), 409, /already with this doctor/);
+});
+
+await check('a refused request can be sent again, and the administrator can answer too', async () => {
+  const key = status(await A('GET', `doctor/${sOther.id}`), 200).accessKey;
+  const joiner = await newPatient(sDoctor);
+  const token = (await signIn(joiner.mobile)).accessToken;
+  const join = () => call('POST', '/patient/patient/join', token, { key });
+  status(await join(), 200);
+  const first = status(await A('GET', `patient-request?doctorId=${sOther.id}`), 200).items.find((r) => r.patientId === joiner.id);
+  status(await A('POST', `patient-request/${first.id}/reject`), 204);
+  assert.equal(status(await P('GET', 'patient/requests', token), 200)[0].approval, 'REJECTED');
+  const rejected = status(await A('GET', `patient-request?doctorId=${sOther.id}&approval=REJECTED`), 200).items;
+  assert.ok(rejected.some((r) => r.id === first.id));
+  status(await join(), 200);
+  status(await A('POST', `patient-request/${first.id}/approve`), 204);
+  assert.ok(status(await D('GET', 'patient?limit=100', sOther.token), 200).items.some((p) => p.id === joiner.id));
+  status(await A('POST', 'patient-request/999999/approve'), 404);
+  // A new key stops the old one from working.
+  const fresh = status(await D('POST', 'doctor/access-key', sOther.token), 200).accessKey;
+  const late = await newPatient(sDoctor);
+  const lateToken = (await signIn(late.mobile)).accessToken;
+  status(await call('POST', '/patient/patient/join', lateToken, { key }), 404);
+  status(await call('POST', '/patient/patient/join', lateToken, { key: fresh }), 200);
+  status(await call('POST', '/patient/patient/join', null, { key: fresh }), 401);
+});
+
+await check('joining is rate limited, and a doctor who cannot take bookings cannot be joined', async () => {
+  const pending = await newDoctor({ status: 'PENDING' });
+  const key = status(await A('GET', `doctor/${pending.id}`), 200).accessKey;
+  const joiner = await newPatient(sDoctor);
+  const token = (await signIn(joiner.mobile)).accessToken;
+  status(await call('POST', '/patient/patient/join', token, { key }), 404);
+  // Each request poses as its own client, so use one address to hit the limit.
+  const same = () => fetch(`${API}/patient/patient/join`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}`, 'x-forwarded-for': '12.1.1.1' }, body: JSON.stringify({ key: 'ABCDEF' }) });
+  const seen = [];
+  for (let i = 0; i < 12; i++) seen.push((await same()).status);
+  assert.ok(seen.includes(429), seen.join(','));
+});
+
 // ====================================================== nothing impossible
 section('The database holds nothing impossible');
 const none = async (query) => {
