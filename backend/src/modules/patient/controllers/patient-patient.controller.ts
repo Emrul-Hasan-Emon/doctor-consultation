@@ -5,6 +5,7 @@ import {
   Get,
   HttpCode,
   Post,
+  Put,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -27,7 +28,10 @@ import {
 import type { AuthActor } from '../../auth/types/auth-actor';
 import { JoinDoctorDto, MyRequestDto } from '../dtos/patient-request.dto';
 import { PatientRequestService } from '../services/patient-request.service';
-import { PatientProfileDto } from '../dtos/patient-profile.dto';
+import {
+  PatientProfileDto,
+  UpdateMyProfileDto,
+} from '../dtos/patient-profile.dto';
 import { PatientPatientService } from '../services/patient-patient.service';
 
 @ApiTags('Patient / Profile')
@@ -45,6 +49,15 @@ export class PatientPatientController {
   @ApiOkResponse({ type: PatientProfileDto })
   profile(@Actor() actor: AuthActor) {
     return this.service.profile(actor);
+  }
+
+  @Put('profile')
+  @ApiOperation({
+    summary: 'Change my details (not the mobile number)',
+  })
+  @ApiOkResponse({ type: PatientProfileDto })
+  update(@Actor() actor: AuthActor, @Body() dto: UpdateMyProfileDto) {
+    return this.service.update(actor, dto);
   }
 
   // Six characters from a small alphabet: slow guessing down.

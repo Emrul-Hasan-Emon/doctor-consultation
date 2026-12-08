@@ -20,6 +20,7 @@ import { PrescriptionTemplateModule } from './modules/prescription-template/pres
 import { MedicineModule } from './modules/medicine/medicine.module';
 import { ActivityModule } from './modules/activity/activity.module';
 import { CallModule } from './modules/call/call.module';
+import { MedicalRecordModule } from './modules/medical-record/medical-record.module';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { CallModule } from './modules/call/call.module';
     MedicineModule,
     ActivityModule,
     CallModule,
+    MedicalRecordModule,
   ],
 })
 export class AppModule {}

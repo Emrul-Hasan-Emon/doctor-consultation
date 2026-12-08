@@ -19,6 +19,10 @@ export class AppointmentPatientDto extends RefDto {
   @ApiProperty() mobile: string;
 }
 
+export class AppointmentDoctorDto extends RefDto {
+  @ApiProperty({ type: String, nullable: true }) profilePicUrl: string | null;
+}
+
 export class AppointmentChamberDto extends RefDto {
   @ApiProperty({ enum: ChamberType }) chamberType: ChamberType;
   @ApiProperty({ type: RefDto, nullable: true }) hospital: RefDto | null;
@@ -89,7 +93,7 @@ export class AppointmentListItemDto {
   @ApiProperty({ type: Number, nullable: true })
   referenceAppointmentId: number | null;
   @ApiProperty({ type: AppointmentPatientDto }) patient: AppointmentPatientDto;
-  @ApiProperty({ type: RefDto }) doctor: RefDto;
+  @ApiProperty({ type: AppointmentDoctorDto }) doctor: AppointmentDoctorDto;
   @ApiProperty({ type: AppointmentChamberDto })
   chamber: AppointmentChamberDto;
   @ApiProperty({ enum: ActorType }) bookedByType: ActorType;

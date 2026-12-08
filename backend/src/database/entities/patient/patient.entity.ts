@@ -14,6 +14,7 @@ import { District } from '../location/district.entity';
 import { Division } from '../location/division.entity';
 import { DoctorPatient } from './doctor-patient.entity';
 import { Appointment } from '../appointment/appointment.entity';
+import { Gender } from '../../enums';
 
 /** Mobile lives on the linked UserAccount (unique per live patient). */
 @Entity('patient')
@@ -32,13 +33,30 @@ export class Patient extends AppBaseEntity {
   @Column({ type: 'varchar', length: 255, nullable: true })
   nameBN: string | null;
 
+  /** Empty until the patient fills in their profile. */
   @Index()
-  @Column()
-  divisionId: number;
+  @Column({ type: 'int', nullable: true })
+  divisionId: number | null;
 
   @Index()
-  @Column()
-  districtId: number;
+  @Column({ type: 'int', nullable: true })
+  districtId: number | null;
+
+  @Column({ type: 'enum', enum: Gender, nullable: true })
+  gender: Gender | null;
+
+  /** Age is worked out from this, so it never goes stale. */
+  @Column({ type: 'date', nullable: true })
+  dateOfBirth: string | null;
+
+  @Column({ type: 'numeric', precision: 5, scale: 1, nullable: true })
+  heightCm: string | null;
+
+  @Column({ type: 'numeric', precision: 5, scale: 1, nullable: true })
+  weightKg: string | null;
+
+  @Column({ type: 'varchar', length: 5, nullable: true })
+  bloodGroup: string | null;
 
   @Column({ type: 'text', nullable: true })
   address: string | null;
@@ -56,13 +74,13 @@ export class Patient extends AppBaseEntity {
   @Column({ default: true })
   isActive: boolean;
 
-  @ManyToOne(() => Division)
+  @ManyToOne(() => Division, { nullable: true })
   @JoinColumn({ name: 'divisionId' })
-  division: Relation<Division>;
+  division: Relation<Division> | null;
 
-  @ManyToOne(() => District)
+  @ManyToOne(() => District, { nullable: true })
   @JoinColumn({ name: 'districtId' })
-  district: Relation<District>;
+  district: Relation<District> | null;
 
   @OneToMany(() => DoctorPatient, (link) => link.patient)
   doctorPatients: Relation<DoctorPatient[]>;

@@ -1,90 +1,33 @@
-import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
-import {
-  HttpException,
-  HttpStatus,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { IsNull, MoreThan } from 'typeorm';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { DatabaseService } from '../../../database/database.service';
+import { Patient } from '../../../database/entities';
 import { OtpPurpose, UserType } from '../../../database/enums';
-import { SmsService } from '../../shared/sms/sms.service';
+import { OtpService } from '../../shared/otp/otp.service';
 import { normalizeMobile } from '../../shared/utils/mobile';
 import { AuthResponseDto, AuthUserDto } from '../dtos/auth-response.dto';
 import { OtpSentDto } from '../dtos/patient-auth.dto';
 import type { AuthActor } from '../types/auth-actor';
+import { AccountService } from './account.service';
 import { AuthCoreService } from './auth-core.service';
 
-const MAX_ATTEMPTS = 5;
-const RESEND_AFTER_SECONDS = 60;
-
-/** Patients sign in with a code sent to their mobile, never a password. */
+/**
+ * Patients sign in with a code sent to their mobile, never a password. A
+ * number nobody has used yet is registered the moment its code is right.
+ */
 @Injectable()
 export class PatientAuthService {
   constructor(
     private readonly db: DatabaseService,
     private readonly core: AuthCoreService,
-    private readonly config: ConfigService,
-    private readonly sms: SmsService,
+    private readonly accounts: AccountService,
+    private readonly otp: OtpService,
   ) {}
 
-  private get ttlSeconds(): number {
-    return Number(this.config.get('OTP_TTL_SECONDS') ?? 300);
-  }
-
-  private hash(mobile: string, code: string): string {
-    const secret = this.config.getOrThrow<string>('JWT_SECRET');
-    return createHmac('sha256', secret)
-      .update(`${mobile}:${code}`)
-      .digest('hex');
-  }
-
-  /**
-   * Always answers the same way, so nobody can find out which numbers are
-   * registered. Only a registered, active patient is sent a code.
-   */
+  /** Sends a code to any valid number: new patients are registered on verify. */
   async requestCode(mobileInput: string): Promise<OtpSentDto> {
     const mobile = normalizeMobile(mobileInput);
-    const answer: OtpSentDto = {
-      sent: true,
-      expiresInSeconds: this.ttlSeconds,
-    };
-    const account = await this.db.userAccountRepository.findOne({
-      where: { type: UserType.PATIENT, mobile },
-    });
-    if (!account || !account.isActive) return answer;
-
-    const recent = await this.db.otpChallengeRepository.findOne({
-      where: {
-        mobile,
-        purpose: OtpPurpose.PATIENT_LOGIN,
-        createdAt: MoreThan(new Date(Date.now() - RESEND_AFTER_SECONDS * 1000)),
-      },
-    });
-    if (recent) {
-      throw new HttpException(
-        `Wait ${RESEND_AFTER_SECONDS} seconds before asking for another code`,
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
-    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
-    await this.db.otpChallengeRepository.save(
-      this.db.otpChallengeRepository.create({
-        mobile,
-        purpose: OtpPurpose.PATIENT_LOGIN,
-        codeHash: this.hash(mobile, code),
-        expiresAt: new Date(Date.now() + this.ttlSeconds * 1000),
-      }),
-    );
-    await this.sms.send(
-      mobile,
-      `Your sign in code is ${code}. It is valid for ${Math.round(this.ttlSeconds / 60)} minutes.`,
-    );
-    const echo =
-      this.config.get('OTP_ECHO') === 'true' &&
-      this.config.get('NODE_ENV') !== 'production';
-    return echo ? { ...answer, devCode: code } : answer;
+    const issued = await this.otp.issue(mobile, OtpPurpose.PATIENT_LOGIN);
+    return { sent: true, ...issued };
   }
 
   async verifyCode(
@@ -93,42 +36,41 @@ export class PatientAuthService {
     device?: Record<string, unknown>,
   ): Promise<AuthResponseDto> {
     const mobile = normalizeMobile(mobileInput);
-    const invalid = new UnauthorizedException('Invalid or expired code');
-    const challenge = await this.db.otpChallengeRepository.findOne({
-      where: {
-        mobile,
-        purpose: OtpPurpose.PATIENT_LOGIN,
-        consumedAt: IsNull(),
-        expiresAt: MoreThan(new Date()),
-      },
-      order: { createdAt: 'DESC' },
-    });
-    if (!challenge || challenge.attempts >= MAX_ATTEMPTS) throw invalid;
+    await this.otp.verify(mobile, OtpPurpose.PATIENT_LOGIN, code);
+    const account =
+      (await this.find(mobile)) ?? (await this.register(mobile));
+    return this.core.loginPatient(account, device);
+  }
 
-    const expected = Buffer.from(challenge.codeHash);
-    const given = Buffer.from(this.hash(mobile, code));
-    const same =
-      expected.length === given.length && timingSafeEqual(expected, given);
-    if (!same) {
-      await this.db.otpChallengeRepository.increment(
-        { id: challenge.id },
-        'attempts',
-        1,
-      );
-      throw invalid;
-    }
-    // One use: of two parallel requests with the right code, one wins.
-    const claim = await this.db.otpChallengeRepository.update(
-      { id: challenge.id, consumedAt: IsNull() },
-      { consumedAt: new Date() },
-    );
-    if (claim.affected !== 1) throw invalid;
-
-    const account = await this.db.userAccountRepository.findOne({
+  private find(mobile: string) {
+    return this.db.userAccountRepository.findOne({
       where: { type: UserType.PATIENT, mobile },
     });
-    if (!account) throw invalid;
-    return this.core.loginPatient(account, device);
+  }
+
+  /** A first sign in: the account and an empty profile named by the number. */
+  private async register(mobile: string) {
+    try {
+      await this.db.transaction(async (manager) => {
+        const account = await this.accounts.create(manager, {
+          type: UserType.PATIENT,
+          mobile,
+        });
+        await manager
+          .getRepository(Patient)
+          .save(
+            manager
+              .getRepository(Patient)
+              .create({ accountId: account.id, name: mobile }),
+          );
+      });
+    } catch (error) {
+      // Two first sign ins at once: the other one registered it.
+      if (!(await this.find(mobile))) throw error;
+    }
+    const account = await this.find(mobile);
+    if (!account) throw new UnauthorizedException('Could not sign in');
+    return account;
   }
 
   selectDoctor(

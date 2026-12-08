@@ -31,6 +31,9 @@ const env = {
   PORT: String(PORT),
   STORAGE: 'local',
   OTP_ECHO: 'true',
+  // The real code path, whatever the development .env says.
+  OTP_BYPASS: 'false',
+  OTP_SEND_ENABLED: 'true',
   UPLOAD_DIR: uploads,
   PUBLIC_API_URL: `http://localhost:${PORT}`,
   API_URL: `http://localhost:${PORT}/api`,
@@ -101,6 +104,7 @@ try {
     'test/portal-flows.mjs',
     'test/booking-flows.mjs',
     'test/call-flows.mjs',
+    'test/patient-app-flows.mjs',
     'test/chamber-history-flows.mjs',
   ]) {
     const tests = spawn(process.execPath, [file], {

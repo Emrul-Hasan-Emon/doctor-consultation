@@ -29,6 +29,7 @@ import {
   SlotsDto,
 } from '../dtos/appointment-response.dto';
 import {
+  PatientAppointmentFeedQueryDto,
   PatientAppointmentListQueryDto,
   PatientAvailabilityQueryDto,
   PatientBookAppointmentDto,
@@ -51,6 +52,19 @@ export class PatientAppointmentController {
     @Query() query: PatientAppointmentListQueryDto,
   ) {
     return this.service.list(actor, query);
+  }
+
+  @Get('feed')
+  @ApiOperation({
+    summary: 'My bookings, newest first, as an endless list',
+    description:
+      'Cursor paging: send nextCursor of the last answer as cursor. Filter by doctor, status or dates.',
+  })
+  feed(
+    @Actor() actor: AuthActor,
+    @Query() query: PatientAppointmentFeedQueryDto,
+  ) {
+    return this.service.feed(actor, query);
   }
 
   @Get('availability')

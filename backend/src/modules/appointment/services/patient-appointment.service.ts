@@ -12,6 +12,7 @@ import {
   SlotsDto,
 } from '../dtos/appointment-response.dto';
 import {
+  PatientAppointmentFeedQueryDto,
   PatientAppointmentListQueryDto,
   PatientAvailabilityQueryDto,
   PatientBookAppointmentDto,
@@ -54,6 +55,10 @@ export class PatientAppointmentService {
       { ...query, patientId: actor.profileId },
       query.from || query.date ? 'ASC' : 'DESC',
     );
+  }
+
+  feed(actor: AuthActor, query: PatientAppointmentFeedQueryDto) {
+    return this.common.feed({ ...query, patientId: actor.profileId });
   }
 
   /** Someone else's appointment reads as missing. */

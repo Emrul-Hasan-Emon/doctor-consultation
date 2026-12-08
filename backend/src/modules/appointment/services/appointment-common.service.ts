@@ -101,6 +101,47 @@ export class AppointmentCommonService {
     return paginated(rows.map(toListItem), total, query.page, query.limit);
   }
 
+  /**
+   * Newest booking first, for endless lists: send the last id back as `cursor`.
+   * Unlike pages, nothing is skipped or repeated when bookings are added.
+   */
+  async feed(query: {
+    patientId: number;
+    doctorId?: number;
+    status?: AppointmentStatus;
+    from?: string;
+    to?: string;
+    cursor?: number;
+    limit: number;
+  }): Promise<{ items: AppointmentListItemDto[]; nextCursor: number | null }> {
+    for (const d of [query.from, query.to]) {
+      if (d !== undefined && !isValidDate(d)) {
+        throw new BadRequestException('Invalid date filter');
+      }
+    }
+    const qb = this.baseQuery().andWhere('a.patientId = :patientId', {
+      patientId: query.patientId,
+    });
+    if (query.doctorId)
+      qb.andWhere('a.doctorId = :doctorId', { doctorId: query.doctorId });
+    if (query.status)
+      qb.andWhere('a.status = :status', { status: query.status });
+    if (query.from)
+      qb.andWhere('a.appointmentDate >= :from', { from: query.from });
+    if (query.to) qb.andWhere('a.appointmentDate <= :to', { to: query.to });
+    if (query.cursor) qb.andWhere('a.id < :cursor', { cursor: query.cursor });
+    const rows = await qb
+      .orderBy('a.id', 'DESC')
+      .take(query.limit + 1)
+      .getMany();
+    const more = rows.length > query.limit;
+    const page = more ? rows.slice(0, query.limit) : rows;
+    return {
+      items: page.map(toListItem),
+      nextCursor: more ? page[page.length - 1].id : null,
+    };
+  }
+
   /** One appointment; with `doctorId`, only if it is that doctor's. */
   async get(id: number, doctorId?: number): Promise<AppointmentDetailDto> {
     const qb = this.baseQuery().andWhere('a.id = :id', { id });
@@ -166,6 +207,7 @@ export class AppointmentCommonService {
         'd.id',
         'd.name',
         'd.nameBN',
+        'd.profilePicUrl',
         'c.id',
         'c.name',
         'c.nameBN',
@@ -206,6 +248,7 @@ export function toListItem(a: Appointment): AppointmentListItemDto {
       id: a.doctor.id,
       name: a.doctor.name,
       nameBN: a.doctor.nameBN,
+      profilePicUrl: a.doctor.profilePicUrl,
     },
     chamber: {
       id: a.chamber.id,

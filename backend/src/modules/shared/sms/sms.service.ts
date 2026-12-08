@@ -13,4 +13,9 @@ export class SmsService {
     this.logger.log(`SMS to ${mobile}: ${text}`);
     return Promise.resolve();
   }
+
+  /** Writes what would have been sent, without sending it. */
+  log(mobile: string, text: string): void {
+    this.logger.log(`SMS not sent (switched off) to ${mobile}: ${text}`);
+  }
 }

@@ -127,8 +127,8 @@ export class AdminPatientService {
       if (dto.divisionId !== undefined || dto.districtId !== undefined) {
         await this.common.assertLocation(
           manager,
-          dto.divisionId ?? patient.divisionId,
-          dto.districtId ?? patient.districtId,
+          dto.divisionId ?? patient.divisionId ?? 0,
+          dto.districtId ?? patient.districtId ?? 0,
         );
       }
       if (dto.mobile !== undefined) {
@@ -439,8 +439,8 @@ export class AdminPatientService {
       mobile: p.account.mobile,
       divisionId: p.divisionId,
       districtId: p.districtId,
-      division: ref(p.division),
-      district: ref(p.district),
+      division: p.division ? ref(p.division) : null,
+      district: p.district ? ref(p.district) : null,
       address: p.address,
       addressBN: p.addressBN,
       profilePicUrl: p.profilePicUrl,

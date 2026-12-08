@@ -107,10 +107,10 @@ export class PatientResponseDto {
   @ApiProperty() name: string;
   @ApiProperty({ type: String, nullable: true }) nameBN: string | null;
   @ApiProperty() mobile: string;
-  @ApiProperty() divisionId: number;
-  @ApiProperty() districtId: number;
-  @ApiProperty({ type: RefDto }) division: RefDto;
-  @ApiProperty({ type: RefDto }) district: RefDto;
+  @ApiProperty({ type: Number, nullable: true }) divisionId: number | null;
+  @ApiProperty({ type: Number, nullable: true }) districtId: number | null;
+  @ApiProperty({ type: RefDto, nullable: true }) division: RefDto | null;
+  @ApiProperty({ type: RefDto, nullable: true }) district: RefDto | null;
   @ApiProperty({ type: String, nullable: true }) address: string | null;
   @ApiProperty({ type: String, nullable: true }) addressBN: string | null;
   @ApiProperty({ type: String, nullable: true }) profilePicUrl: string | null;

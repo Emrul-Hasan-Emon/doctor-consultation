@@ -25,6 +25,7 @@ import {
   DoctorMedicine,
   DoctorOffDate,
   DoctorPatient,
+  MedicalDocument,
   DoctorSavedItem,
   DoctorStaff,
   Doctor,
@@ -90,6 +91,8 @@ export class DatabaseService {
     readonly doctorOffDateRepository: Repository<DoctorOffDate>,
     @InjectRepository(DoctorPatient)
     readonly doctorPatientRepository: Repository<DoctorPatient>,
+    @InjectRepository(MedicalDocument)
+    readonly medicalDocumentRepository: Repository<MedicalDocument>,
     @InjectRepository(DoctorSavedItem)
     readonly doctorSavedItemRepository: Repository<DoctorSavedItem>,
     @InjectRepository(DoctorStaff)

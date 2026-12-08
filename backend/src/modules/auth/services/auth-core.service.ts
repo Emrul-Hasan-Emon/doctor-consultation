@@ -285,7 +285,11 @@ export class AuthCoreService {
     };
     const accessToken = await this.jwt.signAsync(payload);
     const refreshToken = randomBytes(48).toString('base64url');
-    const ttlDays = Number(this.config.get('JWT_REFRESH_TTL_DAYS') ?? 30);
+    // A patient stays signed in for two weeks by default; staff for a month.
+    const ttlDays =
+      account.type === UserType.PATIENT
+        ? Number(this.config.get('PATIENT_REFRESH_TTL_DAYS') ?? 14)
+        : Number(this.config.get('JWT_REFRESH_TTL_DAYS') ?? 30);
     await this.db.authTokenRepository.save(
       this.db.authTokenRepository.create({
         accountId: account.id,

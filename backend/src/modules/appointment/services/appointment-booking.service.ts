@@ -1,3 +1,4 @@
+import { patientDetailsOf } from '../../patient/utils/patient-details';
 import {
   BadRequestException,
   ConflictException,
@@ -652,10 +653,7 @@ export class AppointmentBookingService {
         visitKind,
         ...price,
         status,
-        patientDetails: {
-          fullName: patient.name,
-          mobile: patient.account.mobile,
-        },
+        patientDetails: patientDetailsOf(patient, patient.account.mobile),
         bookedByType: actor.type,
         bookedById: actor.id,
       }),

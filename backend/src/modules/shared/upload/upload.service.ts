@@ -69,6 +69,18 @@ export class UploadService {
     return { path, url: this.driver.objectUrl(path), media };
   }
 
+  /** Bytes the caller already checked. Returns the key. */
+  async saveBytes(
+    data: Buffer,
+    folder: UploadFolder,
+    ext: string,
+    mime: string,
+  ): Promise<string> {
+    const path = `${UPLOAD_FOLDERS[folder].path}/${randomUUID()}.${ext}`;
+    await this.driver.put(path, data, mime);
+    return path;
+  }
+
   /** A file this server made itself. Returns its key. */
   async savePdf(file: Buffer, folder: UploadFolder): Promise<string> {
     const path = `${UPLOAD_FOLDERS[folder].path}/${randomUUID()}.pdf`;

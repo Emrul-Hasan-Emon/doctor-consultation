@@ -20,3 +20,5 @@ export * from './link-approval.enum';
 export * from './staff-media-type.enum';
 export * from './call.enum';
 export * from './chamber-change.enum';
+export * from './gender.enum';
+export * from './medical-document.enum';

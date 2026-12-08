@@ -23,10 +23,15 @@ import type { MealInstruction } from '../../interfaces/prescription';
  * never deleted.
  */
 @Entity('diagnosis')
+@Index(['appointmentId', 'sequence'], { unique: true })
 export class Diagnosis extends AppBaseEntity {
-  @Index({ unique: true })
+  @Index()
   @Column()
   appointmentId: number;
+
+  /** 1 for the first prescription of an appointment, then 2, 3. */
+  @Column({ type: 'int', default: 1 })
+  sequence: number;
 
   @Index()
   @Column()

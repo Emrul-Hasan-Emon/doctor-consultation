@@ -1045,15 +1045,15 @@ const pOther = await newDoctor();
 let me;
 let myMobile;
 
-await check('a code is only sent to a registered number, and the answer never says which', async () => {
+await check('a code is sent to any valid number, so a new patient can register', async () => {
   const mine = await newPatient(pDoctor);
   myMobile = mine.mobile;
   const known = status(await askCode(mine.mobile), 200);
   const unknown = status(await askCode('01999999999'), 200);
   assert.equal(known.sent, true);
   assert.equal(unknown.sent, true);
-  assert.equal(unknown.devCode, undefined);
-  assert.equal((await sql(`SELECT 1 FROM otp_challenge WHERE mobile = '01999999999'`)).length, 0);
+  assert.ok(unknown.devCode, 'an unknown number gets a code too');
+  assert.equal((await sql(`SELECT 1 FROM otp_challenge WHERE mobile = '01999999999'`)).length, 1);
   status(await askCode('12345'), 400);
   status(await call('POST', '/auth/patient/otp/request', null, { mobile: mine.mobile, extra: 1 }), 400);
 });

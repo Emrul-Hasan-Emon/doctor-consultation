@@ -27,12 +27,16 @@ import {
   ActorType,
   AppointmentStatus,
   DiagnosisStatus,
+  UserType,
 } from '../../../database/enums';
 import { SaveDiagnosisDto } from '../dtos/diagnosis.dto';
 
 const blank = (v: string | null | undefined) => v?.trim() || null;
 
-/** A doctor's prescriptions: one per appointment, draft until completed. */
+/** Most prescriptions one visit may have. */
+export const MAX_PRESCRIPTIONS_PER_APPOINTMENT = 3;
+
+/** A doctor's prescriptions: up to three per appointment, each a draft until completed. */
 @Injectable()
 export class DoctorDiagnosisService {
   constructor(
@@ -44,34 +48,107 @@ export class DoctorDiagnosisService {
     private readonly templates: PrescriptionTemplateCommonService,
   ) {}
 
-  /** The prescription of an appointment, creating the empty draft if needed. */
+  /**
+   * The latest prescription of an appointment, creating the first empty draft
+   * if there is none. Opening never starts a second one: see `addAnother`.
+   */
   async open(doctorId: number, appointmentId: number) {
     const appointment = await this.ownAppointment(
       this.db.manager,
       doctorId,
       appointmentId,
     );
-    const repo = this.db.diagnosisRepository;
-    if (!(await repo.existsBy({ appointmentId }))) {
+    if (!(await this.db.diagnosisRepository.existsBy({ appointmentId }))) {
       this.assertWritable(appointment.status);
-      try {
-        await repo.save(repo.create({ appointmentId, doctorId }));
-      } catch (error) {
-        // Two tabs opened it at once: the other insert won.
-        const code =
-          error instanceof QueryFailedError &&
-          (error.driverError as { code?: string }).code;
-        if (code !== '23505') throw error;
-      }
+      await this.insertNext(doctorId, appointmentId, 1);
     }
     return this.byAppointment(doctorId, appointmentId);
   }
 
+  /**
+   * Starts the next prescription of a visit once the last one is completed (a
+   * correction, or something added after the visit). At most
+   * MAX_PRESCRIPTIONS_PER_APPOINTMENT.
+   */
+  async addAnother(doctorId: number, appointmentId: number) {
+    const appointment = await this.ownAppointment(
+      this.db.manager,
+      doctorId,
+      appointmentId,
+    );
+    this.assertWritable(appointment.status);
+    const all = await this.db.diagnosisRepository.find({
+      where: { appointmentId },
+      order: { sequence: 'DESC' },
+    });
+    if (!all.length) return this.open(doctorId, appointmentId);
+    if (all[0].status !== DiagnosisStatus.COMPLETED) {
+      throw new ConflictException('Finish the current prescription first');
+    }
+    if (all.length >= MAX_PRESCRIPTIONS_PER_APPOINTMENT) {
+      throw new ConflictException(
+        `A visit can have at most ${MAX_PRESCRIPTIONS_PER_APPOINTMENT} prescriptions`,
+      );
+    }
+    await this.insertNext(doctorId, appointmentId, all[0].sequence + 1);
+    return this.byAppointment(doctorId, appointmentId);
+  }
+
+  private async insertNext(
+    doctorId: number,
+    appointmentId: number,
+    sequence: number,
+  ) {
+    const repo = this.db.diagnosisRepository;
+    try {
+      await repo.save(repo.create({ appointmentId, doctorId, sequence }));
+    } catch (error) {
+      // Two tabs did it at once: the other insert won.
+      const code =
+        error instanceof QueryFailedError &&
+        (error.driverError as { code?: string }).code;
+      if (code !== '23505') throw error;
+    }
+  }
+
+  /** Every prescription of an appointment, first to last. */
+  async listForAppointment(doctorId: number, appointmentId: number) {
+    await this.ownAppointment(this.db.manager, doctorId, appointmentId);
+    const rows = await this.db.diagnosisRepository.find({
+      where: { appointmentId, doctorId },
+      order: { sequence: 'ASC' },
+    });
+    return rows.map((d) => ({
+      id: d.id,
+      sequence: d.sequence,
+      status: d.status,
+      completedAt: d.completedAt,
+    }));
+  }
+
+  /** The latest prescription of the appointment (draft or completed). */
   async byAppointment(doctorId: number, appointmentId: number) {
     const row = await this.db.diagnosisRepository.findOne({
       where: { appointmentId, doctorId },
+      order: { sequence: 'DESC' },
     });
     if (!row) throw new NotFoundException('Prescription not found');
+    return this.view(row);
+  }
+
+  /** A completed prescription, for the patient it was written for. */
+  async viewCompleted(patientId: number, id: number) {
+    const row = await this.db.diagnosisRepository.findOne({
+      where: { id, status: DiagnosisStatus.COMPLETED },
+    });
+    const appointment =
+      row &&
+      (await this.db.appointmentRepository.findOne({
+        where: { id: row.appointmentId },
+      }));
+    if (!row || !appointment || appointment.patientId !== patientId) {
+      throw new NotFoundException('Prescription not found');
+    }
     return this.view(row);
   }
 
@@ -159,7 +236,11 @@ export class DoctorDiagnosisService {
           'Add a complaint, diagnosis, medicine, test or advice first',
         );
       }
-      const by = { type: ActorType.DOCTOR, id: actor.profileId };
+      const by = {
+        type:
+          actor.type === UserType.ADMIN ? ActorType.ADMIN : ActorType.DOCTOR,
+        id: actor.profileId,
+      };
       const opts = { restrictToDoctorId: doctorId, manager: m };
       if (appointment.status === AppointmentStatus.CONFIRMED) {
         // Writing the prescription is the consultation: start it first. This
@@ -284,6 +365,7 @@ export class DoctorDiagnosisService {
     ]);
     return {
       id: d.id,
+      sequence: d.sequence,
       status: d.status,
       completedAt: d.completedAt,
       followUpDay: d.followUpDay,
