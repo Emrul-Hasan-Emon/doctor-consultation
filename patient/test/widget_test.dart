@@ -15,6 +15,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// The requests the pretend server saw, as "METHOD path".
 final seen = <String>[];
 
+/// What the patient asked for with a key, as the server holds it.
+var requests = <Map<String, dynamic>>[];
+
 Map<String, dynamic> user({int? doctorId}) => {
   'type': 'PATIENT',
   'name': 'Karim Hossain',
@@ -78,6 +81,25 @@ Future<RawResponse> server(
       return ok([doctor]);
     case 'patient/doctor/current':
       return ok(doctor);
+    case 'patient/patient/requests':
+      return ok(requests);
+    case 'patient/patient/join':
+      // The real server ignores case, so the pretend one does too.
+      final key = ((jsonDecode(body!) as Map)['key'] as String).toUpperCase();
+      if (key != 'K7M2PQ') {
+        return RawResponse(
+          404,
+          jsonEncode({'message': 'No doctor has this key'}),
+        );
+      }
+      requests = [
+        {
+          'id': 3,
+          'approval': 'PENDING',
+          'doctor': {'id': 8, 'name': 'Dr Key', 'nameBN': null},
+        },
+      ];
+      return ok(requests.single);
     case 'patient/appointment':
       return ok(page);
     default:
@@ -92,6 +114,7 @@ Future<void> start(
 }) async {
   Get.reset();
   seen.clear();
+  requests = [];
   SharedPreferences.setMockInitialValues({
     if (signedIn) ...{
       'refreshToken': 'r',
@@ -119,6 +142,14 @@ Future<void> signInWithCode(WidgetTester tester, String code) async {
   await tester.pumpAndSettle();
   await tester.enterText(find.byType(TextField).last, code);
   await tester.tap(find.byType(FilledButton));
+  await tester.pumpAndSettle();
+}
+
+/// Lets the toasts queue run out so none is on screen when the test ends.
+Future<void> toastsGo(WidgetTester tester) async {
+  for (var i = 0; i < 4; i++) {
+    await tester.pump(const Duration(seconds: 3));
+  }
   await tester.pumpAndSettle();
 }
 
@@ -159,6 +190,28 @@ void main() {
     expect(seen, contains('POST auth/patient/select-doctor'));
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('refreshToken'), 'r2');
+  });
+
+  testWidgets('a key asks to join a doctor, and a wrong key says so', (
+    tester,
+  ) async {
+    await start(tester);
+    await tester.tap(inBar('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('My doctor'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'ZZZZZZ');
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(find.text('No doctor has this key'), findsOneWidget);
+    await toastsGo(tester);
+    await tester.enterText(find.byType(TextField).first, 'k7m2pq');
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(seen, contains('POST patient/patient/join'));
+    expect(find.text('Dr Key'), findsOneWidget);
+    expect(find.text('Waiting for the doctor to accept'), findsOneWidget);
+    await toastsGo(tester);
   });
 
   testWidgets('a saved session opens home with the chosen doctor', (

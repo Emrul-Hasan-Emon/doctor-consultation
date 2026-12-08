@@ -90,4 +90,12 @@ const enUs = <String, String>{
   'profile.district': 'District',
   'profile.address': 'Address',
   'profile.hint': 'To change these, ask your clinic.',
+  'join.title': 'Add another doctor',
+  'join.hint': 'Enter the six-character key your doctor gave you. The doctor accepts you before you can book.',
+  'join.key': 'Doctor key',
+  'join.send': 'Send',
+  'join.sent': 'Request sent',
+  'join.waiting': 'Waiting for the doctor to accept',
+  'join.refused':
+      'The doctor did not accept this request. You can send it again.',
 };

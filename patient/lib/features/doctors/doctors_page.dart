@@ -8,6 +8,7 @@ import '../../core/session/session_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/async_body.dart';
 import '../appointments/appointment_parts.dart';
+import 'join_card.dart';
 
 /// The doctors a patient can book with. Choosing one sets who they act with.
 class DoctorsPage extends StatelessWidget {
@@ -18,18 +19,27 @@ class DoctorsPage extends StatelessWidget {
     final session = Get.find<SessionController>();
     return Scaffold(
       appBar: AppBar(title: Text('doctors.title'.tr)),
-      body: AsyncBody<List<Json>>(
-        load: () async =>
-            (await session.api.get('patient/doctor') as List).cast<Json>(),
-        builder: (context, doctors, reload) {
-          if (doctors.isEmpty) return EmptyView(text: 'doctors.none'.tr);
+      body: AsyncBody<({List<Json> doctors, List<Json> requests})>(
+        load: () async => (
+          doctors: (await session.api.get('patient/doctor') as List)
+              .cast<Json>(),
+          requests: (await session.api.get('patient/patient/requests') as List)
+              .cast<Json>(),
+        ),
+        builder: (context, data, reload) {
+          final doctors = data.doctors;
           return ListView(
             padding: const EdgeInsets.all(12),
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-                child: Text('doctors.hint'.tr),
-              ),
+              JoinCard(onSent: reload),
+              for (final r in data.requests) RequestTile(request: r),
+              if (doctors.isEmpty)
+                EmptyView(text: 'doctors.none'.tr)
+              else
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 12, 4, 12),
+                  child: Text('doctors.hint'.tr),
+                ),
               for (final d in doctors)
                 Card(
                   margin: const EdgeInsets.only(bottom: 10),
