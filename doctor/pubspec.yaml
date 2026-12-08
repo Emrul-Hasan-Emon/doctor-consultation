@@ -39,6 +39,7 @@ dependencies:
   intl: any
   flutter_localizations:
     sdk: flutter
+  livekit_client: 2.15.0
 
 dev_dependencies:
   flutter_test:

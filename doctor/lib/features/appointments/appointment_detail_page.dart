@@ -7,6 +7,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/widgets/async_body.dart';
 import '../../core/widgets/confirm.dart';
 import '../../core/widgets/status_chip.dart';
+import '../calls/call_card.dart';
 import 'appointment_parts.dart';
 import '../prescription/prescription_page.dart';
 import 'reschedule_page.dart';
@@ -145,6 +146,12 @@ class _AppointmentDetailPageState extends State<AppointmentDetailPage> {
                   ],
                 ),
               ),
+              if (chamber['chamberType'] == 'ONLINE')
+                CallCard(
+                  appointmentId: widget.id,
+                  patientName: patientName(patient),
+                  status: status,
+                ),
               SectionCard(
                 title: 'appt.detail'.tr,
                 children: [
