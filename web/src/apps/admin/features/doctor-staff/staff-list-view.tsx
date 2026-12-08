@@ -26,7 +26,7 @@ import { fetchDoctorOptions } from "./doctor-options";
 const columns: Column<DoctorStaff>[] = [
   {
     header: "Name",
-    cell: (s) => <Person name={s.name} sub={s.nameBN} />,
+    cell: (s) => <Person name={s.name} sub={s.nameBN} src={s.profilePicUrl} />,
   },
   { header: "Doctor", cell: (s) => bilingual(s.doctor.name, s.doctor.nameBN) },
   { header: "Mobile", cell: (s) => s.mobile },

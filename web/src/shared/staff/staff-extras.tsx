@@ -9,6 +9,7 @@ import {
   Image as ImageIcon,
   MapPin,
   Paperclip,
+  Plus,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -33,11 +34,10 @@ import type { Ref } from "@/shared/lib/types";
 
 /** The kinds of document kept for a staff member. */
 export const DOCUMENT_TYPES = [
-  { type: "NID_FRONT", label: "National ID, front", required: true },
-  { type: "NID_BACK", label: "National ID, back", required: true },
+  { type: "NID", label: "National ID (NID)", required: true },
   { type: "SSC", label: "SSC certificate", required: false },
   { type: "HSC", label: "HSC certificate", required: false },
-  { type: "OTHER", label: "Other certificates", required: false },
+  { type: "OTHER", label: "Other document", required: false },
 ] as const;
 export type DocumentType = (typeof DOCUMENT_TYPES)[number]["type"];
 
@@ -85,11 +85,12 @@ export interface StaffExtrasState {
   same: boolean;
   /** Files chosen, uploaded when the form is saved. */
   pending: Record<DocumentType, File[]>;
+  /** Types added with "Add more", shown even before a file is chosen. */
+  more: DocumentType[];
 }
 
 const EMPTY_PENDING: StaffExtrasState["pending"] = {
-  NID_FRONT: [],
-  NID_BACK: [],
+  NID: [],
   SSC: [],
   HSC: [],
   OTHER: [],
@@ -104,6 +105,7 @@ export const initialExtras = (s?: StaffExtrasSource): StaffExtrasState => ({
   permanentAddress: s?.permanent.address ?? "",
   same: false,
   pending: { ...EMPTY_PENDING },
+  more: [],
 });
 
 const orNull = (v: string) => v.trim() || null;
@@ -124,16 +126,14 @@ export function extrasBody(x: StaffExtrasState): Record<string, unknown> {
   };
 }
 
-/** The national ID, both sides, must be there already or chosen now. */
+/** The national ID must be there already or chosen now. */
 export function missingNid(
   x: StaffExtrasState,
   source?: StaffExtrasSource,
 ): string | null {
-  const have = (type: DocumentType) =>
-    x.pending[type].length > 0 || !!source?.media.some((m) => m.type === type);
-  if (!have("NID_FRONT")) return "Add the front of the national ID";
-  if (!have("NID_BACK")) return "Add the back of the national ID";
-  return null;
+  const have =
+    x.pending.NID.length > 0 || !!source?.media.some((m) => m.type === "NID");
+  return have ? null : "Add the national ID (NID)";
 }
 
 /**
@@ -193,7 +193,6 @@ const iconOf = (kind: StaffDocument["mediaType"]) =>
 function DocumentSlot({
   label,
   required,
-  multiple,
   existing,
   files,
   onFiles,
@@ -202,7 +201,6 @@ function DocumentSlot({
 }: {
   label: string;
   required: boolean;
-  multiple: boolean;
   existing: StaffDocument[];
   files: File[];
   onFiles: (files: File[]) => void;
@@ -220,10 +218,8 @@ function DocumentSlot({
       return;
     }
     setProblem(null);
-    onFiles(multiple ? [...files, ...chosen] : chosen.slice(0, 1));
+    onFiles([...files, ...chosen]);
   };
-  // A single document is replaced, so the old one is not listed beside it.
-  const shownExisting = !multiple && files.length ? [] : existing;
   return (
     <div className="rounded-lg border border-zinc-200 p-3">
       <div className="flex items-center justify-between gap-2">
@@ -237,13 +233,11 @@ function DocumentSlot({
           onClick={() => input.current?.click()}
         >
           <Paperclip className="size-4" aria-hidden />
-          {multiple || !(existing.length || files.length)
-            ? "Add file"
-            : "Replace"}
+          Add file
         </Button>
       </div>
       <ul className="mt-2 flex flex-col gap-1">
-        {shownExisting.map((doc) => {
+        {existing.map((doc) => {
           const Icon = iconOf(doc.mediaType);
           return (
             <li
@@ -296,7 +290,7 @@ function DocumentSlot({
             </button>
           </li>
         ))}
-        {!shownExisting.length && !files.length && (
+        {!existing.length && !files.length && (
           <li className="text-xs text-zinc-400">Nothing added yet</li>
         )}
       </ul>
@@ -308,7 +302,7 @@ function DocumentSlot({
       <input
         ref={input}
         type="file"
-        multiple={multiple}
+        multiple
         accept={ACCEPT}
         className="hidden"
         onChange={(e) => {
@@ -343,6 +337,15 @@ export function StaffExtrasFields({
 }: Props) {
   const set = (patch: Partial<StaffExtrasState>) =>
     onChange({ ...value, ...patch });
+  const present = (type: DocumentType) =>
+    value.more.includes(type) ||
+    value.pending[type].length > 0 ||
+    !!source?.media.some((m) => m.type === type);
+  const shown = DOCUMENT_TYPES.filter((d) => d.required || present(d.type));
+  const hidden = DOCUMENT_TYPES.filter((d) => !d.required && !present(d.type));
+  const hasNid =
+    value.pending.NID.length > 0 ||
+    !!source?.media.some((m) => m.type === "NID");
   const saved = (a?: StaffAddress) =>
     a && {
       divisionId: a.division,
@@ -417,16 +420,15 @@ export function StaffExtrasFields({
 
       <Section title="Documents">
         <p className="text-sm text-zinc-500">
-          The national ID, front and back, is required. Images, PDF, Word or
-          video, up to 20 MB each.
+          The national ID is required. Use Add more for certificates or other
+          papers. Images, PDF, Word or video, up to 20 MB each.
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
-          {DOCUMENT_TYPES.map(({ type, label, required }) => (
+          {shown.map(({ type, label, required }) => (
             <DocumentSlot
               key={type}
               label={label}
               required={required}
-              multiple={type === "OTHER"}
               existing={source?.media.filter((m) => m.type === type) ?? []}
               files={value.pending[type]}
               onFiles={(files) =>
@@ -434,19 +436,28 @@ export function StaffExtrasFields({
               }
               onRemoveExisting={onRemoveDocument}
               error={
-                required &&
-                documentError &&
-                source?.missingDocuments.includes(type)
-                  ? documentError
-                  : null
+                required && documentError && !hasNid ? documentError : null
               }
             />
           ))}
         </div>
-        {documentError && (
-          <p role="alert" className="text-sm text-red-600">
-            {documentError}
-          </p>
+        {hidden.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="flex items-center gap-1 text-sm font-medium text-zinc-600">
+              <Plus className="size-4" aria-hidden />
+              Add more:
+            </span>
+            {hidden.map(({ type, label }) => (
+              <Button
+                key={type}
+                size="sm"
+                variant="secondary"
+                onClick={() => set({ more: [...value.more, type] })}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
         )}
       </Section>
     </>

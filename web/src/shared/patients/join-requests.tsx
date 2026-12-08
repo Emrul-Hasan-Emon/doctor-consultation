@@ -7,11 +7,11 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Check, X } from "lucide-react";
+import { Check, UserPlus, X } from "lucide-react";
 import { Person } from "@/shared/ui/avatar";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
-import { Card } from "@/shared/ui/card";
+import { PanelCard } from "@/shared/ui/panel-card";
 import { DataTable, type Column } from "@/shared/ui/data-table";
 import { Pagination } from "@/shared/ui/pagination";
 import { useToast } from "@/shared/ui/toast";
@@ -141,7 +141,12 @@ export function JoinRequests({ api, path, showDoctor, doctorId }: Props) {
   ];
 
   return (
-    <Card className="overflow-hidden">
+    <PanelCard
+      icon={UserPlus}
+      title="Join requests"
+      description="Patients who entered a doctor's key. Accept or refuse each one."
+      bodyClassName="p-0"
+    >
       <div className="flex items-center gap-2 border-b border-zinc-100 px-5 py-3">
         {(["PENDING", "REJECTED"] as const).map((f) => (
           <button
@@ -177,6 +182,6 @@ export function JoinRequests({ api, path, showDoctor, doctorId }: Props) {
         }}
       />
       {data && <Pagination meta={data.meta} onPage={setPage} />}
-    </Card>
+    </PanelCard>
   );
 }

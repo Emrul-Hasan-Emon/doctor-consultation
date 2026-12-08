@@ -4,7 +4,8 @@ import { followUpText, reportText } from "@/shared/chamber/fee-rules";
 import Link from "next/link";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Card, CardHeader } from "@/shared/ui/card";
+import { Building2, Video } from "lucide-react";
+import { PanelCard } from "@/shared/ui/panel-card";
 import { DataTable, type Column } from "@/shared/ui/data-table";
 import { Pagination } from "@/shared/ui/pagination";
 import { ActiveBadge } from "@/shared/ui/badge";
@@ -70,47 +71,51 @@ export function DoctorChambersTab({ doctorId }: { doctorId: number }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <Card>
-        <CardHeader
-          title="Online consultation"
-          description={
-            !online.data
-              ? "Checking..."
-              : !onlineChamber
-                ? "Not set up. Add weekly online hours and fees to switch it on."
-                : onlineChamber.isActive
-                  ? `On. Fee ${formatMoney(onlineChamber.fee)}. Follow-up: ${followUpText(onlineChamber.feeRules)}.`
-                  : "Off. Turn it on from its settings."
-          }
-          actions={
-            online.data && (
-              <Link
-                href={
-                  onlineChamber
-                    ? `/admin/chambers/${onlineChamber.id}/edit`
-                    : `/admin/chambers/new?doctorId=${doctorId}&type=ONLINE`
-                }
+      <PanelCard
+        icon={Video}
+        title="Online consultation"
+        description={
+          !online.data
+            ? "Checking..."
+            : !onlineChamber
+              ? "Not set up. Add weekly online hours and fees to switch it on."
+              : onlineChamber.isActive
+                ? `On. Fee ${formatMoney(onlineChamber.fee)}. Follow-up: ${followUpText(onlineChamber.feeRules)}.`
+                : "Off. Turn it on from its settings."
+        }
+        actions={
+          online.data && (
+            <Link
+              href={
+                onlineChamber
+                  ? `/admin/chambers/${onlineChamber.id}/edit`
+                  : `/admin/chambers/new?doctorId=${doctorId}&type=ONLINE`
+              }
+            >
+              <Button
+                size="sm"
+                variant={onlineChamber ? "secondary" : "primary"}
               >
-                <Button
-                  size="sm"
-                  variant={onlineChamber ? "secondary" : "primary"}
-                >
-                  {onlineChamber ? "Hours and fees" : "Add online consultation"}
-                </Button>
-              </Link>
-            )
-          }
-        />
-      </Card>
-      <Card>
-        <CardHeader
-          title="Chambers"
-          actions={
-            <Link href={`/admin/chambers/new?doctorId=${doctorId}`}>
-              <Button size="sm">Add chamber</Button>
+                {onlineChamber ? "Hours and fees" : "Add online consultation"}
+              </Button>
             </Link>
-          }
-        />
+          )
+        }
+        bodyClassName="hidden"
+      >
+        {null}
+      </PanelCard>
+      <PanelCard
+        icon={Building2}
+        title="Chambers"
+        description="Where this doctor sees patients."
+        bodyClassName="p-0"
+        actions={
+          <Link href={`/admin/chambers/new?doctorId=${doctorId}`}>
+            <Button size="sm">Add chamber</Button>
+          </Link>
+        }
+      >
         <DataTable
           columns={columns}
           rows={data?.items}
@@ -121,7 +126,7 @@ export function DoctorChambersTab({ doctorId }: { doctorId: number }) {
           empty={{ title: "No chambers for this doctor" }}
         />
         {data && <Pagination meta={data.meta} onPage={setPage} />}
-      </Card>
+      </PanelCard>
     </div>
   );
 }

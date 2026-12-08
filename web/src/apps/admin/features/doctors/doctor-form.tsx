@@ -19,8 +19,24 @@ import {
   saveImage,
   type ImageChange,
 } from "@/apps/admin/components/image-field";
-import { Home, MapPin, UserRound, type LucideIcon } from "lucide-react";
-import { FormSection, StickyActions } from "@/shared/forms/form-section";
+import {
+  BadgeCheck,
+  GraduationCap,
+  Home,
+  MapPin,
+  ShieldCheck,
+  UserRound,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+import {
+  FormLayout,
+  FormSection,
+  sectionId,
+  StickyActions,
+} from "@/shared/forms/form-section";
+import { Avatar } from "@/shared/ui/avatar";
+import { ResetPasswordModal } from "./reset-password-modal";
 import { Button } from "@/shared/ui/button";
 import { ErrorState } from "@/shared/ui/empty-state";
 import { Field } from "@/shared/ui/field";
@@ -124,9 +140,16 @@ function validate(t: ReturnType<typeof textDefaults>, edit: boolean): Errors {
 
 const ICONS: Record<string, LucideIcon> = {
   Profile: UserRound,
+  Status: BadgeCheck,
+  Credentials: GraduationCap,
+  "Consultation and fees": Wallet,
   "Present address": MapPin,
   "Permanent address": Home,
 };
+const SECTIONS = Object.entries(ICONS).map(([title, icon]) => ({
+  title,
+  icon,
+}));
 
 function Section({
   title,
@@ -138,7 +161,12 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <FormSection title={title} description={description} icon={ICONS[title]}>
+    <FormSection
+      id={sectionId(title)}
+      title={title}
+      description={description}
+      icon={ICONS[title]}
+    >
       {children}
     </FormSection>
   );
@@ -200,6 +228,7 @@ export function DoctorForm({ doctor }: { doctor?: Doctor }) {
   const [photo, setPhoto] = useState<ImageChange>(NO_CHANGE);
   const [signature, setSignature] = useState<ImageChange>(NO_CHANGE);
   const [touched, setTouched] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
 
   const errors = validate(text, edit);
   const shown: Errors = touched ? errors : {};
@@ -324,206 +353,246 @@ export function DoctorForm({ doctor }: { doctor?: Doctor }) {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-6" noValidate>
-      <Section title="Profile">
-        <div className="flex flex-wrap gap-x-10 gap-y-4">
-          <ImageField
-            label="Profile picture"
-            currentUrl={doctor?.profilePicUrl}
-            value={photo}
-            onChange={setPhoto}
-          />
-          <ImageField
-            label="Signature"
-            wide
-            currentUrl={doctor?.signatureUrl}
-            value={signature}
-            onChange={setSignature}
-          />
-        </div>
-        <BilingualRow
-          en={input("name", "Name", {}, true)}
-          bn={input("nameBN", "Name (Bangla)", { lang: "bn" })}
+      <section className="flex flex-wrap items-center gap-5 overflow-hidden rounded-2xl bg-linear-to-br from-ink-900 via-ink-800 to-ink-700 p-6 shadow-lift">
+        <Avatar
+          name={text.name || "New doctor"}
+          src={doctor?.profilePicUrl}
+          className="size-16 rounded-2xl text-xl ring-4 ring-white/15"
         />
-        <div className="grid gap-4 sm:grid-cols-2">
-          {input(
-            "mobile",
-            "Mobile",
-            { type: "tel", placeholder: "01XXXXXXXXX" },
-            true,
-          )}
-          {input("email", "Email", { type: "email" })}
-          {!edit &&
-            input(
-              "password",
-              "Password",
-              { type: "password", autoComplete: "new-password" },
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-bold uppercase tracking-widest text-teal-300">
+            {edit ? "Editing doctor" : "New doctor"}
+          </p>
+          <h2 className="truncate text-xl font-bold tracking-tight text-white">
+            {text.name.trim() || "Name not entered yet"}
+          </h2>
+          <p className="text-sm text-white/60">
+            {edit
+              ? "Changes apply as soon as you save."
+              : "The doctor signs in with the mobile number and the password you set here."}
+          </p>
+        </div>
+        {edit && (
+          <Button variant="secondary" onClick={() => setResetOpen(true)}>
+            <ShieldCheck className="size-4" aria-hidden />
+            Reset password
+          </Button>
+        )}
+      </section>
+      <FormLayout sections={SECTIONS}>
+        <Section title="Profile">
+          <div className="flex flex-wrap gap-x-10 gap-y-4">
+            <ImageField
+              label="Profile picture"
+              currentUrl={doctor?.profilePicUrl}
+              value={photo}
+              onChange={setPhoto}
+            />
+            <ImageField
+              label="Signature"
+              wide
+              currentUrl={doctor?.signatureUrl}
+              value={signature}
+              onChange={setSignature}
+            />
+          </div>
+          <BilingualRow
+            en={input("name", "Name", {}, true)}
+            bn={input("nameBN", "Name (Bangla)", { lang: "bn" })}
+          />
+          <div className="grid gap-4 sm:grid-cols-2">
+            {input(
+              "mobile",
+              "Mobile",
+              { type: "tel", placeholder: "01XXXXXXXXX" },
               true,
             )}
-        </div>
-      </Section>
+            {input("email", "Email", { type: "email" })}
+            {!edit &&
+              input(
+                "password",
+                "Password",
+                { type: "password", autoComplete: "new-password" },
+                true,
+              )}
+          </div>
+        </Section>
 
-      <Section
-        title="Status"
-        description="Patients can see and book a doctor who is approved and active"
-      >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field
-            label="Approval status"
-            hint="Rejected and suspended doctors cannot sign in"
-          >
-            <Select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as DoctorStatus)}
+        <Section
+          title="Status"
+          description="Patients can see and book a doctor who is approved and active"
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label="Approval status"
+              hint="Rejected and suspended doctors cannot sign in"
             >
-              {Object.entries(DOCTOR_STATUS).map(([value, s]) => (
-                <option key={value} value={value}>
-                  {s.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <div className="flex flex-col justify-center gap-2">
-            {check("Active (can sign in)", isActive, setActive)}
-            {check("Visible in patient lists", isVisible, setVisible)}
-          </div>
-        </div>
-      </Section>
-
-      <Section title="Credentials">
-        <PickList
-          label="Specialities"
-          hint="The first one is the primary speciality"
-          cacheKey="doctor-specialities"
-          fetchOptions={specialityOptions}
-          value={specialities}
-          onChange={setSpecialities}
-        />
-        <PickList
-          label="Degrees"
-          hint="Shown in the order you add them"
-          cacheKey="doctor-degrees"
-          fetchOptions={degreeOptions}
-          value={degrees}
-          onChange={setDegrees}
-        />
-        <PickList
-          label="Hospitals"
-          cacheKey="doctor-hospitals"
-          fetchOptions={hospitalOptions}
-          value={hospitals}
-          onChange={setHospitals}
-        />
-        <div className="grid gap-4 sm:grid-cols-3">
-          {input("experience", "Experience (years)", { inputMode: "numeric" })}
-          {input("bmdcCode", "BMDC code")}
-          {input("bmdcExpiryDate", "BMDC expiry date", { type: "date" })}
-        </div>
-        <BilingualRow
-          en={input("workingAt", "Working at")}
-          bn={input("workingAtBN", "Working at (Bangla)", { lang: "bn" })}
-        />
-        <BilingualRow
-          en={
-            <Field label="Biography">
-              <Textarea rows={4} {...bind("biography")} />
+              <Select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as DoctorStatus)}
+              >
+                {Object.entries(DOCTOR_STATUS).map(([value, s]) => (
+                  <option key={value} value={value}>
+                    {s.label}
+                  </option>
+                ))}
+              </Select>
             </Field>
-          }
-          bn={
-            <Field label="Biography (Bangla)">
-              <Textarea lang="bn" rows={4} {...bind("biographyBN")} />
-            </Field>
-          }
-        />
-      </Section>
-
-      <Section title="Consultation and fees">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {input("fee", "Consultation fee (৳)", { inputMode: "numeric" })}
-          {input("followupFee", "Follow-up fee (৳)", { inputMode: "numeric" })}
-          {input(
-            "consultationDurationMinutes",
-            "Consultation duration (minutes)",
-            { inputMode: "numeric" },
-            true,
-          )}
-          {input("commission", "Commission (%)", { inputMode: "decimal" })}
-          {input("followupCommission", "Follow-up commission (%)", {
-            inputMode: "decimal",
-          })}
-          {input("defaultFollowUpDays", "Default follow-up days", {
-            inputMode: "numeric",
-          })}
-        </div>
-        <fieldset>
-          <legend className="mb-2 text-sm font-medium text-zinc-700">
-            Working days shown on the profile
-          </legend>
-          <div className="flex flex-wrap gap-x-5 gap-y-2">
-            {WEEKDAYS.map((d) => (
-              <span key={d.value}>
-                {check(d.en, workDays.includes(d.value), (on) =>
-                  setWorkDays(
-                    on
-                      ? [...workDays, d.value]
-                      : workDays.filter((v) => v !== d.value),
-                  ),
-                )}
-              </span>
-            ))}
+            <div className="flex flex-col justify-center gap-2">
+              {check("Active (can sign in)", isActive, setActive)}
+              {check("Visible in patient lists", isVisible, setVisible)}
+            </div>
           </div>
-        </fieldset>
-      </Section>
+        </Section>
 
-      <Section title="Present address">
-        <GeoFields
-          value={present}
-          onChange={setPresent}
-          saved={
-            doctor?.present && {
-              divisionId: doctor.present.division,
-              districtId: doctor.present.district,
-              areaId: doctor.present.area,
-              subAreaId: doctor.present.subArea,
+        <Section title="Credentials">
+          <PickList
+            label="Specialities"
+            hint="The first one is the primary speciality"
+            cacheKey="doctor-specialities"
+            fetchOptions={specialityOptions}
+            value={specialities}
+            onChange={setSpecialities}
+          />
+          <PickList
+            label="Degrees"
+            hint="Shown in the order you add them"
+            cacheKey="doctor-degrees"
+            fetchOptions={degreeOptions}
+            value={degrees}
+            onChange={setDegrees}
+          />
+          <PickList
+            label="Hospitals"
+            cacheKey="doctor-hospitals"
+            fetchOptions={hospitalOptions}
+            value={hospitals}
+            onChange={setHospitals}
+          />
+          <div className="grid gap-4 sm:grid-cols-3">
+            {input("experience", "Experience (years)", {
+              inputMode: "numeric",
+            })}
+            {input("bmdcCode", "BMDC code")}
+            {input("bmdcExpiryDate", "BMDC expiry date", { type: "date" })}
+          </div>
+          <BilingualRow
+            en={input("workingAt", "Working at")}
+            bn={input("workingAtBN", "Working at (Bangla)", { lang: "bn" })}
+          />
+          <BilingualRow
+            en={
+              <Field label="Biography">
+                <Textarea rows={4} {...bind("biography")} />
+              </Field>
             }
-          }
-        />
-        <Field label="Address line">
-          <Textarea {...bind("presentAddress")} />
-        </Field>
-      </Section>
+            bn={
+              <Field label="Biography (Bangla)">
+                <Textarea lang="bn" rows={4} {...bind("biographyBN")} />
+              </Field>
+            }
+          />
+        </Section>
 
-      <Section title="Permanent address">
-        {check("Same as present address", same, setSame)}
-        {!same && (
-          <>
-            <GeoFields
-              value={permanent}
-              onChange={setPermanent}
-              saved={
-                doctor?.permanent && {
-                  divisionId: doctor.permanent.division,
-                  districtId: doctor.permanent.district,
-                  areaId: doctor.permanent.area,
-                  subAreaId: doctor.permanent.subArea,
-                }
+        <Section title="Consultation and fees">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {input("fee", "Consultation fee (৳)", { inputMode: "numeric" })}
+            {input("followupFee", "Follow-up fee (৳)", {
+              inputMode: "numeric",
+            })}
+            {input(
+              "consultationDurationMinutes",
+              "Consultation duration (minutes)",
+              { inputMode: "numeric" },
+              true,
+            )}
+            {input("commission", "Commission (%)", { inputMode: "decimal" })}
+            {input("followupCommission", "Follow-up commission (%)", {
+              inputMode: "decimal",
+            })}
+            {input("defaultFollowUpDays", "Default follow-up days", {
+              inputMode: "numeric",
+            })}
+          </div>
+          <fieldset>
+            <legend className="mb-2 text-sm font-medium text-zinc-700">
+              Working days shown on the profile
+            </legend>
+            <div className="flex flex-wrap gap-x-5 gap-y-2">
+              {WEEKDAYS.map((d) => (
+                <span key={d.value}>
+                  {check(d.en, workDays.includes(d.value), (on) =>
+                    setWorkDays(
+                      on
+                        ? [...workDays, d.value]
+                        : workDays.filter((v) => v !== d.value),
+                    ),
+                  )}
+                </span>
+              ))}
+            </div>
+          </fieldset>
+        </Section>
+
+        <Section title="Present address">
+          <GeoFields
+            value={present}
+            onChange={setPresent}
+            saved={
+              doctor?.present && {
+                divisionId: doctor.present.division,
+                districtId: doctor.present.district,
+                areaId: doctor.present.area,
+                subAreaId: doctor.present.subArea,
               }
-            />
-            <Field label="Address line">
-              <Textarea {...bind("permanentAddress")} />
-            </Field>
-          </>
-        )}
-      </Section>
+            }
+          />
+          <Field label="Address line">
+            <Textarea {...bind("presentAddress")} />
+          </Field>
+        </Section>
 
-      <FormError error={save.error} />
-      <StickyActions>
-        <Link href={edit ? `/admin/doctors/${doctor.id}` : "/admin/doctors"}>
-          <Button variant="secondary">Cancel</Button>
-        </Link>
-        <Button type="submit" loading={save.isPending}>
-          {edit ? "Save changes" : "Create doctor"}
-        </Button>
-      </StickyActions>
+        <Section title="Permanent address">
+          {check("Same as present address", same, setSame)}
+          {!same && (
+            <>
+              <GeoFields
+                value={permanent}
+                onChange={setPermanent}
+                saved={
+                  doctor?.permanent && {
+                    divisionId: doctor.permanent.division,
+                    districtId: doctor.permanent.district,
+                    areaId: doctor.permanent.area,
+                    subAreaId: doctor.permanent.subArea,
+                  }
+                }
+              />
+              <Field label="Address line">
+                <Textarea {...bind("permanentAddress")} />
+              </Field>
+            </>
+          )}
+        </Section>
+
+        <FormError error={save.error} />
+        <StickyActions>
+          <Link href={edit ? `/admin/doctors/${doctor.id}` : "/admin/doctors"}>
+            <Button variant="secondary">Cancel</Button>
+          </Link>
+          <Button type="submit" loading={save.isPending}>
+            {edit ? "Save changes" : "Create doctor"}
+          </Button>
+        </StickyActions>
+      </FormLayout>
+      {doctor && (
+        <ResetPasswordModal
+          open={resetOpen}
+          onClose={() => setResetOpen(false)}
+          path={`admin/doctor/${doctor.id}/reset-password`}
+          subject={doctor.name}
+        />
+      )}
     </form>
   );
 }

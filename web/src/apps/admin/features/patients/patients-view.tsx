@@ -31,7 +31,7 @@ const columns: Column<Row>[] = [
     header: "Name",
     cell: (p) => (
       <Link href={`/admin/patients/${p.id}`}>
-        <Person name={p.name} sub={p.nameBN} />
+        <Person name={p.name} sub={p.nameBN} src={p.profilePicUrl} />
       </Link>
     ),
   },

@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { UserPlus } from "lucide-react";
+import { UserPlus, Users } from "lucide-react";
 import { Button } from "@/shared/ui/button";
-import { Card } from "@/shared/ui/card";
+import { PanelCard } from "@/shared/ui/panel-card";
+import { Person } from "@/shared/ui/avatar";
 import { DataTable, type Column } from "@/shared/ui/data-table";
 import { Pagination } from "@/shared/ui/pagination";
 import { SearchInput } from "@/shared/ui/search-input";
@@ -18,10 +19,10 @@ const columns: Column<DoctorPatientLink>[] = [
     header: "Patient",
     cell: (p) => (
       <Link
-        className="text-teal-700 hover:underline"
+        className="hover:text-teal-700"
         href={`/admin/patients/${p.patientId}`}
       >
-        {bilingual(p.name, p.nameBN)}
+        <Person name={p.name} sub={p.nameBN} src={p.profilePicUrl} />
       </Link>
     ),
   },
@@ -47,8 +48,21 @@ export function DoctorPatientsTab({ doctorId }: { doctorId: number }) {
   });
 
   return (
-    <Card>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 p-4">
+    <PanelCard
+      icon={Users}
+      title="Patients"
+      description="Patients linked to this doctor."
+      bodyClassName="p-0"
+      actions={
+        <Link href={`/admin/patients/new?doctorId=${doctorId}`}>
+          <Button>
+            <UserPlus className="size-4" aria-hidden />
+            Create patient
+          </Button>
+        </Link>
+      }
+    >
+      <div className="border-b border-zinc-100 p-4">
         <SearchInput
           value={search}
           onChange={(v) => {
@@ -57,12 +71,6 @@ export function DoctorPatientsTab({ doctorId }: { doctorId: number }) {
           }}
           placeholder="Search patients"
         />
-        <Link href={`/admin/patients/new?doctorId=${doctorId}`}>
-          <Button>
-            <UserPlus className="size-4" aria-hidden />
-            Create patient
-          </Button>
-        </Link>
       </div>
       <DataTable
         columns={columns}
@@ -77,6 +85,6 @@ export function DoctorPatientsTab({ doctorId }: { doctorId: number }) {
         }}
       />
       {data && <Pagination meta={data.meta} onPage={setPage} />}
-    </Card>
+    </PanelCard>
   );
 }

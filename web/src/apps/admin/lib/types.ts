@@ -210,6 +210,7 @@ export interface DoctorPatientLink {
   name: string;
   nameBN: string | null;
   mobile: string;
+  profilePicUrl: string | null;
   division: Ref;
   district: Ref;
   linkedAt: string;

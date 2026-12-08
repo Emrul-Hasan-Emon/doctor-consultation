@@ -4,12 +4,15 @@ import { cn } from "@/shared/lib/cn";
 
 /** A titled block of a long form, with an accent icon. */
 export function FormSection({
+  id,
   title,
   description,
   icon: Icon,
   children,
   className,
 }: {
+  /** Lets the side navigation scroll here. */
+  id?: string;
   title: string;
   description?: string;
   icon?: LucideIcon;
@@ -18,8 +21,9 @@ export function FormSection({
 }) {
   return (
     <section
+      id={id}
       className={cn(
-        "overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-card",
+        "scroll-mt-4 overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-card",
         className,
       )}
     >
@@ -48,6 +52,39 @@ export function StickyActions({ children }: { children: ReactNode }) {
   return (
     <div className="sticky bottom-4 z-10 flex flex-wrap items-center justify-end gap-2 rounded-2xl border border-zinc-200/80 bg-white/90 px-4 py-3 shadow-lift backdrop-blur">
       {children}
+    </div>
+  );
+}
+
+export const sectionId = (title: string) =>
+  title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
+/** A long form with a sticky list of its sections beside it. */
+export function FormLayout({
+  sections,
+  children,
+}: {
+  sections: { title: string; icon?: LucideIcon }[];
+  children: ReactNode;
+}) {
+  return (
+    <div className="grid gap-6 lg:grid-cols-[210px_minmax(0,1fr)] lg:items-start">
+      <nav
+        aria-label="Sections"
+        className="sticky top-4 hidden flex-col gap-0.5 rounded-2xl border border-zinc-200/80 bg-white p-2 shadow-card lg:flex"
+      >
+        {sections.map(({ title, icon: Icon }) => (
+          <a
+            key={title}
+            href={`#${sectionId(title)}`}
+            className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold text-zinc-600 transition-colors hover:bg-teal-50 hover:text-teal-700"
+          >
+            {Icon && <Icon className="size-4 text-zinc-400" aria-hidden />}
+            {title}
+          </a>
+        ))}
+      </nav>
+      <div className="flex min-w-0 flex-col gap-6">{children}</div>
     </div>
   );
 }

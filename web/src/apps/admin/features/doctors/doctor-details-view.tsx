@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Card, CardBody, CardHeader } from "@/shared/ui/card";
+import { PanelCard } from "@/shared/ui/panel-card";
 import { DescriptionList } from "@/shared/ui/description-list";
 import { Tabs, TabPanel } from "@/shared/ui/tabs";
 import { ActiveBadge } from "@/shared/ui/badge";
@@ -15,6 +15,12 @@ import {
   CalendarClock,
   Check,
   Copy,
+  FileText,
+  Image as ImageIcon,
+  ShieldCheck,
+  UserRound,
+  Wallet,
+  MapPin,
   KeyRound,
   Pencil,
   RefreshCw,
@@ -36,7 +42,6 @@ import {
 } from "@/shared/lib/format";
 import type { Doctor, DoctorAddress } from "@/apps/admin/lib/types";
 import { DoctorStatusBadge } from "./doctor-status";
-import { ResetPasswordModal } from "./reset-password-modal";
 import { DoctorPatientsTab } from "./doctor-patients-tab";
 import { DoctorStaffTab } from "./doctor-staff-tab";
 import { DoctorChambersTab } from "./doctor-chambers-tab";
@@ -160,7 +165,6 @@ export function DoctorDetailsView({ id }: { id: number }) {
   const toast = useToast();
   const qc = useQueryClient();
   const [tab, setTab] = useState("overview");
-  const [resetOpen, setResetOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const router = useRouter();
   const remove = useMutation({
@@ -287,9 +291,6 @@ export function DoctorDetailsView({ id }: { id: number }) {
         <Link href={`/admin/doctors/${id}/prescription`}>
           <Button variant="secondary">Prescription design</Button>
         </Link>
-        <Button variant="secondary" onClick={() => setResetOpen(true)}>
-          Reset password
-        </Button>
         <span className="flex-1" />
         <Button
           variant={d.isActive ? "secondary" : "primary"}
@@ -330,161 +331,156 @@ export function DoctorDetailsView({ id }: { id: number }) {
         {tab === "overview" && (
           <div className="flex flex-col gap-6">
             <div className="grid gap-6 lg:grid-cols-2">
-              <Card>
-                <CardHeader title="Profile" />
-                <CardBody>
-                  <DescriptionList
-                    items={[
-                      { label: "Name", value: d.name },
-                      { label: "Name (Bangla)", value: d.nameBN },
-                      {
-                        label: "Specialities",
-                        value: d.specialities
-                          .map((x) => bilingual(x.name, x.nameBN))
-                          .join(", "),
-                      },
-                      {
-                        label: "Degrees",
-                        value: d.degrees
-                          .map((x) => bilingual(x.name, x.nameBN))
-                          .join(", "),
-                      },
-                      {
-                        label: "Experience",
-                        value:
-                          d.experience !== null
-                            ? `${d.experience} years`
-                            : null,
-                      },
-                      {
-                        label: "Working at",
-                        value: bilingual(d.workingAt, d.workingAtBN),
-                      },
-                      {
-                        label: "Hospitals",
-                        value: d.hospitals
-                          .map((x) => bilingual(x.name, x.nameBN))
-                          .join(", "),
-                      },
-                      { label: "BMDC code", value: d.bmdcCode },
-                      {
-                        label: "BMDC expiry",
-                        value: formatDate(d.bmdcExpiryDate),
-                      },
-                    ]}
-                  />
-                </CardBody>
-              </Card>
-              <Card>
-                <CardHeader title="Fees and visits" />
-                <CardBody>
-                  <DescriptionList
-                    items={[
-                      { label: "Consultation fee", value: formatMoney(d.fee) },
-                      {
-                        label: "Follow-up fee",
-                        value: formatMoney(d.followupFee),
-                      },
-                      {
-                        label: "Commission",
-                        value:
-                          d.commission !== null ? `${d.commission}%` : null,
-                      },
-                      {
-                        label: "Follow-up commission",
-                        value: `${d.followupCommission}%`,
-                      },
-                      {
-                        label: "Consultation duration",
-                        value: `${d.consultationDurationMinutes} minutes`,
-                      },
-                      {
-                        label: "Default follow-up",
-                        value:
-                          d.defaultFollowUpDays !== null
-                            ? `${d.defaultFollowUpDays} days`
-                            : null,
-                      },
-                      {
-                        label: "Working days",
-                        value: d.workDays?.map(weekdayName).join(", "),
-                      },
-                      {
-                        label: "Visible to patients",
-                        value: d.isVisible ? "Yes" : "No",
-                      },
-                    ]}
-                  />
-                </CardBody>
-              </Card>
-              <Card>
-                <CardHeader title="Contact and addresses" />
-                <CardBody>
-                  <DescriptionList
-                    items={[
-                      { label: "Mobile", value: d.mobile },
-                      { label: "Email", value: d.email },
-                      {
-                        label: "Present address",
-                        value: addressText(d.present),
-                      },
-                      {
-                        label: "Permanent address",
-                        value: addressText(d.permanent),
-                      },
-                    ]}
-                  />
-                </CardBody>
-              </Card>
-              <Card>
-                <CardHeader title="Account" />
-                <CardBody>
-                  <DescriptionList
-                    items={[
-                      {
-                        label: "Sign in",
-                        value: <ActiveBadge active={d.accountActive} />,
-                      },
-                      { label: "Created", value: formatDate(d.createdAt) },
-                    ]}
-                  />
-                </CardBody>
-              </Card>
+              <PanelCard icon={UserRound} title="Profile" bodyClassName="p-5">
+                <DescriptionList
+                  items={[
+                    { label: "Name", value: d.name },
+                    { label: "Name (Bangla)", value: d.nameBN },
+                    {
+                      label: "Specialities",
+                      value: d.specialities
+                        .map((x) => bilingual(x.name, x.nameBN))
+                        .join(", "),
+                    },
+                    {
+                      label: "Degrees",
+                      value: d.degrees
+                        .map((x) => bilingual(x.name, x.nameBN))
+                        .join(", "),
+                    },
+                    {
+                      label: "Experience",
+                      value:
+                        d.experience !== null ? `${d.experience} years` : null,
+                    },
+                    {
+                      label: "Working at",
+                      value: bilingual(d.workingAt, d.workingAtBN),
+                    },
+                    {
+                      label: "Hospitals",
+                      value: d.hospitals
+                        .map((x) => bilingual(x.name, x.nameBN))
+                        .join(", "),
+                    },
+                    { label: "BMDC code", value: d.bmdcCode },
+                    {
+                      label: "BMDC expiry",
+                      value: formatDate(d.bmdcExpiryDate),
+                    },
+                  ]}
+                />
+              </PanelCard>
+              <PanelCard
+                icon={Wallet}
+                title="Fees and visits"
+                bodyClassName="p-5"
+              >
+                <DescriptionList
+                  items={[
+                    { label: "Consultation fee", value: formatMoney(d.fee) },
+                    {
+                      label: "Follow-up fee",
+                      value: formatMoney(d.followupFee),
+                    },
+                    {
+                      label: "Commission",
+                      value: d.commission !== null ? `${d.commission}%` : null,
+                    },
+                    {
+                      label: "Follow-up commission",
+                      value: `${d.followupCommission}%`,
+                    },
+                    {
+                      label: "Consultation duration",
+                      value: `${d.consultationDurationMinutes} minutes`,
+                    },
+                    {
+                      label: "Default follow-up",
+                      value:
+                        d.defaultFollowUpDays !== null
+                          ? `${d.defaultFollowUpDays} days`
+                          : null,
+                    },
+                    {
+                      label: "Working days",
+                      value: d.workDays?.map(weekdayName).join(", "),
+                    },
+                    {
+                      label: "Visible to patients",
+                      value: d.isVisible ? "Yes" : "No",
+                    },
+                  ]}
+                />
+              </PanelCard>
+              <PanelCard
+                icon={MapPin}
+                title="Contact and addresses"
+                bodyClassName="p-5"
+              >
+                <DescriptionList
+                  items={[
+                    { label: "Mobile", value: d.mobile },
+                    { label: "Email", value: d.email },
+                    {
+                      label: "Present address",
+                      value: addressText(d.present),
+                    },
+                    {
+                      label: "Permanent address",
+                      value: addressText(d.permanent),
+                    },
+                  ]}
+                />
+              </PanelCard>
+              <PanelCard icon={ShieldCheck} title="Account" bodyClassName="p-5">
+                <DescriptionList
+                  items={[
+                    {
+                      label: "Sign in",
+                      value: <ActiveBadge active={d.accountActive} />,
+                    },
+                    { label: "Created", value: formatDate(d.createdAt) },
+                  ]}
+                />
+              </PanelCard>
             </div>
             {(d.profilePicUrl || d.signatureUrl) && (
-              <Card>
-                <CardHeader title="Images" />
-                <CardBody className="flex flex-wrap items-end gap-8">
-                  {d.profilePicUrl && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={d.profilePicUrl}
-                      alt="Profile"
-                      className="size-32 rounded-xl border border-zinc-200 object-cover"
-                    />
-                  )}
-                  {d.signatureUrl && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={d.signatureUrl}
-                      alt="Signature"
-                      className="h-20 rounded-lg border border-zinc-200 bg-white object-contain p-2"
-                    />
-                  )}
-                </CardBody>
-              </Card>
+              <PanelCard
+                icon={ImageIcon}
+                title="Images"
+                bodyClassName="p-5 flex flex-wrap items-end gap-8"
+              >
+                {d.profilePicUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={d.profilePicUrl}
+                    alt="Profile"
+                    className="size-32 rounded-xl border border-zinc-200 object-cover"
+                  />
+                )}
+                {d.signatureUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={d.signatureUrl}
+                    alt="Signature"
+                    className="h-20 rounded-lg border border-zinc-200 bg-white object-contain p-2"
+                  />
+                )}
+              </PanelCard>
             )}
-            <Card>
-              <CardHeader title="Biography" />
-              <CardBody className="grid gap-6 text-sm text-zinc-800 md:grid-cols-2">
-                <p className="whitespace-pre-line">
-                  {d.biography || <span className="text-zinc-400">-</span>}
-                </p>
-                <p lang="bn" className="whitespace-pre-line">
-                  {d.biographyBN || <span className="text-zinc-400">-</span>}
-                </p>
-              </CardBody>
-            </Card>
+            <PanelCard
+              icon={FileText}
+              title="Biography"
+              bodyClassName="p-5 grid gap-6 text-sm text-zinc-800 md:grid-cols-2"
+            >
+              <p className="whitespace-pre-line">
+                {d.biography || <span className="text-zinc-400">-</span>}
+              </p>
+              <p lang="bn" className="whitespace-pre-line">
+                {d.biographyBN || <span className="text-zinc-400">-</span>}
+              </p>
+            </PanelCard>
           </div>
         )}
         {tab === "patients" && <DoctorPatientsTab doctorId={id} />}
@@ -496,12 +492,6 @@ export function DoctorDetailsView({ id }: { id: number }) {
         {tab === "schedule" && <DoctorScheduleTab doctorId={id} />}
       </TabPanel>
 
-      <ResetPasswordModal
-        open={resetOpen}
-        onClose={() => setResetOpen(false)}
-        path={`admin/doctor/${id}/reset-password`}
-        subject={d.name}
-      />
       <ConfirmDialog
         open={toggleOpen}
         title={d.isActive ? "Deactivate doctor" : "Activate doctor"}
