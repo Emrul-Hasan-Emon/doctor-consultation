@@ -7,7 +7,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { Button } from "@/shared/ui/button";
-import { Card, CardBody } from "@/shared/ui/card";
+import { MapPin, UserRound } from "lucide-react";
+import { FormSection, StickyActions } from "@/shared/forms/form-section";
 import { Field } from "@/shared/ui/field";
 import { Input, Select, Textarea } from "@/shared/ui/input";
 import { PageHeader } from "@/shared/ui/page-header";
@@ -114,99 +115,101 @@ export function PatientFormView() {
         description="They are linked to you. Only an administrator can change their details later."
         back={{ href: "/doctor/patients", label: "Patients" }}
       />
-      <Card>
-        <CardBody>
-          <form
-            noValidate
-            className="space-y-4"
-            onSubmit={handleSubmit((v) => save.mutate(v))}
-          >
-            <BilingualRow
-              en={
-                <Field label="Name" required error={errors.name?.message}>
-                  <Input {...register("name")} invalid={!!errors.name} />
-                </Field>
-              }
-              bn={
-                <Field label="Name (Bangla)" error={errors.nameBN?.message}>
-                  <Input {...register("nameBN")} />
-                </Field>
-              }
+      <form
+        noValidate
+        className="flex flex-col gap-6"
+        onSubmit={handleSubmit((v) => save.mutate(v))}
+      >
+        <FormSection
+          title="Patient"
+          description="Who they are and how to reach them."
+          icon={UserRound}
+        >
+          <BilingualRow
+            en={
+              <Field label="Name" required error={errors.name?.message}>
+                <Input {...register("name")} invalid={!!errors.name} />
+              </Field>
+            }
+            bn={
+              <Field label="Name (Bangla)" error={errors.nameBN?.message}>
+                <Input {...register("nameBN")} />
+              </Field>
+            }
+          />
+          <div className="grid gap-4 md:grid-cols-2">
+            <ImageField
+              label="Profile picture (optional)"
+              currentUrl={null}
+              value={photo}
+              onChange={setPhoto}
             />
-            <div className="grid gap-4 md:grid-cols-3">
-              <ImageField
-                label="Profile picture (optional)"
-                currentUrl={null}
-                value={photo}
-                onChange={setPhoto}
+            <Field label="Mobile" required error={errors.mobile?.message}>
+              <Input
+                {...register("mobile")}
+                inputMode="tel"
+                invalid={!!errors.mobile}
               />
-              <Field label="Mobile" required error={errors.mobile?.message}>
-                <Input
-                  {...register("mobile")}
-                  inputMode="tel"
-                  invalid={!!errors.mobile}
-                />
-              </Field>
-              <Field
-                label="Division"
-                required
-                error={errors.divisionId?.message}
+            </Field>
+          </div>
+        </FormSection>
+        <FormSection
+          title="Location"
+          description="Where they live."
+          icon={MapPin}
+        >
+          <div className="grid gap-4 md:grid-cols-2">
+            <Field label="Division" required error={errors.divisionId?.message}>
+              <Select
+                {...register("divisionId", {
+                  onChange: () => setValue("districtId", ""),
+                })}
+                invalid={!!errors.divisionId}
               >
-                <Select
-                  {...register("divisionId", {
-                    onChange: () => setValue("districtId", ""),
-                  })}
-                  invalid={!!errors.divisionId}
-                >
-                  <option value="">Select division</option>
-                  {divisions.data?.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field
-                label="District"
-                required
-                error={errors.districtId?.message}
+                <option value="">Select division</option>
+                {divisions.data?.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="District" required error={errors.districtId?.message}>
+              <Select
+                {...register("districtId")}
+                disabled={!divisionId}
+                invalid={!!errors.districtId}
               >
-                <Select
-                  {...register("districtId")}
-                  disabled={!divisionId}
-                  invalid={!!errors.districtId}
-                >
-                  <option value="">Select district</option>
-                  {districts.data?.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name}
-                    </option>
-                  ))}
-                </Select>
+                <option value="">Select district</option>
+                {districts.data?.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+          <BilingualRow
+            en={
+              <Field label="Address">
+                <Textarea {...register("address")} />
               </Field>
-            </div>
-            <BilingualRow
-              en={
-                <Field label="Address">
-                  <Textarea {...register("address")} />
-                </Field>
-              }
-              bn={
-                <Field label="Address (Bangla)">
-                  <Textarea {...register("addressBN")} />
-                </Field>
-              }
-            />
-            <FormError error={divisions.error ?? districts.error} />
-            <FormError error={save.error} />
-            <div className="flex justify-end">
-              <Button type="submit" loading={save.isPending}>
-                Add patient
-              </Button>
-            </div>
-          </form>
-        </CardBody>
-      </Card>
+            }
+            bn={
+              <Field label="Address (Bangla)">
+                <Textarea {...register("addressBN")} />
+              </Field>
+            }
+          />
+        </FormSection>
+        <FormError error={divisions.error ?? districts.error} />
+        <FormError error={save.error} />
+        <StickyActions>
+          <Button type="submit" loading={save.isPending}>
+            Add patient
+          </Button>
+        </StickyActions>
+      </form>
     </>
   );
 }

@@ -3,15 +3,25 @@
 import Link from "next/link";
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { CalendarPlus } from "lucide-react";
+import {
+  CalendarPlus,
+  ClipboardList,
+  MapPin,
+  Phone,
+  UserCheck,
+  UserRound,
+} from "lucide-react";
 import { Button } from "@/shared/ui/button";
-import { Card, CardBody, CardHeader } from "@/shared/ui/card";
+import { Avatar } from "@/shared/ui/avatar";
+import { DetailHero } from "@/shared/ui/detail-hero";
+import { PageHeader } from "@/shared/ui/page-header";
+import { PanelCard } from "@/shared/ui/panel-card";
 import { DescriptionList } from "@/shared/ui/description-list";
 import { ErrorState } from "@/shared/ui/empty-state";
-import { PageHeader } from "@/shared/ui/page-header";
 import { Pagination } from "@/shared/ui/pagination";
 import { Spinner } from "@/shared/ui/spinner";
-import { bilingual } from "@/shared/lib/format";
+import { ActiveBadge } from "@/shared/ui/badge";
+import { bilingual, formatDate } from "@/shared/lib/format";
 import type { Paginated } from "@/shared/lib/types";
 import { api, errorMessage } from "@/apps/doctor/lib/api";
 import { AppointmentTable } from "@/apps/doctor/features/appointments/appointment-table";
@@ -49,10 +59,36 @@ export function PatientDetailView({ id }: { id: number }) {
 
   return (
     <>
-      <PageHeader
-        title={bilingual(p.name, p.nameBN)}
-        description={p.mobile}
+      <DetailHero
         back={back}
+        avatar={
+          <Avatar
+            name={p.name}
+            src={p.profilePicUrl}
+            className="size-20 rounded-2xl text-2xl ring-4 ring-white/15"
+          />
+        }
+        title={bilingual(p.name, p.nameBN)}
+        badges={<ActiveBadge active={p.isActive} />}
+        lines={[p.mobile, bilingual(p.district.name, p.district.nameBN)]}
+        stats={[
+          { icon: Phone, label: "Mobile", value: p.mobile },
+          {
+            icon: MapPin,
+            label: "District",
+            value: bilingual(p.district.name, p.district.nameBN),
+          },
+          {
+            icon: ClipboardList,
+            label: "Appointments with you",
+            value: visits.data?.meta.total,
+          },
+          {
+            icon: UserCheck,
+            label: "On your list since",
+            value: formatDate(p.linkedAt.slice(0, 10)),
+          },
+        ]}
         actions={
           p.isActive && (
             <Link href={`/doctor/appointments/new?patientId=${p.id}`}>
@@ -65,9 +101,8 @@ export function PatientDetailView({ id }: { id: number }) {
         }
       />
       <div className="space-y-6">
-        <Card>
-          <CardHeader title="Details" />
-          <CardBody>
+        <PanelCard icon={UserRound} title="Details" bodyClassName="p-5">
+          <>
             <DescriptionList
               items={[
                 { label: "Mobile", value: p.mobile },
@@ -83,10 +118,13 @@ export function PatientDetailView({ id }: { id: number }) {
                 { label: "Status", value: p.isActive ? "Active" : "Inactive" },
               ]}
             />
-          </CardBody>
-        </Card>
-        <Card className="overflow-hidden">
-          <CardHeader title="Appointments with you" />
+          </>
+        </PanelCard>
+        <PanelCard
+          icon={ClipboardList}
+          title="Appointments with you"
+          bodyClassName="p-0"
+        >
           <AppointmentTable
             hidePatient
             rows={visits.data?.items}
@@ -98,7 +136,7 @@ export function PatientDetailView({ id }: { id: number }) {
           {visits.data && (
             <Pagination meta={visits.data.meta} onPage={setPage} />
           )}
-        </Card>
+        </PanelCard>
       </div>
     </>
   );

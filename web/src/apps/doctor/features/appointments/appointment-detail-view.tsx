@@ -3,11 +3,22 @@
 import Link from "next/link";
 import { VISIT_LABEL } from "@/shared/appointments/visit";
 import { useState } from "react";
-import { FileText } from "lucide-react";
+import {
+  Banknote,
+  Building2,
+  FileText,
+  History,
+  Hash,
+  Stethoscope,
+  Video,
+  ClipboardList,
+} from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RescheduleModal } from "@/shared/appointments/reschedule-modal";
 import { Button } from "@/shared/ui/button";
-import { Card, CardBody, CardHeader } from "@/shared/ui/card";
+import { Avatar } from "@/shared/ui/avatar";
+import { DetailHero } from "@/shared/ui/detail-hero";
+import { PanelCard } from "@/shared/ui/panel-card";
 import { DescriptionList } from "@/shared/ui/description-list";
 import { ErrorState } from "@/shared/ui/empty-state";
 import { Field } from "@/shared/ui/field";
@@ -194,10 +205,38 @@ export function AppointmentDetailView({ id }: { id: number }) {
 
   return (
     <>
-      <PageHeader
-        title={bilingual(data.patient.name, data.patient.nameBN)}
-        description={`${formatDate(data.appointmentDate)}, ${formatTime(data.slotStartTime)}`}
+      <DetailHero
         back={back}
+        avatar={
+          <Avatar
+            name={data.patient.name}
+            className="size-20 rounded-2xl text-2xl ring-4 ring-white/15"
+          />
+        }
+        title={bilingual(data.patient.name, data.patient.nameBN)}
+        badges={<StatusBadge status={data.status} />}
+        lines={[
+          `${formatDate(data.appointmentDate)}, ${formatTime(data.slotStartTime)}`,
+          `${chamberLabel(data.chamber)} · ${data.patient.mobile}`,
+        ]}
+        stats={[
+          {
+            icon: Hash,
+            label: data.reportSerial ? "Report serial" : "Serial",
+            value: data.slotNumber,
+          },
+          { icon: Banknote, label: "Fee", value: formatMoney(data.fee) },
+          {
+            icon: Stethoscope,
+            label: "Visit type",
+            value: VISIT_LABEL[data.visitKind],
+          },
+          {
+            icon: online ? Video : Building2,
+            label: "Where",
+            value: online ? "Online" : "Chamber",
+          },
+        ]}
         actions={
           <>
             {written && (
@@ -270,12 +309,13 @@ export function AppointmentDetailView({ id }: { id: number }) {
       />
 
       <div className="space-y-6">
-        <Card>
-          <CardHeader
-            title="Visit"
-            actions={<StatusBadge status={data.status} />}
-          />
-          <CardBody>
+        <PanelCard
+          icon={ClipboardList}
+          title="Visit"
+          actions={<StatusBadge status={data.status} />}
+          bodyClassName="p-5"
+        >
+          <>
             <DescriptionList
               items={[
                 {
@@ -326,11 +366,10 @@ export function AppointmentDetailView({ id }: { id: number }) {
                   : []),
               ]}
             />
-          </CardBody>
-        </Card>
+          </>
+        </PanelCard>
 
-        <Card>
-          <CardHeader title="History" />
+        <PanelCard icon={History} title="History" bodyClassName="p-0">
           <ul className="divide-y divide-zinc-100">
             {data.statusLog.map((l) => (
               <li key={l.createdAt} className="px-6 py-3 text-sm">
@@ -348,7 +387,7 @@ export function AppointmentDetailView({ id }: { id: number }) {
               </li>
             ))}
           </ul>
-        </Card>
+        </PanelCard>
       </div>
 
       <AppointmentActivity
