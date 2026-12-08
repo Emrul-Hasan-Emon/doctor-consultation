@@ -4,13 +4,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Building2,
+  CalendarClock,
+  CalendarDays,
+  CalendarPlus,
   CircleCheck,
   Clock,
+  UserPlus,
   Users,
   type LucideIcon,
 } from "lucide-react";
 import { Person } from "@/shared/ui/avatar";
-import { Card, CardHeader } from "@/shared/ui/card";
+import { PanelCard } from "@/shared/ui/panel-card";
 import { DataTable, type Column } from "@/shared/ui/data-table";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { StatusBadge } from "@/shared/ui/status-badge";
@@ -38,11 +42,15 @@ function Stat({
   return (
     <Link
       href={href}
-      className="rounded-xl border border-zinc-200/80 bg-white p-5 shadow-card transition-all hover:-translate-y-0.5 hover:shadow-lift"
+      className="group relative overflow-hidden rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-card transition-all hover:-translate-y-0.5 hover:shadow-lift"
     >
       <span
+        aria-hidden
+        className="absolute inset-x-0 top-0 h-1 bg-linear-to-r from-teal-500 to-teal-300 opacity-0 transition-opacity group-hover:opacity-100"
+      />
+      <span
         className={cn(
-          "flex size-11 items-center justify-center rounded-lg",
+          "flex size-11 items-center justify-center rounded-xl",
           tint,
         )}
       >
@@ -115,7 +123,21 @@ export function DashboardView() {
                   "Here is your day."}
             </p>
           </div>
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
+            <Link
+              href="/doctor/appointments/new"
+              className="flex min-w-32 items-center gap-2.5 rounded-lg border border-white/10 bg-white/10 px-4 py-3 text-sm font-semibold hover:bg-white/15"
+            >
+              <CalendarPlus className="size-5 text-teal-300" aria-hidden />
+              Book appointment
+            </Link>
+            <Link
+              href="/doctor/patients/new"
+              className="flex min-w-32 items-center gap-2.5 rounded-lg border border-white/10 bg-white/10 px-4 py-3 text-sm font-semibold hover:bg-white/15"
+            >
+              <UserPlus className="size-5 text-teal-300" aria-hidden />
+              Add patient
+            </Link>
             {[
               { label: "Today", value: data?.today.total },
               { label: "Next 7 days", value: data?.next7Days },
@@ -132,6 +154,24 @@ export function DashboardView() {
             ))}
           </div>
         </div>
+        {data && data.today.total > 0 && (
+          <div className="relative mt-6">
+            <div className="mb-1.5 flex justify-between text-xs font-semibold text-white/65">
+              <span>Today&apos;s progress</span>
+              <span>
+                {data.today.completed} of {data.today.total} seen
+              </span>
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-white/10">
+              <div
+                className="h-full rounded-full bg-linear-to-r from-teal-400 to-teal-200"
+                style={{
+                  width: `${Math.round((data.today.completed / data.today.total) * 100)}%`,
+                }}
+              />
+            </div>
+          </div>
+        )}
       </section>
 
       {profile?.status === "PENDING" && (
@@ -179,11 +219,12 @@ export function DashboardView() {
       </div>
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <Card className="overflow-hidden">
-          <CardHeader
-            title="Today's appointments"
-            description="In the order of their time"
-          />
+        <PanelCard
+          icon={CalendarDays}
+          title="Today's appointments"
+          description="In the order of their time"
+          bodyClassName="p-0"
+        >
           <DataTable
             columns={columns}
             rows={data?.appointments}
@@ -194,26 +235,21 @@ export function DashboardView() {
             empty={{ title: "No appointments today" }}
             onRowClick={(a) => router.push(`/doctor/appointments/${a.id}`)}
           />
-        </Card>
+        </PanelCard>
 
-        <Card>
-          <CardHeader title="Coming up" />
+        <PanelCard icon={CalendarClock} title="Coming up" bodyClassName="p-0">
           {data && data.upcoming.length === 0 ? (
             <EmptyState title="Nothing booked ahead" />
           ) : (
             <ul className="divide-y divide-zinc-100">
               {data?.upcoming.map((a) => (
-                <li key={a.id} className="px-5 py-3">
-                  <Link
-                    href={`/doctor/appointments/${a.id}`}
-                    className="font-semibold text-zinc-900 hover:text-teal-700"
-                  >
-                    {a.patient.name}
+                <li key={a.id} className="px-5 py-3 hover:bg-teal-50/40">
+                  <Link href={`/doctor/appointments/${a.id}`} className="block">
+                    <Person
+                      name={a.patient.name}
+                      sub={`${formatDate(a.appointmentDate)}, ${formatTime(a.slotStartTime)}`}
+                    />
                   </Link>
-                  <p className="text-xs text-zinc-500">
-                    {formatDate(a.appointmentDate)},{" "}
-                    {formatTime(a.slotStartTime)}
-                  </p>
                   <div className="mt-1 text-xs text-zinc-600">
                     <Place chamber={a.chamber} />
                   </div>
@@ -221,7 +257,7 @@ export function DashboardView() {
               ))}
             </ul>
           )}
-        </Card>
+        </PanelCard>
       </div>
     </div>
   );

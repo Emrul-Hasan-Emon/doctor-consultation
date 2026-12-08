@@ -3,9 +3,17 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, Eye } from "lucide-react";
+import {
+  CircleCheck,
+  Eye,
+  FileText,
+  Stethoscope,
+  UserRound,
+} from "lucide-react";
 import { Button } from "@/shared/ui/button";
-import { Card, CardBody, CardHeader } from "@/shared/ui/card";
+import { Avatar } from "@/shared/ui/avatar";
+import { DetailHero } from "@/shared/ui/detail-hero";
+import { PanelCard } from "@/shared/ui/panel-card";
 import { ErrorState } from "@/shared/ui/empty-state";
 import { Field } from "@/shared/ui/field";
 import { Input, Select, Textarea } from "@/shared/ui/input";
@@ -60,9 +68,13 @@ function PatientCard({
   onChange: (details: PatientDetails) => void;
 }) {
   return (
-    <Card>
-      <CardHeader title={details.fullName} description={details.mobile} />
-      <CardBody className="grid gap-3 sm:grid-cols-4">
+    <PanelCard
+      icon={UserRound}
+      title="Patient details"
+      description="Printed on the prescription."
+      bodyClassName="grid gap-3 p-5 sm:grid-cols-4"
+    >
+      <>
         <Field label="Gender">
           <Select
             value={details.gender ?? ""}
@@ -100,8 +112,8 @@ function PatientCard({
             />
           </Field>
         ))}
-      </CardBody>
-    </Card>
+      </>
+    </PanelCard>
   );
 }
 
@@ -179,28 +191,39 @@ function Editor({
 
   return (
     <>
-      <PageHeader
-        title="Prescription"
-        description={`${formatDate(a.appointmentDate)}, ${formatTime(a.slotStartTime)}`}
+      <DetailHero
         back={{ href: `/doctor/appointments/${a.id}`, label: "Appointment" }}
+        avatar={
+          <Avatar
+            name={draft.patientDetails.fullName}
+            className="size-16 rounded-2xl text-xl ring-4 ring-white/15"
+          />
+        }
+        title={draft.patientDetails.fullName}
+        badges={
+          <span
+            role="status"
+            className={
+              state === "error"
+                ? "rounded-full bg-red-500/20 px-2.5 py-0.5 text-xs font-semibold text-red-200"
+                : "rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-semibold text-teal-100"
+            }
+          >
+            {SAVE_LABEL[state]}
+          </span>
+        }
+        lines={[
+          "Prescription",
+          `${formatDate(a.appointmentDate)}, ${formatTime(a.slotStartTime)} · ${draft.patientDetails.mobile}`,
+        ]}
         actions={
           <>
-            <span
-              role="status"
-              className={
-                state === "error"
-                  ? "text-[13px] font-semibold text-red-600"
-                  : "text-[13px] text-zinc-500"
-              }
-            >
-              {SAVE_LABEL[state]}
-            </span>
             <Button variant="secondary" onClick={() => setPreview(true)}>
               <Eye className="size-4" aria-hidden />
               Preview
             </Button>
             {isStaff ? (
-              <span className="text-[13px] text-zinc-500">
+              <span className="text-[13px] text-white/60">
                 The doctor completes it
               </span>
             ) : (
@@ -221,6 +244,16 @@ function Editor({
             )}
           </>
         }
+        stats={[
+          {
+            icon: Stethoscope,
+            label: "Diagnosis and tests",
+            value: draft.items.filter(
+              (i) => i.kind !== "CHIEF_COMPLAINT" && i.kind !== "ADVICE",
+            ).length,
+          },
+          { icon: FileText, label: "Medicines", value: draft.medicines.length },
+        ]}
       />
 
       {future && (
@@ -283,9 +316,12 @@ function Editor({
               {tab === "advice" && (
                 <>
                   {items("ADVICE", "Advice", "e.g. Drink plenty of water")}
-                  <Card>
-                    <CardHeader title="Follow-up" />
-                    <CardBody className="grid gap-3 sm:grid-cols-[180px_1fr]">
+                  <PanelCard
+                    icon={CircleCheck}
+                    title="Follow-up"
+                    bodyClassName="grid gap-3 p-5 sm:grid-cols-[180px_1fr]"
+                  >
+                    <>
                       <Field label="After (days)">
                         <Input
                           type="number"
@@ -314,8 +350,8 @@ function Editor({
                           }
                         />
                       </Field>
-                    </CardBody>
-                  </Card>
+                    </>
+                  </PanelCard>
                 </>
               )}
             </div>
