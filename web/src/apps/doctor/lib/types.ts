@@ -2,6 +2,11 @@
 import type { AppointmentStatus, ChamberType, Ref } from "@/shared/lib/types";
 import type { ListCounts } from "@/shared/appointments/visit";
 import type { VisitKind } from "@/shared/chamber/fee-rules";
+import type {
+  DocumentType,
+  StaffAddress,
+  StaffDocument,
+} from "@/shared/staff/staff-extras";
 
 export interface PortalUser {
   type: "DOCTOR" | "DOCTOR_STAFF";
@@ -18,10 +23,18 @@ export interface StaffMember {
   mobile: string;
   email: string | null;
   isActive: boolean;
+  profilePicUrl: string | null;
+  signatureUrl: string | null;
+  present: StaffAddress;
+  permanent: StaffAddress;
+  media: StaffDocument[];
+  missingDocuments: DocumentType[];
 }
 
 export interface DoctorProfile {
   id: number;
+  /** What a patient types in the app to ask to join you. */
+  accessKey: string | null;
   name: string;
   nameBN: string | null;
   mobile: string;
@@ -97,6 +110,7 @@ export interface DoctorPatient {
   district: Ref;
   address: string | null;
   addressBN: string | null;
+  profilePicUrl: string | null;
   isActive: boolean;
   linkedAt: string;
 }

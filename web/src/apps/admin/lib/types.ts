@@ -3,6 +3,11 @@ import type { FeeRule } from "@/shared/chamber/fee-rules";
 import type { AppointmentStatus, ChamberType, Ref } from "@/shared/lib/types";
 import type { ListCounts } from "@/shared/appointments/visit";
 import type { VisitKind } from "@/shared/chamber/fee-rules";
+import type {
+  DocumentType,
+  StaffAddress,
+  StaffDocument,
+} from "@/shared/staff/staff-extras";
 
 export type {
   Chamber,
@@ -181,6 +186,8 @@ export interface DoctorListItem {
 
 /** One doctor, with everything. */
 export interface Doctor extends DoctorListItem {
+  /** What a patient types in the app to ask to join this doctor. */
+  accessKey: string | null;
   signaturePath: string | null;
   signatureUrl: string | null;
   workingAtBN: string | null;
@@ -219,6 +226,12 @@ export interface DoctorStaff {
   email: string | null;
   isActive: boolean;
   createdAt: string;
+  profilePicUrl: string | null;
+  signatureUrl: string | null;
+  present: StaffAddress;
+  permanent: StaffAddress;
+  media: StaffDocument[];
+  missingDocuments: DocumentType[];
 }
 
 export interface Patient {
@@ -233,6 +246,7 @@ export interface Patient {
   district: Ref;
   address: string | null;
   addressBN: string | null;
+  profilePicUrl: string | null;
   isActive: boolean;
   createdByType: ActorType;
   doctors: { doctorId: number; name: string; nameBN: string | null }[];

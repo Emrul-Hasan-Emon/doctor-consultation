@@ -17,13 +17,15 @@ import {
   Stethoscope,
   Tags,
   UserCog,
+  UserPlus,
   Users,
 } from "lucide-react";
-import { PortalShell } from "@/shared/layout/portal-shell";
+import { PortalShell, type NavGroup } from "@/shared/layout/portal-shell";
+import { usePendingCount } from "@/shared/patients/join-requests";
 import { api } from "@/apps/admin/lib/api";
 import type { AdminMe } from "@/apps/admin/lib/types";
 
-const NAV = [
+const nav = (waiting: number | undefined): NavGroup[] => [
   {
     group: "Overview",
     items: [
@@ -43,6 +45,12 @@ const NAV = [
       { label: "Doctors", href: "/admin/doctors", icon: Stethoscope },
       { label: "Doctor staff", href: "/admin/staff", icon: UserCog },
       { label: "Patients", href: "/admin/patients", icon: Users },
+      {
+        label: "Join requests",
+        href: "/admin/patient-requests",
+        icon: UserPlus,
+        badge: waiting,
+      },
     ],
   },
   {
@@ -64,11 +72,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
     queryFn: () => api<AdminMe>("auth/admin/me"),
   });
 
+  const waiting = usePendingCount(api, "admin/patient-request");
+
   return (
     <PortalShell
       home="/admin"
       title="Admin portal"
-      nav={NAV}
+      nav={nav(waiting)}
       user={{ name: me?.name ?? "Admin", detail: me?.mobile }}
       logoutEndpoint="/admin/api/auth/logout"
       action={

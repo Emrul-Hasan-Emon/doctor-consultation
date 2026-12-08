@@ -19,8 +19,9 @@ import {
   saveImage,
   type ImageChange,
 } from "@/apps/admin/components/image-field";
+import { Home, MapPin, UserRound, type LucideIcon } from "lucide-react";
+import { FormSection, StickyActions } from "@/shared/forms/form-section";
 import { Button } from "@/shared/ui/button";
-import { Card, CardBody, CardHeader } from "@/shared/ui/card";
 import { ErrorState } from "@/shared/ui/empty-state";
 import { Field } from "@/shared/ui/field";
 import { Input, Select, Textarea } from "@/shared/ui/input";
@@ -121,6 +122,12 @@ function validate(t: ReturnType<typeof textDefaults>, edit: boolean): Errors {
   return e;
 }
 
+const ICONS: Record<string, LucideIcon> = {
+  Profile: UserRound,
+  "Present address": MapPin,
+  "Permanent address": Home,
+};
+
 function Section({
   title,
   description,
@@ -131,10 +138,9 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <Card>
-      <CardHeader title={title} description={description} />
-      <CardBody className="flex flex-col gap-4">{children}</CardBody>
-    </Card>
+    <FormSection title={title} description={description} icon={ICONS[title]}>
+      {children}
+    </FormSection>
   );
 }
 
@@ -510,14 +516,14 @@ export function DoctorForm({ doctor }: { doctor?: Doctor }) {
       </Section>
 
       <FormError error={save.error} />
-      <div className="flex justify-end gap-2">
+      <StickyActions>
         <Link href={edit ? `/admin/doctors/${doctor.id}` : "/admin/doctors"}>
           <Button variant="secondary">Cancel</Button>
         </Link>
         <Button type="submit" loading={save.isPending}>
           {edit ? "Save changes" : "Create doctor"}
         </Button>
-      </div>
+      </StickyActions>
     </form>
   );
 }

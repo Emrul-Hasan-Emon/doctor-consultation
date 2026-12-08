@@ -9,19 +9,29 @@ import {
   LayoutDashboard,
   Pill,
   UserCog,
+  UserPlus,
   UserRound,
   Users,
 } from "lucide-react";
 import { PortalShell, type NavGroup } from "@/shared/layout/portal-shell";
+import { api } from "@/apps/doctor/lib/api";
+import { usePendingCount } from "@/shared/patients/join-requests";
 import { useProfile, useSession, useSummary } from "@/apps/doctor/lib/queries";
 
-const nav = (waiting: number | undefined, isDoctor: boolean): NavGroup[] => [
-  ...base(waiting),
+const nav = (
+  waiting: number | undefined,
+  requests: number | undefined,
+  isDoctor: boolean,
+): NavGroup[] => [
+  ...base(waiting, requests),
   // Staff and the profile are the doctor's own, so they show once that is known.
   ...(isDoctor ? [ACCOUNT] : []),
 ];
 
-const base = (waiting: number | undefined): NavGroup[] => [
+const base = (
+  waiting: number | undefined,
+  requests: number | undefined,
+): NavGroup[] => [
   {
     group: "Overview",
     items: [
@@ -40,6 +50,12 @@ const base = (waiting: number | undefined): NavGroup[] => [
     group: "Practice",
     items: [
       { label: "Patients", href: "/doctor/patients", icon: Users },
+      {
+        label: "Join requests",
+        href: "/doctor/patient-requests",
+        icon: UserPlus,
+        badge: requests,
+      },
       { label: "Chambers", href: "/doctor/chambers", icon: Building2 },
       { label: "Medicines", href: "/doctor/medicines", icon: Pill },
     ],
@@ -59,6 +75,7 @@ export function DoctorShell({ children }: { children: ReactNode }) {
   const { data: summary } = useSummary();
   const { data: session } = useSession();
   const isStaff = session?.type === "DOCTOR_STAFF";
+  const requests = usePendingCount(api, "doctor/patient-request");
 
   return (
     <PortalShell
@@ -70,6 +87,7 @@ export function DoctorShell({ children }: { children: ReactNode }) {
           summary.today.confirmed +
             summary.today.inProgress +
             summary.today.onHold,
+        requests,
         session?.type === "DOCTOR",
       )}
       user={
