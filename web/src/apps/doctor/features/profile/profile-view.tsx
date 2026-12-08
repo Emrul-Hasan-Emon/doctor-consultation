@@ -9,6 +9,7 @@ import { EmptyState, ErrorState } from "@/shared/ui/empty-state";
 import { Field } from "@/shared/ui/field";
 import { Input, Textarea } from "@/shared/ui/input";
 import { PageHeader } from "@/shared/ui/page-header";
+import { ConfirmDialog } from "@/shared/ui/modal";
 import { Spinner } from "@/shared/ui/spinner";
 import { useToast } from "@/shared/ui/toast";
 import { BilingualRow } from "@/shared/forms/bilingual-fields";
@@ -41,7 +42,7 @@ function useLevel(level: string, parent: string, parentId: string) {
   }).data;
 }
 
-function useDoctorGeo(value: GeoValue): GeoOptions {
+export function useDoctorGeo(value: GeoValue): GeoOptions {
   return {
     divisionId: useLevel("division", "", ""),
     districtId: useLevel("district", "divisionId", value.divisionId),
@@ -311,6 +312,68 @@ function Details({ profile }: { profile: DoctorProfile }) {
   );
 }
 
+/** The key patients type in their app to ask to join this doctor. */
+function AccessKeyCard({ value }: { value: string | null }) {
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [confirm, setConfirm] = useState(false);
+  const renew = useMutation({
+    mutationFn: () =>
+      api<{ accessKey: string }>("doctor/doctor/access-key", {
+        method: "POST",
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["profile"] });
+      toast.success("New key made. The old one no longer works.");
+      setConfirm(false);
+    },
+    onError: (e) => {
+      toast.error(errorMessage(e));
+      setConfirm(false);
+    },
+  });
+  return (
+    <Card>
+      <CardHeader
+        title="Your patient key"
+        description="Give it to a patient. They enter it in the app and you accept them from Join requests."
+        actions={
+          <Button variant="secondary" onClick={() => setConfirm(true)}>
+            Make a new key
+          </Button>
+        }
+      />
+      <CardBody>
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="rounded-xl bg-ink-800 px-5 py-3 font-mono text-2xl font-bold tracking-[0.3em] text-white shadow-sm">
+            {value ?? "------"}
+          </span>
+          <Button
+            variant="secondary"
+            disabled={!value}
+            onClick={async () => {
+              if (!value) return;
+              await navigator.clipboard.writeText(value);
+              toast.success("Key copied");
+            }}
+          >
+            Copy
+          </Button>
+        </div>
+      </CardBody>
+      <ConfirmDialog
+        open={confirm}
+        title="Make a new key"
+        confirmLabel="Make new key"
+        loading={renew.isPending}
+        message="The old key stops working at once. Patients already with you stay with you."
+        onConfirm={() => renew.mutate()}
+        onClose={() => setConfirm(false)}
+      />
+    </Card>
+  );
+}
+
 export function ProfileView() {
   const { data, error, refetch } = useProfile();
   const { data: session } = useSession();
@@ -326,6 +389,7 @@ export function ProfileView() {
     <>
       <PageHeader title="Profile" description="How you appear to patients." />
       <div className="space-y-6">
+        <AccessKeyCard value={data.accessKey} />
         <Card>
           <CardHeader
             title="Registration"

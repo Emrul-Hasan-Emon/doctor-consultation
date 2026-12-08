@@ -7,7 +7,8 @@ import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Card, CardBody } from "@/shared/ui/card";
+import { FormSection, StickyActions } from "@/shared/forms/form-section";
+import { UserCog } from "lucide-react";
 import { Field } from "@/shared/ui/field";
 import { Input } from "@/shared/ui/input";
 import { Button } from "@/shared/ui/button";
@@ -18,6 +19,15 @@ import { useToast } from "@/shared/ui/toast";
 import { AsyncSelect, type Option } from "@/shared/forms/async-select";
 import { BilingualRow } from "@/shared/forms/bilingual-fields";
 import { FormError } from "@/shared/forms/form-error";
+import {
+  extrasBody,
+  initialExtras,
+  missingNid,
+  saveExtras,
+  StaffExtrasFields,
+  type StaffDocument,
+} from "@/shared/staff/staff-extras";
+import { useAdminGeo } from "@/apps/admin/components/geo-fields";
 import { api, errorMessage } from "@/apps/admin/lib/api";
 import { bilingual } from "@/shared/lib/format";
 import type { Doctor, DoctorStaff } from "@/apps/admin/lib/types";
@@ -51,6 +61,10 @@ type Values = z.infer<typeof editSchema>;
 
 const text = (v: string) => v.trim() || null;
 
+/** A create body leaves out what was not filled in. */
+const stripNulls = (o: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null));
+
 function StaffForm({
   staff,
   initialDoctor,
@@ -63,6 +77,8 @@ function StaffForm({
   const toast = useToast();
   const qc = useQueryClient();
   const [resetOpen, setResetOpen] = useState(false);
+  const [extras, setExtras] = useState(() => initialExtras(staff));
+  const [documentError, setDocumentError] = useState<string | null>(null);
 
   const {
     register,
@@ -87,33 +103,58 @@ function StaffForm({
     },
   });
 
-  const mutation = useMutation({
-    mutationFn: (v: Values) => {
-      if (staff) {
-        return api<DoctorStaff>(`admin/doctor-staff/${staff.id}`, {
-          method: "PATCH",
-          body: {
-            name: v.name.trim(),
-            nameBN: text(v.nameBN),
-            mobile: v.mobile.trim(),
-            email: text(v.email),
-            isActive: v.isActive,
-          },
-        });
-      }
-      return api<DoctorStaff>("admin/doctor-staff", {
-        method: "POST",
-        body: {
-          doctorId: v.doctor?.id,
-          name: v.name.trim(),
-          nameBN: text(v.nameBN) ?? undefined,
-          mobile: v.mobile.trim(),
-          email: text(v.email) ?? undefined,
-          password: v.password,
-        },
+  const removeDocument = async (doc: StaffDocument) => {
+    if (!staff) return;
+    try {
+      await api(`admin/doctor-staff/${staff.id}/media/${doc.id}`, {
+        method: "DELETE",
       });
+      await qc.invalidateQueries({ queryKey: ["staff-item", staff.id] });
+      toast.success("Document removed");
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  };
+
+  const mutation = useMutation({
+    mutationFn: async (v: Values) => {
+      const saved = staff
+        ? await api<DoctorStaff>(`admin/doctor-staff/${staff.id}`, {
+            method: "PATCH",
+            body: {
+              name: v.name.trim(),
+              nameBN: text(v.nameBN),
+              mobile: v.mobile.trim(),
+              email: text(v.email),
+              isActive: v.isActive,
+              ...extrasBody(extras),
+            },
+          })
+        : await api<DoctorStaff>("admin/doctor-staff", {
+            method: "POST",
+            body: {
+              doctorId: v.doctor?.id,
+              name: v.name.trim(),
+              nameBN: text(v.nameBN) ?? undefined,
+              mobile: v.mobile.trim(),
+              email: text(v.email) ?? undefined,
+              password: v.password,
+              ...stripNulls(extrasBody(extras)),
+            },
+          });
+      try {
+        await saveExtras(api, "admin/doctor-staff", saved.id, extras);
+      } catch (error) {
+        // The staff member exists: finish the files from the edit page.
+        toast.error(`Saved, but ${errorMessage(error)}`);
+        await qc.invalidateQueries({ queryKey: ["staff"] });
+        router.push(`/admin/staff/${saved.id}/edit`);
+        return null;
+      }
+      return saved;
     },
     onSuccess: async (saved) => {
+      if (!saved) return;
       await qc.invalidateQueries({ queryKey: ["staff"] });
       await qc.invalidateQueries({ queryKey: ["doctor-staff"] });
       await qc.invalidateQueries({ queryKey: ["doctors"] });
@@ -126,9 +167,21 @@ function StaffForm({
 
   return (
     <>
-      <form onSubmit={handleSubmit((v) => mutation.mutate(v))} noValidate>
-        <Card>
-          <CardBody className="flex flex-col gap-4">
+      <form
+        onSubmit={handleSubmit((v) => {
+          const problem = missingNid(extras, staff);
+          setDocumentError(problem);
+          if (problem) return;
+          mutation.mutate(v);
+        })}
+        noValidate
+      >
+        <FormSection
+          title="Staff details"
+          description="Who they work for and how they sign in."
+          icon={UserCog}
+        >
+          <div className="flex flex-col gap-4">
             <Field label="Doctor" required error={errors.doctor?.message}>
               {edit ? (
                 <p className="flex h-10 items-center text-sm text-zinc-800">
@@ -205,22 +258,32 @@ function StaffForm({
                 Active
               </label>
             )}
-            <FormError error={mutation.error} />
-            <div className="flex justify-end gap-2">
-              {edit && (
-                <Button variant="secondary" onClick={() => setResetOpen(true)}>
-                  Reset password
-                </Button>
-              )}
-              <Link href="/admin/staff">
-                <Button variant="secondary">Cancel</Button>
-              </Link>
-              <Button type="submit" loading={mutation.isPending}>
-                {edit ? "Save changes" : "Create staff"}
+          </div>
+        </FormSection>
+        <div className="mt-6 flex flex-col gap-6">
+          <StaffExtrasFields
+            value={extras}
+            onChange={setExtras}
+            source={staff}
+            useOptions={useAdminGeo}
+            documentError={documentError}
+            onRemoveDocument={staff ? removeDocument : undefined}
+          />
+          <FormError error={mutation.error} />
+          <StickyActions>
+            {edit && (
+              <Button variant="secondary" onClick={() => setResetOpen(true)}>
+                Reset password
               </Button>
-            </div>
-          </CardBody>
-        </Card>
+            )}
+            <Link href="/admin/staff">
+              <Button variant="secondary">Cancel</Button>
+            </Link>
+            <Button type="submit" loading={mutation.isPending}>
+              {edit ? "Save changes" : "Create staff"}
+            </Button>
+          </StickyActions>
+        </div>
       </form>
       {staff && (
         <ResetPasswordModal

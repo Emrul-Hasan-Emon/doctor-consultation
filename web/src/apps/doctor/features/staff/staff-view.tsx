@@ -23,6 +23,15 @@ import { Pagination } from "@/shared/ui/pagination";
 import { SearchInput } from "@/shared/ui/search-input";
 import { useToast } from "@/shared/ui/toast";
 import { FormError } from "@/shared/forms/form-error";
+import {
+  extrasBody,
+  initialExtras,
+  missingNid,
+  saveExtras,
+  StaffExtrasFields,
+  type StaffDocument,
+} from "@/shared/staff/staff-extras";
+import { useDoctorGeo } from "@/apps/doctor/features/profile/profile-view";
 import type { Paginated } from "@/shared/lib/types";
 import { api, errorMessage } from "@/apps/doctor/lib/api";
 import { useSession } from "@/apps/doctor/lib/queries";
@@ -35,7 +44,35 @@ const useRefresh = () => {
   return () => queryClient.invalidateQueries({ queryKey: ["staff"] });
 };
 
+/** Edits load the whole record, so documents and addresses are current. */
 function StaffForm({
+  member,
+  onClose,
+}: {
+  member: StaffMember | null;
+  onClose: () => void;
+}) {
+  const { data, error, refetch } = useQuery({
+    queryKey: ["staff-item", member?.id],
+    queryFn: () => api<StaffMember>(`${PATH}/${member?.id}`),
+    enabled: !!member,
+  });
+  if (!member) return <StaffFormBody member={null} onClose={onClose} />;
+  if (error || !data) {
+    return (
+      <Modal open title={member.name} onClose={onClose}>
+        {error ? (
+          <ErrorState message={errorMessage(error)} onRetry={() => refetch()} />
+        ) : (
+          <Spinner />
+        )}
+      </Modal>
+    );
+  }
+  return <StaffFormBody member={data} onClose={onClose} />;
+}
+
+function StaffFormBody({
   member,
   onClose,
 }: {
@@ -44,6 +81,11 @@ function StaffForm({
 }) {
   const toast = useToast();
   const refresh = useRefresh();
+  const queryClient = useQueryClient();
+  const [extras, setExtras] = useState(() =>
+    initialExtras(member ?? undefined),
+  );
+  const [documentError, setDocumentError] = useState<string | null>(null);
   const [form, setForm] = useState({
     name: member?.name ?? "",
     nameBN: member?.nameBN ?? "",
@@ -59,37 +101,72 @@ function StaffForm({
   });
 
   const save = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       const body = {
         name: form.name.trim(),
         nameBN: form.nameBN.trim() || null,
         mobile: form.mobile.trim(),
         email: form.email.trim() || null,
+        ...extrasBody(extras),
       };
-      return member
-        ? api(`${PATH}/${member.id}`, {
+      const saved = member
+        ? await api<StaffMember>(`${PATH}/${member.id}`, {
             method: "PATCH",
             body: { ...body, isActive: form.isActive },
           })
-        : api(PATH, {
+        : await api<StaffMember>(PATH, {
             method: "POST",
-            body: { ...body, password: form.password },
+            body: {
+              ...Object.fromEntries(
+                Object.entries(body).filter(([, v]) => v !== null),
+              ),
+              password: form.password,
+            },
           });
+      try {
+        await saveExtras(api, PATH, saved.id, extras);
+      } catch (e) {
+        // The staff member exists: the rest can be added by editing them.
+        toast.error(`Saved, but ${errorMessage(e)}`);
+        return false;
+      }
+      return true;
     },
-    onSuccess: async () => {
+    onSuccess: async (complete) => {
       await refresh();
-      toast.success(member ? "Saved" : "Staff added");
+      if (complete) toast.success(member ? "Saved" : "Staff added");
       onClose();
     },
   });
 
+  const removeDocument = async (doc: StaffDocument) => {
+    if (!member) return;
+    try {
+      await api(`${PATH}/${member.id}/media/${doc.id}`, { method: "DELETE" });
+      await queryClient.invalidateQueries({
+        queryKey: ["staff-item", member.id],
+      });
+      toast.success("Document removed");
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    const problem = missingNid(extras, member ?? undefined);
+    setDocumentError(problem);
+    if (problem) return;
     save.mutate();
   };
 
   return (
-    <Modal open title={member ? member.name : "Add staff"} onClose={onClose}>
+    <Modal
+      open
+      title={member ? member.name : "Add staff"}
+      onClose={onClose}
+      size="lg"
+    >
       <form onSubmit={submit} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Name" required>
@@ -127,6 +204,14 @@ function StaffForm({
             />
           </Field>
         )}
+        <StaffExtrasFields
+          value={extras}
+          onChange={setExtras}
+          source={member ?? undefined}
+          useOptions={useDoctorGeo}
+          documentError={documentError}
+          onRemoveDocument={member ? removeDocument : undefined}
+        />
         <FormError error={save.error} />
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>

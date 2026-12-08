@@ -21,7 +21,7 @@ export {
   type GeoValue,
 } from "@/shared/forms/geo-fields";
 
-function useAdminGeo(value: GeoValue): GeoOptions {
+export function useAdminGeo(value: GeoValue): GeoOptions {
   const divisions = useDivisions();
   const districts = useDistricts(geoId(value.divisionId));
   const areas = useAreas(geoId(value.districtId));
