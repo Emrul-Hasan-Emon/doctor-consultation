@@ -16,3 +16,5 @@ export * from './user-type.enum';
 export * from './visit-kind.enum';
 export * from './weekday.enum';
 export * from './window-unit.enum';
+export * from './link-approval.enum';
+export * from './staff-media-type.enum';

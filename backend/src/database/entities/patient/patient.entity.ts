@@ -46,6 +46,13 @@ export class Patient extends AppBaseEntity {
   @Column({ type: 'text', nullable: true })
   addressBN: string | null;
 
+  /** Storage key and public URL of the photo. */
+  @Column({ type: 'varchar', length: 512, nullable: true })
+  profilePicPath: string | null;
+
+  @Column({ type: 'varchar', length: 1024, nullable: true })
+  profilePicUrl: string | null;
+
   @Column({ default: true })
   isActive: boolean;
 

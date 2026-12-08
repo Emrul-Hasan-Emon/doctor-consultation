@@ -50,6 +50,11 @@ export class Doctor extends AppBaseEntity {
   @Column({ type: 'varchar', length: 1024, nullable: true })
   signatureUrl: string | null;
 
+  /** Six characters a patient types in the app to ask to join this doctor. */
+  @Index({ unique: true })
+  @Column({ type: 'varchar', length: 6, nullable: true })
+  accessKey: string | null;
+
   @Column({ type: 'int', nullable: true })
   experience: number | null;
 

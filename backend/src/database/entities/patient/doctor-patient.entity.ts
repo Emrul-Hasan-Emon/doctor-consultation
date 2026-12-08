@@ -1,5 +1,6 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import type { Relation } from 'typeorm';
+import { LinkApproval } from '../../enums';
 import { AppBaseEntity } from '../base/app-base.entity';
 import { Doctor } from '../doctor/doctor.entity';
 import { Patient } from './patient.entity';
@@ -19,6 +20,18 @@ export class DoctorPatient extends AppBaseEntity {
 
   @Column()
   patientId: number;
+
+  /**
+   * Set when the patient asked to join with the doctor's key. Until the doctor
+   * (or admin) approves, `isActive` stays false, so every list of the doctor's
+   * patients leaves the patient out.
+   */
+  @Column({
+    type: 'enum',
+    enum: LinkApproval,
+    default: LinkApproval.APPROVED,
+  })
+  approval: LinkApproval;
 
   @Column({ default: true })
   isActive: boolean;
