@@ -5,11 +5,12 @@ import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
-import { Card } from "@/shared/ui/card";
+import { History } from "lucide-react";
+import { ListCard } from "@/shared/ui/list-card";
 import { DataTable, type Column } from "@/shared/ui/data-table";
 import { Field } from "@/shared/ui/field";
 import { Input, Select } from "@/shared/ui/input";
-import { PageHeader } from "@/shared/ui/page-header";
+import { PageBanner } from "@/shared/ui/page-banner";
 import { Pagination } from "@/shared/ui/pagination";
 import { SearchInput } from "@/shared/ui/search-input";
 import { formatDateTime, todayDhaka } from "@/shared/lib/format";
@@ -152,105 +153,110 @@ export function ActivityView({
 
   return (
     <>
-      <PageHeader title={title} description={description} />
-      <Card>
-        <div className="space-y-3 border-b border-zinc-200 p-4">
-          <div className="flex flex-wrap gap-2">
-            {chips.map((c) => {
-              const active = from === c.from && to === c.to;
-              return (
+      <PageBanner icon={History} title={title} description={description} />
+      <ListCard
+        toolbar={
+          <div className="w-full space-y-3">
+            <div className="flex flex-wrap gap-2">
+              {chips.map((c) => {
+                const active = from === c.from && to === c.to;
+                return (
+                  <Button
+                    key={c.label}
+                    size="sm"
+                    variant={active ? "primary" : "secondary"}
+                    aria-pressed={active}
+                    onClick={() =>
+                      lp.set(
+                        active
+                          ? { from: null, to: null }
+                          : { from: c.from, to: c.to },
+                      )
+                    }
+                  >
+                    {c.label}
+                  </Button>
+                );
+              })}
+              {hasFilters && (
                 <Button
-                  key={c.label}
                   size="sm"
-                  variant={active ? "primary" : "secondary"}
-                  aria-pressed={active}
+                  variant="ghost"
                   onClick={() =>
-                    lp.set(
-                      active
-                        ? { from: null, to: null }
-                        : { from: c.from, to: c.to },
-                    )
+                    lp.set({
+                      area: null,
+                      actorType: null,
+                      from: null,
+                      to: null,
+                      search: null,
+                      ...Object.fromEntries(
+                        filterKeys.map((k) => [k, null] as const),
+                      ),
+                    })
                   }
                 >
-                  {c.label}
+                  Clear filters
                 </Button>
-              );
-            })}
-            {hasFilters && (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() =>
-                  lp.set({
-                    area: null,
-                    actorType: null,
-                    from: null,
-                    to: null,
-                    search: null,
-                    ...Object.fromEntries(
-                      filterKeys.map((k) => [k, null] as const),
-                    ),
-                  })
-                }
-              >
-                Clear filters
-              </Button>
-            )}
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-            <Field label="Group">
-              <Select
-                value={area}
-                onChange={(e) => lp.set({ area: e.target.value })}
-              >
-                <option value="">Everything</option>
-                {(Object.keys(AREA_LABEL) as ActivityArea[]).map((a) => (
-                  <option key={a} value={a}>
-                    {AREA_LABEL[a]}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Done by">
-              <Select
-                value={actorType}
-                onChange={(e) => lp.set({ actorType: e.target.value })}
-              >
-                <option value="">Anyone</option>
-                {(Object.keys(ACTOR_LABEL) as ActorType[]).map((t) => (
-                  <option key={t} value={t}>
-                    {ACTOR_LABEL[t]}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="From">
-              <Input
-                type="date"
-                value={from}
-                max={to || undefined}
-                onChange={(e) => lp.set({ from: e.target.value })}
-              />
-            </Field>
-            <Field label="To">
-              <Input
-                type="date"
-                value={to}
-                min={from || undefined}
-                onChange={(e) => lp.set({ to: e.target.value })}
-              />
-            </Field>
-            {extraFilter}
-            <div className="flex flex-col gap-1">
-              <span className="text-sm font-medium text-zinc-700">Search</span>
-              <SearchInput
-                value={search}
-                onChange={(v) => lp.set({ search: v })}
-                placeholder="Name, action or detail"
-              />
+              )}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+              <Field label="Group">
+                <Select
+                  value={area}
+                  onChange={(e) => lp.set({ area: e.target.value })}
+                >
+                  <option value="">Everything</option>
+                  {(Object.keys(AREA_LABEL) as ActivityArea[]).map((a) => (
+                    <option key={a} value={a}>
+                      {AREA_LABEL[a]}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Done by">
+                <Select
+                  value={actorType}
+                  onChange={(e) => lp.set({ actorType: e.target.value })}
+                >
+                  <option value="">Anyone</option>
+                  {(Object.keys(ACTOR_LABEL) as ActorType[]).map((t) => (
+                    <option key={t} value={t}>
+                      {ACTOR_LABEL[t]}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="From">
+                <Input
+                  type="date"
+                  value={from}
+                  max={to || undefined}
+                  onChange={(e) => lp.set({ from: e.target.value })}
+                />
+              </Field>
+              <Field label="To">
+                <Input
+                  type="date"
+                  value={to}
+                  min={from || undefined}
+                  onChange={(e) => lp.set({ to: e.target.value })}
+                />
+              </Field>
+              {extraFilter}
+              <div className="flex flex-col gap-1">
+                <span className="text-sm font-medium text-zinc-700">
+                  Search
+                </span>
+                <SearchInput
+                  value={search}
+                  onChange={(v) => lp.set({ search: v })}
+                  placeholder="Name, action or detail"
+                />
+              </div>
             </div>
           </div>
-        </div>
+        }
+      >
         <DataTable
           columns={columns}
           rows={data?.items}
@@ -271,7 +277,7 @@ export function ActivityView({
         {data && (
           <Pagination meta={data.meta} onPage={(p) => lp.set({ page: p })} />
         )}
-      </Card>
+      </ListCard>
     </>
   );
 }

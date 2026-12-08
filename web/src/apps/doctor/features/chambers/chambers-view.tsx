@@ -4,14 +4,14 @@ import { followUpText, reportText } from "@/shared/chamber/fee-rules";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Plus, Video } from "lucide-react";
+import { Building2, CheckCircle2, Plus, Video } from "lucide-react";
 import { ChamberTypeBadge } from "@/shared/chamber/chamber-types";
 import type { Chamber } from "@/shared/chamber/types";
 import { ActiveBadge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
-import { Card } from "@/shared/ui/card";
+import { ListCard } from "@/shared/ui/list-card";
 import { DataTable, type Column } from "@/shared/ui/data-table";
-import { PageHeader } from "@/shared/ui/page-header";
+import { PageBanner } from "@/shared/ui/page-banner";
 import { chamberLabel } from "@/shared/lib/chamber";
 import { formatMoney, WEEKDAYS } from "@/shared/lib/format";
 import { api, errorMessage } from "@/apps/doctor/lib/api";
@@ -56,9 +56,23 @@ export function ChambersView() {
 
   return (
     <>
-      <PageHeader
+      <PageBanner
+        icon={Building2}
         title="Chambers"
         description="Where you see patients, with the hours and fees of each."
+        stats={[
+          { icon: Building2, label: "Chambers", value: data?.length },
+          {
+            icon: CheckCircle2,
+            label: "Open for booking",
+            value: data?.filter((c) => c.isActive).length,
+          },
+          {
+            icon: Video,
+            label: "Online consultation",
+            value: data ? (hasOnline ? "On" : "Not set up") : undefined,
+          },
+        ]}
         actions={
           <>
             {data && !hasOnline && (
@@ -78,7 +92,7 @@ export function ChambersView() {
           </>
         }
       />
-      <Card className="overflow-hidden">
+      <ListCard>
         <DataTable
           columns={columns}
           rows={data}
@@ -89,7 +103,7 @@ export function ChambersView() {
           empty={{ title: "No chambers yet" }}
           onRowClick={(c) => router.push(`/doctor/chambers/${c.id}/edit`)}
         />
-      </Card>
+      </ListCard>
     </>
   );
 }

@@ -2,11 +2,17 @@
 
 import Link from "next/link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { CalendarPlus } from "lucide-react";
+import {
+  CalendarClock,
+  CalendarDays,
+  CalendarPlus,
+  CheckCircle2,
+  Stethoscope,
+} from "lucide-react";
 import { Button } from "@/shared/ui/button";
-import { Card } from "@/shared/ui/card";
+import { ListCard } from "@/shared/ui/list-card";
+import { PageBanner } from "@/shared/ui/page-banner";
 import { Input, Select } from "@/shared/ui/input";
-import { PageHeader } from "@/shared/ui/page-header";
 import { Pagination } from "@/shared/ui/pagination";
 import { SearchInput } from "@/shared/ui/search-input";
 import { STATUS_LABEL } from "@/shared/ui/status-badge";
@@ -15,6 +21,7 @@ import { todayDhaka } from "@/shared/lib/format";
 import { useListParams } from "@/shared/lib/use-list-params";
 import type { Paginated } from "@/shared/lib/types";
 import { api, errorMessage } from "@/apps/doctor/lib/api";
+import { useSummary } from "@/apps/doctor/lib/queries";
 import type { DoctorAppointment } from "@/apps/doctor/lib/types";
 import { AppointmentTable } from "./appointment-table";
 
@@ -54,6 +61,7 @@ export function AppointmentsView() {
     status,
     ...range(tab, date),
   };
+  const { data: summary } = useSummary();
   const { data, error, isFetching, refetch } = useQuery({
     queryKey: ["appointments", query],
     queryFn: () =>
@@ -63,9 +71,38 @@ export function AppointmentsView() {
 
   return (
     <>
-      <PageHeader
+      <PageBanner
+        icon={CalendarDays}
         title="Appointments"
         description="Your bookings, online and at your chambers."
+        stats={[
+          {
+            icon: CalendarClock,
+            label: "Still to see today",
+            value:
+              summary &&
+              summary.today.confirmed +
+                summary.today.inProgress +
+                summary.today.onHold,
+            onClick: () => set({ tab: "today", date: null }),
+          },
+          {
+            icon: CheckCircle2,
+            label: "Seen today",
+            value: summary?.today.completed,
+          },
+          {
+            icon: CalendarDays,
+            label: "Next 7 days",
+            value: summary?.next7Days,
+            onClick: () => set({ tab: "upcoming", date: null }),
+          },
+          {
+            icon: Stethoscope,
+            label: "Seen in all",
+            value: summary?.completedTotal,
+          },
+        ]}
         actions={
           <Link href="/doctor/appointments/new">
             <Button>
@@ -80,36 +117,39 @@ export function AppointmentsView() {
         active={tab}
         onChange={(key) => set({ tab: key, date: null })}
       />
-      <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center gap-3 border-b border-zinc-100 px-5 py-4">
-          <SearchInput
-            value={search}
-            onChange={(v) => set({ search: v })}
-            placeholder="Patient name or mobile"
-          />
-          <Select
-            aria-label="Status"
-            className="w-44"
-            value={status}
-            onChange={(e) => set({ status: e.target.value })}
-          >
-            <option value="">All statuses</option>
-            {Object.entries(STATUS_LABEL).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </Select>
-          {tab === "all" && (
-            <Input
-              type="date"
-              aria-label="Date"
-              className="w-44"
-              value={date}
-              onChange={(e) => set({ date: e.target.value })}
+      <ListCard
+        toolbar={
+          <>
+            <SearchInput
+              value={search}
+              onChange={(v) => set({ search: v })}
+              placeholder="Patient name or mobile"
             />
-          )}
-        </div>
+            <Select
+              aria-label="Status"
+              className="w-44"
+              value={status}
+              onChange={(e) => set({ status: e.target.value })}
+            >
+              <option value="">All statuses</option>
+              {Object.entries(STATUS_LABEL).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+            {tab === "all" && (
+              <Input
+                type="date"
+                aria-label="Date"
+                className="w-44"
+                value={date}
+                onChange={(e) => set({ date: e.target.value })}
+              />
+            )}
+          </>
+        }
+      >
         <AppointmentTable
           rows={data?.items}
           loading={isFetching}
@@ -120,7 +160,7 @@ export function AppointmentsView() {
         {data && (
           <Pagination meta={data.meta} onPage={(p) => set({ page: p })} />
         )}
-      </Card>
+      </ListCard>
     </>
   );
 }

@@ -11,6 +11,7 @@ import { Check, UserPlus, X } from "lucide-react";
 import { Person } from "@/shared/ui/avatar";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
+import { ListCard } from "@/shared/ui/list-card";
 import { PanelCard } from "@/shared/ui/panel-card";
 import { DataTable, type Column } from "@/shared/ui/data-table";
 import { Pagination } from "@/shared/ui/pagination";
@@ -56,10 +57,12 @@ interface Props {
   showDoctor?: boolean;
   /** Only one doctor's, for the admin's doctor page. */
   doctorId?: number;
+  /** Leave out the card's own title (the page has a banner). */
+  bare?: boolean;
 }
 
 /** Patients who typed a doctor's key: accept or refuse each one. */
-export function JoinRequests({ api, path, showDoctor, doctorId }: Props) {
+export function JoinRequests({ api, path, showDoctor, doctorId, bare }: Props) {
   const toast = useToast();
   const qc = useQueryClient();
   const [filter, setFilter] = useState<Filter>("PENDING");
@@ -140,31 +143,28 @@ export function JoinRequests({ api, path, showDoctor, doctorId }: Props) {
     },
   ];
 
-  return (
-    <PanelCard
-      icon={UserPlus}
-      title="Join requests"
-      description="Patients who entered a doctor's key. Accept or refuse each one."
-      bodyClassName="p-0"
-    >
-      <div className="flex items-center gap-2 border-b border-zinc-100 px-5 py-3">
-        {(["PENDING", "REJECTED"] as const).map((f) => (
-          <button
-            key={f}
-            type="button"
-            onClick={() => {
-              setFilter(f);
-              setPage(1);
-            }}
-            className={`cursor-pointer rounded-full px-3 py-1 text-[13px] font-semibold ${filter === f ? "bg-ink-800 text-white" : "text-zinc-500 hover:bg-zinc-100"}`}
-          >
-            {f === "PENDING" ? "Waiting" : "Refused"}
-          </button>
-        ))}
-        {data && filter === "PENDING" && data.meta.total > 0 && (
-          <Badge tone="amber">{data.meta.total} waiting</Badge>
-        )}
-      </div>
+  const pills = (
+    <>
+      {(["PENDING", "REJECTED"] as const).map((f) => (
+        <button
+          key={f}
+          type="button"
+          onClick={() => {
+            setFilter(f);
+            setPage(1);
+          }}
+          className={`cursor-pointer rounded-full px-3 py-1 text-[13px] font-semibold ${filter === f ? "bg-ink-800 text-white" : "text-zinc-500 hover:bg-zinc-100"}`}
+        >
+          {f === "PENDING" ? "Waiting" : "Refused"}
+        </button>
+      ))}
+      {data && filter === "PENDING" && data.meta.total > 0 && (
+        <Badge tone="amber">{data.meta.total} waiting</Badge>
+      )}
+    </>
+  );
+  const table = (
+    <>
       <DataTable
         columns={columns}
         rows={data?.items}
@@ -182,6 +182,22 @@ export function JoinRequests({ api, path, showDoctor, doctorId }: Props) {
         }}
       />
       {data && <Pagination meta={data.meta} onPage={setPage} />}
+    </>
+  );
+
+  // `bare`: the page already has its own banner, so no second title.
+  if (bare) return <ListCard toolbar={pills}>{table}</ListCard>;
+  return (
+    <PanelCard
+      icon={UserPlus}
+      title="Join requests"
+      description="Patients who entered a doctor's key. Accept or refuse each one."
+      bodyClassName="p-0"
+    >
+      <div className="flex items-center gap-2 border-b border-zinc-100 px-5 py-3">
+        {pills}
+      </div>
+      {table}
     </PanelCard>
   );
 }

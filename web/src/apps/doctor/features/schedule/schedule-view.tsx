@@ -5,9 +5,10 @@ import { useQuery } from "@tanstack/react-query";
 import { OffDatesCard } from "@/shared/chamber/off-dates";
 import type { DoctorScheduleOverview } from "@/shared/chamber/types";
 import { WeeklyTimetable } from "@/shared/chamber/weekly-timetable";
-import { Card, CardBody, CardHeader } from "@/shared/ui/card";
+import { CalendarDays, Clock, Building2, CalendarOff } from "lucide-react";
+import { PanelCard } from "@/shared/ui/panel-card";
+import { PageBanner } from "@/shared/ui/page-banner";
 import { ErrorState } from "@/shared/ui/empty-state";
-import { PageHeader } from "@/shared/ui/page-header";
 import { Spinner } from "@/shared/ui/spinner";
 import { api, errorMessage } from "@/apps/doctor/lib/api";
 
@@ -19,9 +20,29 @@ export function ScheduleView() {
 
   return (
     <>
-      <PageHeader
+      <PageBanner
+        icon={CalendarDays}
         title="Schedule"
         description="Your week across chambers and online, and your days off."
+        stats={
+          data && [
+            {
+              icon: Building2,
+              label: "Chambers",
+              value: data.chambers.length,
+            },
+            {
+              icon: Clock,
+              label: "Minutes per visit",
+              value: data.doctor.consultationDurationMinutes,
+            },
+            {
+              icon: CalendarOff,
+              label: "Days off ahead",
+              value: data.offDates.length,
+            },
+          ]
+        }
       />
       {isLoading && <Spinner />}
       {error && (
@@ -29,12 +50,13 @@ export function ScheduleView() {
       )}
       {data && (
         <div className="flex flex-col gap-6">
-          <Card>
-            <CardHeader
-              title="Weekly schedule"
-              description={`Select a block to change it. A visit takes ${data.doctor.consultationDurationMinutes} minutes.`}
-            />
-            <CardBody>
+          <PanelCard
+            icon={CalendarDays}
+            title="Weekly schedule"
+            description={`Select a block to change it. A visit takes ${data.doctor.consultationDurationMinutes} minutes.`}
+            bodyClassName="p-6"
+          >
+            <div>
               {data.chambers.length === 0 ? (
                 <p className="text-sm text-zinc-500">
                   No chambers yet.{" "}
@@ -51,8 +73,8 @@ export function ScheduleView() {
                   editHref={(id) => `/doctor/chambers/${id}/edit`}
                 />
               )}
-            </CardBody>
-          </Card>
+            </div>
+          </PanelCard>
           <OffDatesCard
             api={api}
             path="doctor/schedule/off-dates"

@@ -8,18 +8,18 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { UserPlus } from "lucide-react";
+import { UserCheck, UserCog, UserPlus } from "lucide-react";
 import { Person } from "@/shared/ui/avatar";
 import { ActiveBadge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
-import { Card } from "@/shared/ui/card";
+import { ListCard } from "@/shared/ui/list-card";
 import { DataTable, type Column } from "@/shared/ui/data-table";
 import { EmptyState, ErrorState } from "@/shared/ui/empty-state";
 import { Spinner } from "@/shared/ui/spinner";
 import { Field } from "@/shared/ui/field";
 import { Input } from "@/shared/ui/input";
 import { ConfirmDialog, Modal } from "@/shared/ui/modal";
-import { PageHeader } from "@/shared/ui/page-header";
+import { PageBanner } from "@/shared/ui/page-banner";
 import { Pagination } from "@/shared/ui/pagination";
 import { SearchInput } from "@/shared/ui/search-input";
 import { useToast } from "@/shared/ui/toast";
@@ -157,8 +157,17 @@ function StaffList() {
 
   return (
     <>
-      <PageHeader
+      <PageBanner
+        icon={UserCog}
         title="Staff"
+        stats={[
+          { icon: UserCog, label: "Staff", value: data?.meta.total },
+          {
+            icon: UserCheck,
+            label: "Can sign in",
+            value: data?.items.filter((s) => s.isActive).length,
+          },
+        ]}
         description="They manage your schedule, bookings and patients. Only you complete prescriptions."
         actions={
           <Link href="/doctor/staff/new">
@@ -169,8 +178,8 @@ function StaffList() {
           </Link>
         }
       />
-      <Card className="overflow-hidden">
-        <div className="border-b border-zinc-100 px-5 py-4">
+      <ListCard
+        toolbar={
           <SearchInput
             value={search}
             onChange={(v) => {
@@ -179,7 +188,8 @@ function StaffList() {
             }}
             placeholder="Name or mobile"
           />
-        </div>
+        }
+      >
         <DataTable
           columns={columns}
           rows={data?.items}
@@ -190,7 +200,7 @@ function StaffList() {
           empty={{ title: search ? "No staff found" : "No staff yet" }}
         />
         {data && <Pagination meta={data.meta} onPage={setPage} />}
-      </Card>
+      </ListCard>
       {resetting && (
         <PasswordForm member={resetting} onClose={() => setResetting(null)} />
       )}

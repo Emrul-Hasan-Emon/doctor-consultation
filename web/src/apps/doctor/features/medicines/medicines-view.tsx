@@ -2,14 +2,14 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { Pill, Plus } from "lucide-react";
 import { Button } from "@/shared/ui/button";
-import { Card } from "@/shared/ui/card";
+import { ListCard } from "@/shared/ui/list-card";
 import { DataTable, type Column } from "@/shared/ui/data-table";
 import { Field } from "@/shared/ui/field";
 import { Input } from "@/shared/ui/input";
 import { ConfirmDialog, Modal } from "@/shared/ui/modal";
-import { PageHeader } from "@/shared/ui/page-header";
+import { PageBanner } from "@/shared/ui/page-banner";
 import { useToast } from "@/shared/ui/toast";
 import { AsyncSelect, type Option } from "@/shared/forms/async-select";
 import { FormError } from "@/shared/forms/form-error";
@@ -201,9 +201,11 @@ export function MedicinesView() {
 
   return (
     <>
-      <PageHeader
+      <PageBanner
+        icon={Pill}
         title="Medicines"
         description="Your own list. These appear first when you prescribe."
+        stats={[{ icon: Pill, label: "On your list", value: data?.length }]}
         actions={
           <Button onClick={() => setEditing("new")}>
             <Plus className="size-4" aria-hidden />
@@ -211,7 +213,7 @@ export function MedicinesView() {
           </Button>
         }
       />
-      <Card className="overflow-hidden">
+      <ListCard>
         <DataTable
           columns={columns}
           rows={data}
@@ -225,7 +227,7 @@ export function MedicinesView() {
               "Add them here, or use the bookmark beside a medicine while writing a prescription.",
           }}
         />
-      </Card>
+      </ListCard>
       {editing && (
         <MedicineModal
           saved={editing === "new" ? null : editing}
