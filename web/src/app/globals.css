@@ -22,6 +22,12 @@
   --color-ink-800: #0e2c35;
   --color-ink-900: #081d24;
 
+  /* Company website: a warm gold beside the teal, for small accents */
+  --color-gold-200: #f6e2b3;
+  --color-gold-300: #f0cf84;
+  --color-gold-400: #e8b94f;
+  --color-gold-500: #d99a1f;
+
   --radius-md: 0.625rem;
   --radius-lg: 0.875rem;
   --radius-xl: 1.125rem;
@@ -71,6 +77,108 @@ dialog[open] {
 @media (prefers-reduced-motion: reduce) {
   .animate-rise,
   dialog[open] {
+    animation: none;
+  }
+}
+
+/* Bangla letters need their natural spacing and taller heading lines. */
+:lang(bn),
+:lang(bn) * {
+  letter-spacing: normal;
+}
+
+h1:lang(bn),
+h2:lang(bn) {
+  line-height: 1.4;
+}
+
+/* The website's header stays on top: keep focused things out from under it. */
+:root:has(#site-menu) {
+  scroll-padding-top: 5rem;
+}
+
+/*
+ * Company website motion. Everything here is decoration: it is switched off
+ * for people who ask for less motion, and the page reads the same without it.
+ */
+@keyframes drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(3%, -4%, 0) scale(1.08);
+  }
+}
+
+@keyframes float-slow {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes shine {
+  to {
+    background-position: 200% center;
+  }
+}
+
+@keyframes reveal-in {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+}
+
+@utility animate-drift {
+  animation: drift 16s ease-in-out infinite;
+}
+
+@utility animate-float {
+  animation: float-slow 7s ease-in-out infinite;
+}
+
+/* Fades a block in as it scrolls into view; plain visible where unsupported. */
+@utility reveal {
+  @supports (animation-timeline: view()) {
+    animation: reveal-in linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 38%;
+  }
+}
+
+@utility text-shine {
+  background-image: linear-gradient(
+    100deg,
+    #ffffff 20%,
+    var(--color-teal-200) 40%,
+    var(--color-gold-300) 55%,
+    #ffffff 75%
+  );
+  background-size: 200% auto;
+  background-clip: text;
+  color: transparent;
+  animation: shine 9s linear infinite;
+}
+
+/* A fine grid and a soft vignette: the quiet texture behind dark sections. */
+@utility bg-grid {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.05) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 30%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-drift,
+  .animate-float,
+  .text-shine,
+  .reveal {
     animation: none;
   }
 }

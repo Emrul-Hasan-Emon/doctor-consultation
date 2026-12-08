@@ -10,7 +10,7 @@ const PORTAL_ROUTES = {
   admin: "src/app/admin/**",
   doctor: "src/app/doctor/**",
   patient: "src/app/patient/**",
-  public: "src/app/(public)/**",
+  company: "src/app/company/**",
 };
 
 const boundary = (files, regex, message) => ({
