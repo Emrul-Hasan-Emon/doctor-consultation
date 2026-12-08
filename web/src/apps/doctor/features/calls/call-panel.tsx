@@ -52,6 +52,10 @@ export function CallPanel({
   const room = useRef<Room | null>(null);
   const remote = useRef<HTMLDivElement>(null);
   const local = useRef<HTMLVideoElement>(null);
+  // The doctor's own camera, attached to the preview once that is on screen.
+  const camera = useRef<{ attach: (el: HTMLVideoElement) => unknown } | null>(
+    null,
+  );
   const refreshLog = () =>
     queryClient.invalidateQueries({ queryKey: callLogKey(appointmentId) });
 
@@ -77,7 +81,12 @@ export function CallPanel({
     join && session && !LIVE.includes(session.status) ? session : null;
   const active = join && !finished;
 
+  useEffect(() => {
+    if (local.current && camera.current) camera.current.attach(local.current);
+  });
+
   const hangUpMedia = () => {
+    camera.current = null;
     room.current?.disconnect();
     room.current = null;
     remote.current?.replaceChildren();
@@ -134,10 +143,9 @@ export function CallPanel({
     await next.localParticipant.setMicrophoneEnabled(true);
     if (grant.session.kind === "VIDEO") {
       await next.localParticipant.setCameraEnabled(true);
-      const camera = next.localParticipant.getTrackPublication(
-        Track.Source.Camera,
-      );
-      if (local.current) camera?.track?.attach(local.current);
+      camera.current =
+        next.localParticipant.getTrackPublication(Track.Source.Camera)?.track ??
+        null;
     }
   };
 
@@ -263,54 +271,108 @@ export function CallPanel({
           </div>
         )}
 
-        {active && (
-          <div className="space-y-4">
+        {active && video && (
+          <div className="relative h-[min(72vh,640px)] min-h-80 overflow-hidden rounded-2xl bg-zinc-900 shadow-lift">
+            {/* The patient's picture and sound are attached here. */}
             <div
+              ref={remote}
+              className="absolute inset-0 [&>video]:size-full"
+            />
+            {/* Your own picture: behind the ringing screen, then a small corner view. */}
+            <video
+              ref={local}
+              muted
+              playsInline
               className={
-                video && answered
-                  ? "relative aspect-video overflow-hidden rounded-2xl bg-zinc-900"
-                  : "flex items-center gap-4 rounded-2xl bg-zinc-50 p-4"
+                answered
+                  ? "absolute bottom-24 right-4 z-10 h-28 w-40 -scale-x-100 rounded-xl border-2 border-white/40 bg-zinc-800 object-cover shadow-lg sm:h-36 sm:w-52"
+                  : "absolute inset-0 size-full -scale-x-100 object-cover opacity-40"
               }
-            >
-              {/* The patient's picture and sound are attached here. */}
-              <div
-                ref={remote}
-                className={video && answered ? "absolute inset-0" : "hidden"}
-              />
-              {video && (
-                <video
-                  ref={local}
-                  muted
-                  playsInline
-                  className={
-                    answered
-                      ? "absolute bottom-3 right-3 h-24 w-36 rounded-xl border border-white/30 bg-zinc-800 object-cover"
-                      : "hidden"
-                  }
+            />
+            {!answered && (
+              <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 text-white">
+                <Avatar
+                  name={patientName}
+                  className="size-24 rounded-full text-3xl ring-4 ring-white/20"
                 />
-              )}
-              {!(video && answered) && (
-                <>
-                  <Avatar name={patientName} className="size-14 rounded-2xl" />
-                  <div>
-                    <p className="font-semibold text-zinc-900">{patientName}</p>
-                    <p className="text-sm text-zinc-500" role="status">
-                      {ringing
-                        ? `Calling... ${Math.max(0, Math.ceil(-since(join.session.ringingUntil, now)))}s left`
-                        : answered && session?.answeredAt
-                          ? clock(since(session.answeredAt, now))
-                          : "Connecting..."}
-                    </p>
-                  </div>
-                </>
-              )}
-              {video && answered && session?.answeredAt && (
-                <span className="absolute left-3 top-3 rounded-full bg-black/50 px-2.5 py-0.5 text-xs font-semibold text-white">
+                <p className="text-xl font-semibold">{patientName}</p>
+                <p className="text-sm text-white/75" role="status">
+                  {ringing
+                    ? `Calling... ${Math.max(0, Math.ceil(-since(join.session.ringingUntil, now)))}s left`
+                    : "Connecting..."}
+                </p>
+              </div>
+            )}
+            <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between bg-linear-to-b from-black/60 to-transparent p-4 text-white">
+              <p className="truncate text-sm font-semibold">{patientName}</p>
+              {answered && session?.answeredAt && (
+                <span className="rounded-full bg-black/50 px-3 py-1 text-xs font-semibold tabular-nums">
                   {clock(since(session.answeredAt, now))}
                 </span>
               )}
             </div>
+            <div className="absolute inset-x-0 bottom-0 z-20 flex items-center justify-center gap-4 bg-linear-to-t from-black/70 to-transparent px-4 pb-5 pt-12">
+              {answered && (
+                <button
+                  type="button"
+                  onClick={toggleMic}
+                  aria-label={muted ? "Unmute" : "Mute"}
+                  title={muted ? "Unmute" : "Mute"}
+                  className={`grid size-12 cursor-pointer place-items-center rounded-full text-white backdrop-blur transition-colors ${muted ? "bg-white/90 text-zinc-900" : "bg-white/20 hover:bg-white/30"}`}
+                >
+                  {muted ? (
+                    <MicOff className="size-5" aria-hidden />
+                  ) : (
+                    <Mic className="size-5" aria-hidden />
+                  )}
+                </button>
+              )}
+              {answered && (
+                <button
+                  type="button"
+                  onClick={toggleCamera}
+                  aria-label={cameraOff ? "Camera on" : "Camera off"}
+                  title={cameraOff ? "Camera on" : "Camera off"}
+                  className={`grid size-12 cursor-pointer place-items-center rounded-full text-white backdrop-blur transition-colors ${cameraOff ? "bg-white/90 text-zinc-900" : "bg-white/20 hover:bg-white/30"}`}
+                >
+                  {cameraOff ? (
+                    <VideoOff className="size-5" aria-hidden />
+                  ) : (
+                    <Video className="size-5" aria-hidden />
+                  )}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => hangUp.mutate()}
+                disabled={hangUp.isPending}
+                aria-label={ringing ? "Cancel call" : "End call"}
+                title={ringing ? "Cancel call" : "End call"}
+                className="grid h-12 w-16 cursor-pointer place-items-center rounded-full bg-red-600 text-white shadow-lg transition-colors hover:bg-red-700 disabled:opacity-60"
+              >
+                <PhoneOff className="size-5" aria-hidden />
+              </button>
+            </div>
+          </div>
+        )}
 
+        {active && !video && (
+          <div className="space-y-4">
+            <div className="flex items-center gap-4 rounded-2xl bg-zinc-50 p-4">
+              {/* The patient's sound is attached here. */}
+              <div ref={remote} className="hidden" />
+              <Avatar name={patientName} className="size-14 rounded-2xl" />
+              <div>
+                <p className="font-semibold text-zinc-900">{patientName}</p>
+                <p className="text-sm text-zinc-500" role="status">
+                  {ringing
+                    ? `Calling... ${Math.max(0, Math.ceil(-since(join.session.ringingUntil, now)))}s left`
+                    : answered && session?.answeredAt
+                      ? clock(since(session.answeredAt, now))
+                      : "Connecting..."}
+                </p>
+              </div>
+            </div>
             <div className="flex flex-wrap items-center gap-2">
               {answered && (
                 <Button variant="secondary" onClick={toggleMic}>
@@ -320,16 +382,6 @@ export function CallPanel({
                     <Mic className="size-4" aria-hidden />
                   )}
                   {muted ? "Unmute" : "Mute"}
-                </Button>
-              )}
-              {answered && video && (
-                <Button variant="secondary" onClick={toggleCamera}>
-                  {cameraOff ? (
-                    <VideoOff className="size-4" aria-hidden />
-                  ) : (
-                    <Video className="size-4" aria-hidden />
-                  )}
-                  {cameraOff ? "Camera on" : "Camera off"}
                 </Button>
               )}
               <Button
