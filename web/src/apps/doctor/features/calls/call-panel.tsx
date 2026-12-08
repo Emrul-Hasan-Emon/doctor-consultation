@@ -18,7 +18,7 @@ import {
   type CallLog,
   type CallSession,
   type CallStatus,
-} from "./types";
+} from "@/shared/calls/types";
 
 const LIVE: CallStatus[] = ["RINGING", "ANSWERED"];
 
@@ -85,12 +85,32 @@ export function CallPanel({
   useEffect(() => {
     if (finished) hangUpMedia();
   }, [finished]);
-  useEffect(
-    () => () => {
+
+  // Closing the tab or leaving the page must not leave the patient ringing:
+  // hang up with a request that survives the page going away.
+  const open = useRef<string | null>(null);
+  useEffect(() => {
+    open.current =
+      active && session
+        ? `doctor/call/${session.id}/${session.status === "ANSWERED" ? "end" : "cancel"}`
+        : null;
+  });
+  useEffect(() => {
+    const hangUpNow = () => {
+      if (!open.current) return;
+      void fetch(`/doctor/api/backend/${open.current}`, {
+        method: "POST",
+        keepalive: true,
+      }).catch(() => undefined);
+      open.current = null;
+    };
+    window.addEventListener("pagehide", hangUpNow);
+    return () => {
+      window.removeEventListener("pagehide", hangUpNow);
+      hangUpNow();
       room.current?.disconnect();
-    },
-    [],
-  );
+    };
+  }, []);
 
   useEffect(() => {
     if (!active) return;

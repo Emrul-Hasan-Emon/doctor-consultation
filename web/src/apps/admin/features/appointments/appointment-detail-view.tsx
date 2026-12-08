@@ -44,6 +44,7 @@ import type {
   Paginated,
 } from "@/apps/admin/lib/types";
 import { ChamberTypeBadge } from "@/shared/chamber/chamber-types";
+import { CallLog } from "@/apps/admin/features/calls/call-log";
 import { chamberLabel } from "./shared";
 import { STATUS_LABEL, StatusBadge } from "@/shared/ui/status-badge";
 
@@ -442,6 +443,12 @@ export function AppointmentDetailView({ id }: { id: number }) {
           )}
         </CardBody>
       </Card>
+
+      {a.chamber.chamberType === "ONLINE" && (
+        <div className="mt-6">
+          <CallLog appointmentId={id} />
+        </div>
+      )}
 
       <AppointmentActivity
         portal="admin"
