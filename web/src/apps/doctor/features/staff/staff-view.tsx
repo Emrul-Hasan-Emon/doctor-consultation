@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useState } from "react";
 import {
   keepPreviousData,
   useMutation,
@@ -23,15 +24,6 @@ import { Pagination } from "@/shared/ui/pagination";
 import { SearchInput } from "@/shared/ui/search-input";
 import { useToast } from "@/shared/ui/toast";
 import { FormError } from "@/shared/forms/form-error";
-import {
-  extrasBody,
-  initialExtras,
-  missingNid,
-  saveExtras,
-  StaffExtrasFields,
-  type StaffDocument,
-} from "@/shared/staff/staff-extras";
-import { useDoctorGeo } from "@/apps/doctor/features/profile/profile-view";
 import type { Paginated } from "@/shared/lib/types";
 import { api, errorMessage } from "@/apps/doctor/lib/api";
 import { useSession } from "@/apps/doctor/lib/queries";
@@ -44,189 +36,7 @@ const useRefresh = () => {
   return () => queryClient.invalidateQueries({ queryKey: ["staff"] });
 };
 
-/** Edits load the whole record, so documents and addresses are current. */
-function StaffForm({
-  member,
-  onClose,
-}: {
-  member: StaffMember | null;
-  onClose: () => void;
-}) {
-  const { data, error, refetch } = useQuery({
-    queryKey: ["staff-item", member?.id],
-    queryFn: () => api<StaffMember>(`${PATH}/${member?.id}`),
-    enabled: !!member,
-  });
-  if (!member) return <StaffFormBody member={null} onClose={onClose} />;
-  if (error || !data) {
-    return (
-      <Modal open title={member.name} onClose={onClose}>
-        {error ? (
-          <ErrorState message={errorMessage(error)} onRetry={() => refetch()} />
-        ) : (
-          <Spinner />
-        )}
-      </Modal>
-    );
-  }
-  return <StaffFormBody member={data} onClose={onClose} />;
-}
-
-function StaffFormBody({
-  member,
-  onClose,
-}: {
-  member: StaffMember | null;
-  onClose: () => void;
-}) {
-  const toast = useToast();
-  const refresh = useRefresh();
-  const queryClient = useQueryClient();
-  const [extras, setExtras] = useState(() =>
-    initialExtras(member ?? undefined),
-  );
-  const [documentError, setDocumentError] = useState<string | null>(null);
-  const [form, setForm] = useState({
-    name: member?.name ?? "",
-    nameBN: member?.nameBN ?? "",
-    mobile: member?.mobile ?? "",
-    email: member?.email ?? "",
-    password: "",
-    isActive: member?.isActive ?? true,
-  });
-  const text = (key: "name" | "nameBN" | "mobile" | "email" | "password") => ({
-    value: form[key],
-    onChange: (e: { target: { value: string } }) =>
-      setForm({ ...form, [key]: e.target.value }),
-  });
-
-  const save = useMutation({
-    mutationFn: async () => {
-      const body = {
-        name: form.name.trim(),
-        nameBN: form.nameBN.trim() || null,
-        mobile: form.mobile.trim(),
-        email: form.email.trim() || null,
-        ...extrasBody(extras),
-      };
-      const saved = member
-        ? await api<StaffMember>(`${PATH}/${member.id}`, {
-            method: "PATCH",
-            body: { ...body, isActive: form.isActive },
-          })
-        : await api<StaffMember>(PATH, {
-            method: "POST",
-            body: {
-              ...Object.fromEntries(
-                Object.entries(body).filter(([, v]) => v !== null),
-              ),
-              password: form.password,
-            },
-          });
-      try {
-        await saveExtras(api, PATH, saved.id, extras);
-      } catch (e) {
-        // The staff member exists: the rest can be added by editing them.
-        toast.error(`Saved, but ${errorMessage(e)}`);
-        return false;
-      }
-      return true;
-    },
-    onSuccess: async (complete) => {
-      await refresh();
-      if (complete) toast.success(member ? "Saved" : "Staff added");
-      onClose();
-    },
-  });
-
-  const removeDocument = async (doc: StaffDocument) => {
-    if (!member) return;
-    try {
-      await api(`${PATH}/${member.id}/media/${doc.id}`, { method: "DELETE" });
-      await queryClient.invalidateQueries({
-        queryKey: ["staff-item", member.id],
-      });
-      toast.success("Document removed");
-    } catch (e) {
-      toast.error(errorMessage(e));
-    }
-  };
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const problem = missingNid(extras, member ?? undefined);
-    setDocumentError(problem);
-    if (problem) return;
-    save.mutate();
-  };
-
-  return (
-    <Modal
-      open
-      title={member ? member.name : "Add staff"}
-      onClose={onClose}
-      size="lg"
-    >
-      <form onSubmit={submit} className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Name" required>
-            <Input {...text("name")} required maxLength={255} />
-          </Field>
-          <Field label="Name (Bangla)">
-            <Input {...text("nameBN")} maxLength={255} />
-          </Field>
-          <Field label="Mobile" required hint="They sign in with it">
-            <Input {...text("mobile")} required inputMode="tel" />
-          </Field>
-          <Field label="Email">
-            <Input {...text("email")} type="email" maxLength={255} />
-          </Field>
-        </div>
-        {member ? (
-          <label className="flex items-center gap-2 text-sm text-zinc-700">
-            <input
-              type="checkbox"
-              className="size-4 accent-teal-600"
-              checked={form.isActive}
-              onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
-            />
-            Can sign in
-          </label>
-        ) : (
-          <Field label="Password" required hint="At least 8 characters">
-            <Input
-              {...text("password")}
-              type="password"
-              autoComplete="new-password"
-              required
-              minLength={8}
-              maxLength={128}
-            />
-          </Field>
-        )}
-        <StaffExtrasFields
-          value={extras}
-          onChange={setExtras}
-          source={member ?? undefined}
-          useOptions={useDoctorGeo}
-          documentError={documentError}
-          onRemoveDocument={member ? removeDocument : undefined}
-        />
-        <FormError error={save.error} />
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" loading={save.isPending}>
-            Save
-          </Button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
-function PasswordForm({
+export function PasswordForm({
   member,
   onClose,
 }: {
@@ -294,7 +104,6 @@ function StaffList() {
   const refresh = useRefresh();
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const [editing, setEditing] = useState<StaffMember | "new" | null>(null);
   const [resetting, setResetting] = useState<StaffMember | null>(null);
   const [removing, setRemoving] = useState<StaffMember | null>(null);
   const query = { page, limit: 20, search };
@@ -316,7 +125,12 @@ function StaffList() {
   });
 
   const columns: Column<StaffMember>[] = [
-    { header: "Name", cell: (s) => <Person name={s.name} sub={s.nameBN} /> },
+    {
+      header: "Name",
+      cell: (s) => (
+        <Person name={s.name} sub={s.nameBN} src={s.profilePicUrl} />
+      ),
+    },
     { header: "Mobile", cell: (s) => s.mobile },
     { header: "Email", cell: (s) => s.email },
     { header: "Status", cell: (s) => <ActiveBadge active={s.isActive} /> },
@@ -325,9 +139,11 @@ function StaffList() {
       className: "text-right whitespace-nowrap",
       cell: (s) => (
         <>
-          <Button size="sm" variant="ghost" onClick={() => setEditing(s)}>
-            Edit
-          </Button>
+          <Link href={`/doctor/staff/${s.id}/edit`}>
+            <Button size="sm" variant="ghost">
+              Edit
+            </Button>
+          </Link>
           <Button size="sm" variant="ghost" onClick={() => setResetting(s)}>
             Password
           </Button>
@@ -345,10 +161,12 @@ function StaffList() {
         title="Staff"
         description="They manage your schedule, bookings and patients. Only you complete prescriptions."
         actions={
-          <Button onClick={() => setEditing("new")}>
-            <UserPlus className="size-4" aria-hidden />
-            Add staff
-          </Button>
+          <Link href="/doctor/staff/new">
+            <Button>
+              <UserPlus className="size-4" aria-hidden />
+              Add staff
+            </Button>
+          </Link>
         }
       />
       <Card className="overflow-hidden">
@@ -373,12 +191,6 @@ function StaffList() {
         />
         {data && <Pagination meta={data.meta} onPage={setPage} />}
       </Card>
-      {editing && (
-        <StaffForm
-          member={editing === "new" ? null : editing}
-          onClose={() => setEditing(null)}
-        />
-      )}
       {resetting && (
         <PasswordForm member={resetting} onClose={() => setResetting(null)} />
       )}

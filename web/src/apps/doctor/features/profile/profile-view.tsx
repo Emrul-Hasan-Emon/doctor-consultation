@@ -3,7 +3,19 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/shared/ui/button";
-import { Card, CardBody, CardHeader } from "@/shared/ui/card";
+import {
+  BadgeCheck,
+  Copy,
+  Home,
+  Image as ImageIcon,
+  KeyRound,
+  MapPin,
+  RefreshCw,
+  Wallet,
+} from "lucide-react";
+import { Avatar } from "@/shared/ui/avatar";
+import { PanelCard } from "@/shared/ui/panel-card";
+import { StickyActions } from "@/shared/forms/form-section";
 import { DescriptionList } from "@/shared/ui/description-list";
 import { EmptyState, ErrorState } from "@/shared/ui/empty-state";
 import { Field } from "@/shared/ui/field";
@@ -148,21 +160,22 @@ function Images({ profile }: { profile: DoctorProfile }) {
   });
 
   return (
-    <Card>
-      <CardHeader
-        title="Photo and signature"
-        description="The signature is printed on your completed prescriptions."
-        actions={
-          <Button
-            disabled={!changed}
-            loading={save.isPending}
-            onClick={() => save.mutate()}
-          >
-            Save images
-          </Button>
-        }
-      />
-      <CardBody className="space-y-4">
+    <PanelCard
+      icon={ImageIcon}
+      title="Photo and signature"
+      description="The signature is printed on your completed prescriptions."
+      bodyClassName="space-y-4 p-5"
+      actions={
+        <Button
+          disabled={!changed}
+          loading={save.isPending}
+          onClick={() => save.mutate()}
+        >
+          Save images
+        </Button>
+      }
+    >
+      <>
         <div className="flex flex-wrap gap-10">
           <ImageField
             label="Profile picture"
@@ -179,8 +192,8 @@ function Images({ profile }: { profile: DoctorProfile }) {
           />
         </div>
         <FormError error={save.error} />
-      </CardBody>
-    </Card>
+      </>
+    </PanelCard>
   );
 }
 
@@ -236,9 +249,12 @@ function Details({ profile }: { profile: DoctorProfile }) {
     );
   };
   const address = (prefix: "present" | "permanent", title: string) => (
-    <Card>
-      <CardHeader title={title} />
-      <CardBody className="space-y-4">
+    <PanelCard
+      icon={prefix === "present" ? MapPin : Home}
+      title={title}
+      bodyClassName="space-y-4 p-5"
+    >
+      <>
         <GeoFields
           useOptions={useDoctorGeo}
           value={form[prefix]}
@@ -253,15 +269,19 @@ function Details({ profile }: { profile: DoctorProfile }) {
             }
           />
         </Field>
-      </CardBody>
-    </Card>
+      </>
+    </PanelCard>
   );
 
   return (
     <form onSubmit={submit} className="space-y-6">
-      <Card>
-        <CardHeader title="Practice" />
-        <CardBody className="space-y-4">
+      <PanelCard
+        icon={Wallet}
+        title="Practice"
+        description="Fees, visit length and how you describe yourself."
+        bodyClassName="space-y-4 p-5"
+      >
+        <>
           <div className="grid gap-4 sm:grid-cols-4">
             {NUMBERS.map((n) => (
               <Field key={n.key} label={n.label} required={n.required}>
@@ -296,27 +316,28 @@ function Details({ profile }: { profile: DoctorProfile }) {
             en={text("biography", "About you", true)}
             bn={text("biographyBN", "About you (Bangla)", true)}
           />
-        </CardBody>
-      </Card>
+        </>
+      </PanelCard>
       <div className="grid gap-6 xl:grid-cols-2">
         {address("present", "Present address")}
         {address("permanent", "Permanent address")}
       </div>
       <FormError error={save.error} />
-      <div className="flex justify-end">
+      <StickyActions>
         <Button type="submit" disabled={missing} loading={save.isPending}>
           Save profile
         </Button>
-      </div>
+      </StickyActions>
     </form>
   );
 }
 
-/** The key patients type in their app to ask to join this doctor. */
-function AccessKeyCard({ value }: { value: string | null }) {
+/** Photo, name and the key patients type in their app to ask to join. */
+function ProfileHero({ profile }: { profile: DoctorProfile }) {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [confirm, setConfirm] = useState(false);
+  const value = profile.accessKey;
   const renew = useMutation({
     mutationFn: () =>
       api<{ accessKey: string }>("doctor/doctor/access-key", {
@@ -333,34 +354,62 @@ function AccessKeyCard({ value }: { value: string | null }) {
     },
   });
   return (
-    <Card>
-      <CardHeader
-        title="Your patient key"
-        description="Give it to a patient. They enter it in the app and you accept them from Join requests."
-        actions={
-          <Button variant="secondary" onClick={() => setConfirm(true)}>
-            Make a new key
-          </Button>
-        }
-      />
-      <CardBody>
-        <div className="flex flex-wrap items-center gap-4">
-          <span className="rounded-xl bg-ink-800 px-5 py-3 font-mono text-2xl font-bold tracking-[0.3em] text-white shadow-sm">
-            {value ?? "------"}
-          </span>
-          <Button
-            variant="secondary"
-            disabled={!value}
-            onClick={async () => {
-              if (!value) return;
-              await navigator.clipboard.writeText(value);
-              toast.success("Key copied");
-            }}
-          >
-            Copy
-          </Button>
+    <section className="flex flex-wrap items-center justify-between gap-6 overflow-hidden rounded-2xl bg-linear-to-br from-ink-900 via-ink-800 to-ink-700 p-6 shadow-lift sm:p-8">
+      <div className="flex min-w-0 items-center gap-5">
+        <Avatar
+          name={profile.name}
+          src={profile.profilePicUrl}
+          className="size-20 rounded-2xl text-2xl ring-4 ring-white/15"
+        />
+        <div className="min-w-0">
+          <h2 className="text-2xl font-bold tracking-tight text-white">
+            {profile.name}
+          </h2>
+          <p className="mt-1 text-sm text-teal-100/80">
+            {profile.specialities.map((s) => s.name).join(" · ") ||
+              "No speciality yet"}
+          </p>
+          <p className="mt-0.5 text-sm text-white/60">
+            {[profile.mobile, profile.email].filter(Boolean).join(" · ")}
+          </p>
         </div>
-      </CardBody>
+      </div>
+      <div className="flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2 ring-1 ring-white/15">
+        <KeyRound className="size-4 text-teal-300" aria-hidden />
+        <div className="leading-tight">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-teal-200/80">
+            Your patient key
+          </p>
+          <p className="font-mono text-lg font-bold tracking-[0.25em] text-white">
+            {value ?? "------"}
+          </p>
+        </div>
+        <button
+          type="button"
+          aria-label="Copy the key"
+          disabled={!value}
+          className="ml-1 cursor-pointer rounded-md p-1.5 text-white/70 hover:bg-white/10 hover:text-white"
+          onClick={async () => {
+            if (!value) return;
+            await navigator.clipboard.writeText(value);
+            toast.success("Key copied");
+          }}
+        >
+          <Copy className="size-4" aria-hidden />
+        </button>
+        <button
+          type="button"
+          aria-label="Make a new key"
+          className="cursor-pointer rounded-md p-1.5 text-white/70 hover:bg-white/10 hover:text-white"
+          onClick={() => setConfirm(true)}
+        >
+          <RefreshCw className="size-4" aria-hidden />
+        </button>
+      </div>
+      <p className="w-full text-[13px] text-white/60">
+        Give the key to a patient. They enter it in the app and you accept them
+        from Join requests.
+      </p>
       <ConfirmDialog
         open={confirm}
         title="Make a new key"
@@ -370,7 +419,7 @@ function AccessKeyCard({ value }: { value: string | null }) {
         onConfirm={() => renew.mutate()}
         onClose={() => setConfirm(false)}
       />
-    </Card>
+    </section>
   );
 }
 
@@ -389,13 +438,14 @@ export function ProfileView() {
     <>
       <PageHeader title="Profile" description="How you appear to patients." />
       <div className="space-y-6">
-        <AccessKeyCard value={data.accessKey} />
-        <Card>
-          <CardHeader
-            title="Registration"
-            description="Verified by the administrator. Ask them to change it."
-          />
-          <CardBody>
+        <ProfileHero profile={data} />
+        <PanelCard
+          icon={BadgeCheck}
+          title="Registration"
+          description="Verified by the administrator. Ask them to change it."
+          bodyClassName="p-5"
+        >
+          <>
             <DescriptionList
               items={[
                 { label: "Name", value: data.name },
@@ -419,8 +469,8 @@ export function ProfileView() {
                 },
               ]}
             />
-          </CardBody>
-        </Card>
+          </>
+        </PanelCard>
         <Images profile={data} />
         <Details profile={data} />
       </div>

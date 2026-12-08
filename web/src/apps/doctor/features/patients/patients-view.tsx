@@ -22,7 +22,7 @@ const columns: Column<DoctorPatient>[] = [
     header: "Patient",
     cell: (p) => (
       <Link href={`/doctor/patients/${p.id}`}>
-        <Person name={p.name} sub={p.nameBN} />
+        <Person name={p.name} sub={p.nameBN} src={p.profilePicUrl} />
       </Link>
     ),
   },
