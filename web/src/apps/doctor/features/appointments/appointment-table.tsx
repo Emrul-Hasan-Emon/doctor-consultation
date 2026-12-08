@@ -44,6 +44,7 @@ export function AppointmentTable({
   onRetry,
   emptyTitle,
   hidePatient,
+  hideWhere,
 }: {
   rows: DoctorAppointment[] | undefined;
   loading?: boolean;
@@ -52,13 +53,17 @@ export function AppointmentTable({
   emptyTitle: string;
   /** On a patient's own page every row is that patient. */
   hidePatient?: boolean;
+  /** On a chamber's own page every row is that chamber. */
+  hideWhere?: boolean;
 }) {
   const router = useRouter();
   return (
     <DataTable
-      columns={
-        hidePatient ? columns.filter((c) => c.header !== "Patient") : columns
-      }
+      columns={columns.filter(
+        (c) =>
+          !(hidePatient && c.header === "Patient") &&
+          !(hideWhere && c.header === "Where"),
+      )}
       rows={rows}
       rowKey={(a) => a.id}
       loading={loading}

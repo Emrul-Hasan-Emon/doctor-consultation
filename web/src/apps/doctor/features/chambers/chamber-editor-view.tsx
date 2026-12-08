@@ -9,6 +9,7 @@ import { Spinner } from "@/shared/ui/spinner";
 import { useHydrated } from "@/shared/lib/use-hydrated";
 import { api, errorMessage } from "@/apps/doctor/lib/api";
 import { useProfile } from "@/apps/doctor/lib/queries";
+import { ChamberBookings } from "./chamber-bookings";
 
 /** The shared chamber editor, for the signed in doctor's own chambers. */
 export function ChamberEditorView({
@@ -34,6 +35,7 @@ export function ChamberEditorView({
     schedulePath: () => "doctor/schedule",
     listHref: "/doctor/chambers",
     editHref: (id) => `/doctor/chambers/${id}/edit`,
+    bookings: (id) => <ChamberBookings chamberId={id} />,
     self: { id: profile.id, label: profile.name },
   };
   return <ChamberEditor portal={portal} chamberId={chamberId} type={type} />;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   Controller,
@@ -56,6 +56,8 @@ export interface ChamberPortal {
   schedulePath: (doctorId: number) => string;
   listHref: string;
   editHref: (chamberId: number) => string;
+  /** The bookings of a saved chamber, shown under its form. */
+  bookings?: (chamberId: number) => ReactNode;
   /** A doctor editing their own chambers. */
   self?: Option;
   /** Admin only: pick the doctor, and load one named in the address. */
@@ -228,7 +230,12 @@ export function ChamberEditor({
         />
       );
     if (!chamberQuery.data) return <Spinner />;
-    return <ChamberForm portal={portal} chamber={chamberQuery.data} />;
+    return (
+      <>
+        <ChamberForm portal={portal} chamber={chamberQuery.data} />
+        {portal.bookings?.(chamberQuery.data.id)}
+      </>
+    );
   }
   if (prefill.isLoading) return <Spinner />;
   return (

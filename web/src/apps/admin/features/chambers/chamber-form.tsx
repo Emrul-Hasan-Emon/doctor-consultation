@@ -6,6 +6,7 @@ import {
   ChamberEditor,
   type ChamberPortal,
 } from "@/shared/chamber/chamber-form";
+import { ChamberBookings } from "./chamber-bookings";
 
 const ADMIN: ChamberPortal = {
   api,
@@ -13,6 +14,7 @@ const ADMIN: ChamberPortal = {
   schedulePath: (id) => `admin/schedule/doctors/${id}`,
   listHref: "/admin/chambers",
   editHref: (id) => `/admin/chambers/${id}/edit`,
+  bookings: (id) => <ChamberBookings chamberId={id} />,
   searchDoctors: async (search) =>
     (
       await api<DoctorOption[]>("admin/doctor/options", { query: { search } })

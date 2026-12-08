@@ -30,7 +30,11 @@ import type {
   Paginated,
 } from "@/apps/admin/lib/types";
 import { ChamberTypeBadge } from "@/shared/chamber/chamber-types";
-import { chamberLabel, fetchDoctorOptions } from "./shared";
+import {
+  chamberLabel,
+  fetchChamberOptions,
+  fetchDoctorOptions,
+} from "./shared";
 import { STATUS_LABEL, StatusBadge } from "@/shared/ui/status-badge";
 
 const LIMIT = 20;
@@ -110,6 +114,8 @@ export function AppointmentsView() {
   const doctorName = lp.get("doctorName");
   const search = lp.get("search");
   const status = lp.get("status");
+  const chamberId = lp.get("chamberId");
+  const chamberName = lp.get("chamberName");
 
   const today = todayDhaka();
   const tomorrow = addDays(today, 1);
@@ -126,6 +132,7 @@ export function AppointmentsView() {
     from,
     to,
     doctorId,
+    chamberId,
     search,
     status,
   };
@@ -136,7 +143,14 @@ export function AppointmentsView() {
     placeholderData: (prev) => prev,
   });
 
-  const hasFilters = !!(from || to || doctorId || search || status);
+  const hasFilters = !!(
+    from ||
+    to ||
+    doctorId ||
+    chamberId ||
+    search ||
+    status
+  );
 
   return (
     <>
@@ -185,6 +199,8 @@ export function AppointmentsView() {
                     to: null,
                     doctorId: null,
                     doctorName: null,
+                    chamberId: null,
+                    chamberName: null,
                     search: null,
                     status: null,
                   })
@@ -194,7 +210,7 @@ export function AppointmentsView() {
               </Button>
             )}
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <Field label="From">
               <Input
                 type="date"
@@ -230,6 +246,32 @@ export function AppointmentsView() {
                   lp.set({
                     doctorId: o?.id ?? null,
                     doctorName: o?.label ?? null,
+                    chamberId: null,
+                    chamberName: null,
+                  })
+                }
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-sm font-medium text-zinc-700">Chamber</span>
+              <AsyncSelect
+                key={doctorId || "all"}
+                cacheKey={`appointment-filter-chamber-${doctorId || "all"}`}
+                fetchOptions={(search) => fetchChamberOptions(search, doctorId)}
+                placeholder="All chambers"
+                clearable
+                value={
+                  chamberId
+                    ? {
+                        id: Number(chamberId),
+                        label: chamberName || `Chamber #${chamberId}`,
+                      }
+                    : null
+                }
+                onChange={(o) =>
+                  lp.set({
+                    chamberId: o?.id ?? null,
+                    chamberName: o?.label ?? null,
                   })
                 }
               />

@@ -17,6 +17,8 @@ import { Pagination } from "@/shared/ui/pagination";
 import { SearchInput } from "@/shared/ui/search-input";
 import { STATUS_LABEL } from "@/shared/ui/status-badge";
 import { Tabs } from "@/shared/ui/tabs";
+import type { Chamber } from "@/shared/chamber/types";
+import { chamberLabel } from "@/shared/lib/chamber";
 import { todayDhaka } from "@/shared/lib/format";
 import { useListParams } from "@/shared/lib/use-list-params";
 import type { Paginated } from "@/shared/lib/types";
@@ -53,12 +55,19 @@ export function AppointmentsView() {
   const search = get("search");
   const status = get("status");
   const date = get("date");
+  const chamberId = get("chamberId");
+
+  const chambers = useQuery({
+    queryKey: ["chambers"],
+    queryFn: () => api<Chamber[]>("doctor/chamber"),
+  });
 
   const query = {
     page,
     limit: 20,
     search,
     status,
+    chamberId,
     ...range(tab, date),
   };
   const { data: summary } = useSummary();
@@ -135,6 +144,19 @@ export function AppointmentsView() {
               {Object.entries(STATUS_LABEL).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
+                </option>
+              ))}
+            </Select>
+            <Select
+              aria-label="Chamber"
+              className="w-56"
+              value={chamberId}
+              onChange={(e) => set({ chamberId: e.target.value })}
+            >
+              <option value="">All chambers</option>
+              {chambers.data?.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {chamberLabel(c)}
                 </option>
               ))}
             </Select>
