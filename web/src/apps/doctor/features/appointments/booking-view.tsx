@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { CalendarPlus } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/shared/ui/button";
 import { Card, CardBody } from "@/shared/ui/card";
+import { PageBanner } from "@/shared/ui/page-banner";
 import { Field } from "@/shared/ui/field";
 import { Select } from "@/shared/ui/input";
-import { PageHeader } from "@/shared/ui/page-header";
 import { Spinner } from "@/shared/ui/spinner";
 import { useToast } from "@/shared/ui/toast";
 import { AsyncSelect, type Option } from "@/shared/forms/async-select";
@@ -160,10 +161,11 @@ export function BookingView() {
 
   return (
     <>
-      <PageHeader
+      <PageBanner
+        icon={CalendarPlus}
         title="Book appointment"
-        description="The first free serial of the turn is given."
         back={{ href: "/doctor/appointments", label: "Appointments" }}
+        description="The first free serial of the turn is given."
       />
       <Card>
         <CardBody className="space-y-6">

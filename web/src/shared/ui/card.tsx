@@ -11,7 +11,7 @@ export function Card({
   return (
     <section
       className={cn(
-        "rounded-xl border border-zinc-200/80 bg-white shadow-card",
+        "overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-card",
         className,
       )}
     >
@@ -30,7 +30,7 @@ export function CardHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-6 py-4">
+    <header className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 bg-linear-to-r from-teal-50/60 to-white px-6 py-4">
       <div>
         <h2 className="text-[15px] font-bold tracking-tight text-zinc-900">
           {title}

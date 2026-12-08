@@ -17,7 +17,8 @@ import { Card, CardBody, CardHeader } from "@/shared/ui/card";
 import { Button } from "@/shared/ui/button";
 import { Field } from "@/shared/ui/field";
 import { Input, Select, Textarea } from "@/shared/ui/input";
-import { PageHeader } from "@/shared/ui/page-header";
+import { PageBanner } from "@/shared/ui/page-banner";
+import { Building2, Video } from "lucide-react";
 import { Spinner } from "@/shared/ui/spinner";
 import { ErrorState } from "@/shared/ui/empty-state";
 import { ConfirmDialog } from "@/shared/ui/modal";
@@ -408,7 +409,8 @@ function ChamberForm({
 
   return (
     <>
-      <PageHeader
+      <PageBanner
+        icon={online ? Video : Building2}
         title={
           isEdit
             ? (chamber.name ?? "Unnamed chamber")
