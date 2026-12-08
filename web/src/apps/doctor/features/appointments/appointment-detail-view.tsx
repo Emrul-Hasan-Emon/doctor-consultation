@@ -369,7 +369,12 @@ export function AppointmentDetailView({ id }: { id: number }) {
                   label: "Category",
                   value: data.category === "NEW" ? "New" : "Follow-up",
                 },
-                { label: "Booked by", value: ACTOR[data.bookedByType] },
+                {
+                  label: "Booked by",
+                  value: data.bookedByName
+                    ? `${data.bookedByName} (${ACTOR[data.bookedByType]})`
+                    : ACTOR[data.bookedByType],
+                },
                 ...(data.status === "CANCELLED"
                   ? [{ label: "Cancel reason", value: data.cancelReason }]
                   : []),

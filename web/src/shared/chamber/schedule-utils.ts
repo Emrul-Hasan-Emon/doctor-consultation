@@ -32,7 +32,8 @@ export function emptyTurn(defaultSlot: number | null): TurnDraft {
     endTime: "12:00",
     maxPatients: String(Math.min(10, fit || 10)),
     maxReportPatients: "",
-    slotDurationMinutes: "",
+    // Starts at the doctor's own visit length; it can be changed per turn.
+    slotDurationMinutes: defaultSlot ? String(defaultSlot) : "",
   };
 }
 

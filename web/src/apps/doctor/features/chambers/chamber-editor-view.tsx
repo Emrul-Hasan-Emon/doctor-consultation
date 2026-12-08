@@ -35,6 +35,7 @@ export function ChamberEditorView({
     schedulePath: () => "doctor/schedule",
     listHref: "/doctor/chambers",
     editHref: (id) => `/doctor/chambers/${id}/edit`,
+    historyHref: (id) => `/doctor/chambers/${id}/history`,
     bookings: (id) => <ChamberBookings chamberId={id} />,
     self: { id: profile.id, label: profile.name },
   };

@@ -283,7 +283,7 @@ export function ScheduleEditor({
                           />
                         </TurnInput>
                       )}
-                      <TurnInput label="Slot (min)">
+                      <TurnInput label="Period (min)">
                         <Input
                           type="number"
                           min={1}

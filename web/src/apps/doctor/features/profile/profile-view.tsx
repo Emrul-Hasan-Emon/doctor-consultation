@@ -42,6 +42,7 @@ import type { Ref } from "@/shared/lib/types";
 import { api, errorMessage, uploadImage } from "@/apps/doctor/lib/api";
 import { useProfile, useSession } from "@/apps/doctor/lib/queries";
 import type { DoctorProfile } from "@/apps/doctor/lib/types";
+import { ChangePassword } from "./change-password";
 
 function useLevel(level: string, parent: string, parentId: string) {
   return useQuery({
@@ -473,6 +474,7 @@ export function ProfileView() {
         </PanelCard>
         <Images profile={data} />
         <Details profile={data} />
+        <ChangePassword />
       </div>
     </>
   );

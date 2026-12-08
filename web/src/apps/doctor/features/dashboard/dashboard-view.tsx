@@ -8,8 +8,16 @@ import {
   CalendarDays,
   CalendarPlus,
   CircleCheck,
+  CircleX,
   Clock,
+  Copy,
+  Hourglass,
+  KeyRound,
+  PauseCircle,
+  PlayCircle,
+  UserCheck,
   UserPlus,
+  UserX,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -18,6 +26,7 @@ import { PanelCard } from "@/shared/ui/panel-card";
 import { DataTable, type Column } from "@/shared/ui/data-table";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { StatusBadge } from "@/shared/ui/status-badge";
+import { useToast } from "@/shared/ui/toast";
 import { cn } from "@/shared/lib/cn";
 import { formatDate, formatMoney, formatTime } from "@/shared/lib/format";
 import { useDhakaDate, useGreeting } from "@/shared/lib/use-dhaka-now";
@@ -32,18 +41,18 @@ function Stat({
   href,
   icon: Icon,
   tint,
+  hint,
 }: {
   label: string;
   value: number | undefined;
-  href: string;
+  href?: string;
   icon: LucideIcon;
   tint: string;
+  /** What the number means, in a sentence. */
+  hint: string;
 }) {
-  return (
-    <Link
-      href={href}
-      className="group relative overflow-hidden rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-card transition-all hover:-translate-y-0.5 hover:shadow-lift"
-    >
+  const body = (
+    <>
       <span
         aria-hidden
         className="absolute inset-x-0 top-0 h-1 bg-linear-to-r from-teal-500 to-teal-300 opacity-0 transition-opacity group-hover:opacity-100"
@@ -59,10 +68,122 @@ function Stat({
       <p className="mt-4 text-3xl font-bold tracking-tight text-zinc-900">
         {value?.toLocaleString("en-GB") ?? "–"}
       </p>
-      <p className="mt-0.5 text-[13px] font-semibold text-zinc-500">{label}</p>
+      <p className="mt-0.5 text-[13px] font-semibold text-zinc-700">{label}</p>
+      <p className="mt-1 text-xs leading-snug text-zinc-500">{hint}</p>
+    </>
+  );
+  const frame =
+    "group relative block overflow-hidden rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-card";
+  return href ? (
+    <Link
+      href={href}
+      className={cn(
+        frame,
+        "transition-all hover:-translate-y-0.5 hover:shadow-lift",
+      )}
+    >
+      {body}
     </Link>
+  ) : (
+    <div className={frame}>{body}</div>
   );
 }
+
+/** The doctor's key patients enter to ask to join them. */
+function CodeCard({ code }: { code: string | null | undefined }) {
+  const toast = useToast();
+  return (
+    <div className="relative overflow-hidden rounded-2xl border border-teal-200 bg-linear-to-br from-teal-50 to-white p-5 shadow-card">
+      <span className="flex size-11 items-center justify-center rounded-xl bg-teal-100 text-teal-700">
+        <KeyRound className="size-5" aria-hidden />
+      </span>
+      <div className="mt-4 flex items-center gap-2">
+        <p className="font-mono text-3xl font-bold tracking-[0.2em] text-zinc-900">
+          {code ?? "------"}
+        </p>
+        <button
+          type="button"
+          aria-label="Copy the code"
+          disabled={!code}
+          className="cursor-pointer rounded-md p-1.5 text-zinc-500 hover:bg-teal-100 hover:text-teal-800 disabled:cursor-default disabled:opacity-40"
+          onClick={async () => {
+            if (!code) return;
+            await navigator.clipboard.writeText(code);
+            toast.success("Code copied");
+          }}
+        >
+          <Copy className="size-4" aria-hidden />
+        </button>
+      </div>
+      <p className="mt-0.5 text-[13px] font-semibold text-zinc-700">
+        Your unique code
+      </p>
+      <p className="mt-1 text-xs leading-snug text-zinc-500">
+        Give it to a patient. They enter it in the app to ask to join you, and
+        you accept them from Join requests.
+      </p>
+    </div>
+  );
+}
+
+const STATUS_TILES = [
+  {
+    key: "pending",
+    status: "PENDING",
+    label: "Pending",
+    hint: "Booked by a patient and waiting for you or your staff to confirm.",
+    icon: Hourglass,
+    tint: "bg-amber-50 text-amber-700",
+  },
+  {
+    key: "confirmed",
+    status: "CONFIRMED",
+    label: "Confirmed",
+    hint: "Accepted and on the calendar, not started yet.",
+    icon: UserCheck,
+    tint: "bg-blue-50 text-blue-700",
+  },
+  {
+    key: "inProgress",
+    status: "IN_PROGRESS",
+    label: "In progress",
+    hint: "The patient is with you right now.",
+    icon: PlayCircle,
+    tint: "bg-teal-50 text-teal-700",
+  },
+  {
+    key: "onHold",
+    status: "ON_HOLD",
+    label: "On hold",
+    hint: "Started, then paused, for example while waiting for a report.",
+    icon: PauseCircle,
+    tint: "bg-violet-50 text-violet-700",
+  },
+  {
+    key: "completed",
+    status: "COMPLETED",
+    label: "Completed",
+    hint: "The consultation is finished.",
+    icon: CircleCheck,
+    tint: "bg-emerald-50 text-emerald-700",
+  },
+  {
+    key: "cancelled",
+    status: "CANCELLED",
+    label: "Cancelled",
+    hint: "Called off by the patient, your staff or you.",
+    icon: CircleX,
+    tint: "bg-red-50 text-red-700",
+  },
+  {
+    key: "noShow",
+    status: "NO_SHOW",
+    label: "No show",
+    hint: "The patient never came for a confirmed booking.",
+    icon: UserX,
+    tint: "bg-zinc-100 text-zinc-700",
+  },
+] as const;
 
 const columns: Column<DoctorAppointment>[] = [
   {
@@ -184,39 +305,64 @@ export function DashboardView() {
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <Stat
-          label="To be seen today"
-          value={
-            data &&
-            data.today.confirmed + data.today.inProgress + data.today.onHold
-          }
-          href="/doctor/appointments"
-          icon={Clock}
-          tint="bg-blue-50 text-blue-700"
-        />
-        <Stat
-          label="Completed visits"
-          value={data?.completedTotal}
-          href="/doctor/appointments"
-          icon={CircleCheck}
-          tint="bg-teal-50 text-teal-700"
-        />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <CodeCard code={profile?.accessKey} />
         <Stat
           label="Patients"
           value={data?.patients}
           href="/doctor/patients"
           icon={Users}
           tint="bg-violet-50 text-violet-700"
+          hint="People who have joined you and can book your time."
         />
         <Stat
-          label="Active chambers"
+          label="Chambers"
           value={data?.chambers}
           href="/doctor/chambers"
           icon={Building2}
           tint="bg-amber-50 text-amber-700"
+          hint="Active places you see patients, online consultation included."
+        />
+        <Stat
+          label="Staff"
+          value={data?.staff}
+          href="/doctor/staff"
+          icon={UserCheck}
+          tint="bg-blue-50 text-blue-700"
+          hint="Active people who manage your bookings on your behalf."
         />
       </div>
+
+      <PanelCard
+        icon={Clock}
+        title="Consultations by status"
+        description="All bookings so far, grouped by where they stand. Select one to see them."
+      >
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {STATUS_TILES.map((t) => (
+            <Stat
+              key={t.key}
+              label={t.label}
+              value={data?.allTime[t.key]}
+              href={`/doctor/appointments?status=${t.status}`}
+              icon={t.icon}
+              tint={t.tint}
+              hint={t.hint}
+            />
+          ))}
+          <Stat
+            label="To be seen today"
+            value={
+              data &&
+              data.today.confirmed + data.today.inProgress + data.today.onHold
+            }
+            href="/doctor/appointments?tab=today"
+            icon={CalendarClock}
+            tint="bg-sky-50 text-sky-700"
+            hint="Today's bookings that are confirmed, in progress or on hold."
+          />
+        </div>
+      </PanelCard>
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <PanelCard

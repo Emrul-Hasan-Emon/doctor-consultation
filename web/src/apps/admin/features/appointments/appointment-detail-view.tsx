@@ -308,7 +308,12 @@ export function AppointmentDetailView({ id }: { id: number }) {
                     </Badge>
                   ),
                 },
-                { label: "Booked by", value: ACTOR[a.bookedByType] },
+                {
+                  label: "Booked by",
+                  value: a.bookedByName
+                    ? `${a.bookedByName} (${ACTOR[a.bookedByType]})`
+                    : ACTOR[a.bookedByType],
+                },
                 { label: "Visit type", value: VISIT_LABEL[a.visitKind] },
                 {
                   label: a.reportSerial ? "Report serial" : "Slot number",

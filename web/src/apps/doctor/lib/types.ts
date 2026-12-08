@@ -92,6 +92,8 @@ export interface DoctorAppointmentDetail extends DoctorAppointment {
   cancelReason: string | null;
   cancelledByType: ActorType | null;
   bookedByType: ActorType;
+  /** Who booked it, as recorded at the time. */
+  bookedByName: string | null;
   statusLog: {
     fromStatus: AppointmentStatus | null;
     toStatus: AppointmentStatus;
@@ -142,20 +144,25 @@ export interface AvailabilityDay {
   }[];
 }
 
+export interface StatusCounts {
+  total: number;
+  pending: number;
+  confirmed: number;
+  inProgress: number;
+  onHold: number;
+  completed: number;
+  cancelled: number;
+  noShow: number;
+}
+
 export interface DoctorSummary {
   patients: number;
   chambers: number;
+  staff: number;
   completedTotal: number;
-  today: {
-    total: number;
-    pending: number;
-    confirmed: number;
-    inProgress: number;
-    onHold: number;
-    completed: number;
-    cancelled: number;
-    noShow: number;
-  };
+  today: StatusCounts;
+  /** Appointments of all dates, by status. */
+  allTime: StatusCounts;
   next7Days: number;
   appointments: DoctorAppointment[];
   upcoming: DoctorAppointment[];

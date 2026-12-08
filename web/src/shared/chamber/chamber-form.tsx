@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   Controller,
@@ -18,7 +18,7 @@ import { Button } from "@/shared/ui/button";
 import { Field } from "@/shared/ui/field";
 import { Input, Select, Textarea } from "@/shared/ui/input";
 import { PageBanner } from "@/shared/ui/page-banner";
-import { Building2, Video } from "lucide-react";
+import { Building2, Pencil, Video } from "lucide-react";
 import { Spinner } from "@/shared/ui/spinner";
 import { ErrorState } from "@/shared/ui/empty-state";
 import { ConfirmDialog } from "@/shared/ui/modal";
@@ -37,6 +37,8 @@ import {
   feePlanShape,
   type FeePlanValues,
 } from "./fee-plan-fields";
+import { ChamberDetails } from "./chamber-details";
+import { ChamberHistoryCard } from "./chamber-history";
 import { ScheduleEditor } from "./schedule-editor";
 import {
   emptyDays,
@@ -56,6 +58,8 @@ export interface ChamberPortal {
   schedulePath: (doctorId: number) => string;
   listHref: string;
   editHref: (chamberId: number) => string;
+  /** Every change ever made to a chamber. */
+  historyHref: (chamberId: number) => string;
   /** The bookings of a saved chamber, shown under its form. */
   bookings?: (chamberId: number) => ReactNode;
   /** A doctor editing their own chambers. */
@@ -210,6 +214,8 @@ export function ChamberEditor({
   type?: "ONLINE";
 }) {
   const { api, scope, loadDoctor } = portal;
+  // A saved chamber opens as plain facts; Edit opens the form.
+  const [editing, setEditing] = useState(false);
   const chamberQuery = useQuery({
     queryKey: ["chamber", chamberId],
     queryFn: () => api<Chamber>(`${scope}/chamber/${chamberId}`),
@@ -230,10 +236,50 @@ export function ChamberEditor({
         />
       );
     if (!chamberQuery.data) return <Spinner />;
+    const saved = chamberQuery.data;
+    const history = (
+      <div className="mt-6">
+        <ChamberHistoryCard
+          api={api}
+          scope={scope}
+          chamberId={saved.id}
+          viewAllHref={portal.historyHref(saved.id)}
+        />
+      </div>
+    );
+    if (editing)
+      return (
+        <>
+          <ChamberForm
+            portal={portal}
+            chamber={saved}
+            onClose={() => setEditing(false)}
+          />
+          {history}
+        </>
+      );
+    const online = saved.chamberType === "ONLINE";
     return (
       <>
-        <ChamberForm portal={portal} chamber={chamberQuery.data} />
-        {portal.bookings?.(chamberQuery.data.id)}
+        <PageBanner
+          icon={online ? Video : Building2}
+          title={saved.name ?? "Unnamed chamber"}
+          description={
+            portal.self
+              ? (saved.hospital?.name ?? undefined)
+              : `${saved.doctor.name}${saved.hospital ? ` at ${saved.hospital.name}` : ""}`
+          }
+          back={{ href: portal.listHref, label: "Chambers" }}
+          actions={
+            <Button onClick={() => setEditing(true)}>
+              <Pencil className="size-4" aria-hidden />
+              Edit chamber
+            </Button>
+          }
+        />
+        <ChamberDetails chamber={saved} showDoctor={!portal.self} />
+        {portal.bookings?.(saved.id)}
+        {history}
       </>
     );
   }
@@ -252,11 +298,14 @@ function ChamberForm({
   chamber,
   initialDoctor,
   type,
+  onClose,
 }: {
   portal: ChamberPortal;
   chamber?: Chamber;
   initialDoctor?: Option | null;
   type?: "ONLINE";
+  /** Leaves the form for the plain view of a saved chamber. */
+  onClose?: () => void;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -301,6 +350,33 @@ function ChamberForm({
   });
   const defaults = week.data?.doctor;
   const defaultSlot = defaults?.consultationDurationMinutes ?? null;
+
+  // A new chamber starts from the doctor's own fee, follow-up fee and visit
+  // length. A value the user changed is left alone when the doctor changes.
+  const seeded = useRef<NonNullable<typeof defaults> | null>(null);
+  useEffect(() => {
+    if (isEdit || !defaults || seeded.current?.id === defaults.id) return;
+    const before = seeded.current;
+    seeded.current = defaults;
+    const fee = form.getValues("fee");
+    if (!fee || (before && fee === String(before.fee)))
+      setValue("fee", String(defaults.fee));
+    const rows = form.getValues("followUps");
+    const untouched =
+      !rows.length ||
+      (before &&
+        rows.length === 1 &&
+        rows[0].value === "1" &&
+        rows[0].unit === "MONTH" &&
+        rows[0].fee === String(before.followupFee));
+    if (untouched)
+      setValue(
+        "followUps",
+        defaults.followupFee > 0
+          ? [{ value: "1", unit: "MONTH", fee: String(defaults.followupFee) }]
+          : [],
+      );
+  }, [isEdit, defaults, form, setValue]);
 
   // Weekly schedule: part of this page on create, saved separately on edit.
   const [days, setDays] = useState<DayDraft[]>(
@@ -352,7 +428,9 @@ function ChamberForm({
       await qc.invalidateQueries({ queryKey: ["chambers"] });
       await qc.invalidateQueries({ queryKey: ["chamber", chamber?.id] });
       qc.invalidateQueries({ queryKey: ["doctor-schedule"] });
+      qc.invalidateQueries({ queryKey: ["chamber-changes"] });
       toast.success("Chamber saved");
+      onClose?.();
     },
   });
 
@@ -367,6 +445,7 @@ function ChamberForm({
       await qc.invalidateQueries({ queryKey: ["chamber", chamber?.id] });
       qc.invalidateQueries({ queryKey: ["schedule"] });
       qc.invalidateQueries({ queryKey: ["doctor-schedule"] });
+      qc.invalidateQueries({ queryKey: ["chamber-changes"] });
       toast.success("Schedule saved");
       setShowScheduleErrors(false);
       setScheduleVersion((v) => v + 1);
@@ -435,9 +514,16 @@ function ChamberForm({
         back={{ href: listHref, label: "Chambers" }}
         actions={
           isEdit ? (
-            <Button variant="danger" onClick={() => setConfirmDelete(true)}>
-              Delete chamber
-            </Button>
+            <>
+              {onClose && (
+                <Button variant="secondary" onClick={onClose}>
+                  Cancel
+                </Button>
+              )}
+              <Button variant="danger" onClick={() => setConfirmDelete(true)}>
+                Delete chamber
+              </Button>
+            </>
           ) : undefined
         }
       />

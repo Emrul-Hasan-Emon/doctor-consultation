@@ -28,10 +28,10 @@ import type { DoctorAppointment } from "@/apps/doctor/lib/types";
 import { AppointmentTable } from "./appointment-table";
 
 const TABS = [
+  { key: "all", label: "All" },
   { key: "today", label: "Today" },
   { key: "upcoming", label: "Upcoming" },
   { key: "past", label: "Past" },
-  { key: "all", label: "All" },
 ];
 
 const shift = (date: string, days: number) => {
@@ -50,7 +50,7 @@ function range(tab: string, date: string) {
 }
 
 export function AppointmentsView() {
-  const { get, page, set } = useListParams({ tab: "today" });
+  const { get, page, set } = useListParams({ tab: "all" });
   const tab = get("tab");
   const search = get("search");
   const status = get("status");

@@ -368,6 +368,8 @@ export interface AppointmentListItem {
     hospital: Ref | null;
   };
   bookedByType: ActorType;
+  /** Who booked it, as recorded at the time. */
+  bookedByName: string | null;
   createdAt: string;
 }
 

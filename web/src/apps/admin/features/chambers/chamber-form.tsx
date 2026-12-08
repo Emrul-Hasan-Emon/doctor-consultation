@@ -14,6 +14,7 @@ const ADMIN: ChamberPortal = {
   schedulePath: (id) => `admin/schedule/doctors/${id}`,
   listHref: "/admin/chambers",
   editHref: (id) => `/admin/chambers/${id}/edit`,
+  historyHref: (id) => `/admin/chambers/${id}/history`,
   bookings: (id) => <ChamberBookings chamberId={id} />,
   searchDoctors: async (search) =>
     (
