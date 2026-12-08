@@ -11,10 +11,14 @@ import {
   Post,
   Put,
   Query,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiOkResponse,
@@ -24,6 +28,10 @@ import {
 import { Actor } from '../../auth/decorators/actor.decorator';
 import { ApiPaginatedResponse } from '../../shared/dto/paginated';
 import { PaginationQueryDto } from '../../shared/dto/pagination-query.dto';
+import {
+  IMAGE_BODY,
+  ImageUpload,
+} from '../../shared/upload/image-upload.interceptor';
 import type { AuthActor } from '../../auth/types/auth-actor';
 import {
   AddPatientDoctorDto,
@@ -130,5 +138,28 @@ export class AdminPatientController {
     @Actor() actor: AuthActor,
   ) {
     await this.service.removeDoctor(id, doctorId, actor);
+  }
+
+  @Post(':id/photo')
+  @UseInterceptors(ImageUpload())
+  @ApiConsumes('multipart/form-data')
+  @ApiBody(IMAGE_BODY)
+  @ApiOperation({ summary: 'Upload or replace the profile picture' })
+  @ApiOkResponse({ type: PatientResponseDto })
+  setPhoto(
+    @Param('id', ParseIntPipe) id: number,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Actor() actor: AuthActor,
+  ) {
+    return this.service.setPhoto(id, file, actor);
+  }
+
+  @Delete(':id/photo')
+  @ApiOkResponse({ type: PatientResponseDto })
+  removePhoto(
+    @Param('id', ParseIntPipe) id: number,
+    @Actor() actor: AuthActor,
+  ) {
+    return this.service.removePhoto(id, actor);
   }
 }

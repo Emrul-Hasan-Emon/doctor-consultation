@@ -234,6 +234,7 @@ export class AdminDoctorService {
     ]);
     return {
       ...item,
+      accessKey: doctor.accessKey,
       signaturePath: doctor.signaturePath,
       signatureUrl: await this.uploads.url(
         doctor.signaturePath,
@@ -245,6 +246,10 @@ export class AdminDoctorService {
       present,
       permanent,
     };
+  }
+
+  async regenerateAccessKey(id: number, actor: AuthActor) {
+    return { accessKey: await this.common.regenerateAccessKey(id, actor) };
   }
 
   async create(
@@ -268,6 +273,7 @@ export class AdminDoctorService {
           accountId: account.id,
           ...pickDefined(dto, PROFILE_FIELDS),
           bmdcCode,
+          accessKey: await this.common.newAccessKey(manager),
         }),
       );
       const signIn = canSignIn({

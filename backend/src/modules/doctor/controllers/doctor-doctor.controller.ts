@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Patch,
   Post,
   UploadedFile,
@@ -87,5 +88,13 @@ export class DoctorDoctorController {
   @Delete('signature')
   removeSignature(@Actor() actor: AuthActor) {
     return this.service.removeImage(actor, own(actor), 'signature');
+  }
+
+  @UseGuards(DoctorGuard)
+  @Post('access-key')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Make a new key; the old one stops working' })
+  newAccessKey(@Actor() actor: AuthActor) {
+    return this.service.regenerateAccessKey(actor, own(actor));
   }
 }

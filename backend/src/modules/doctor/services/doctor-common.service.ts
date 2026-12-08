@@ -1,4 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import type { EntityManager } from 'typeorm';
+import { generateAccessKey } from '../utils/access-key';
 import type { AuthActor } from '../../auth/types/auth-actor';
 import { AuditService } from '../../shared/audit/audit.service';
 import {
@@ -34,6 +36,43 @@ export class DoctorCommonService {
     private readonly audit: AuditService,
     private readonly uploads: UploadService,
   ) {}
+
+  /** A key no other doctor has. 32^6 keys, so a repeat is very rare. */
+  async newAccessKey(manager: EntityManager): Promise<string> {
+    for (let i = 0; i < 10; i++) {
+      const key = generateAccessKey();
+      const taken = await manager
+        .getRepository(Doctor)
+        .exists({ where: { accessKey: key }, withDeleted: true });
+      if (!taken) return key;
+    }
+    throw new Error('Could not make a free doctor key');
+  }
+
+  /** Gives the doctor a fresh key; the old one stops working at once. */
+  async regenerateAccessKey(id: number, actor: AuthActor): Promise<string> {
+    return this.db.transaction(async (manager) => {
+      const repo = manager.getRepository(Doctor);
+      const doctor = await repo.findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!doctor) throw new NotFoundException('Doctor not found');
+      const key = await this.newAccessKey(manager);
+      await repo.update(id, { accessKey: key });
+      await this.audit.log(
+        actor,
+        {
+          action: 'DOCTOR_NEW_ACCESS_KEY',
+          entityType: 'Doctor',
+          entityId: id,
+          onBehalfOfDoctorId: id,
+        },
+        manager,
+      );
+      return key;
+    });
+  }
 
   async setImage(
     id: number,

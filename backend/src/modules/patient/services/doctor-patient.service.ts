@@ -84,6 +84,16 @@ export class DoctorPatientService {
     }
   }
 
+  async setPhoto(
+    actor: AuthActor,
+    doctorId: number,
+    patientId: number,
+    file: Express.Multer.File | undefined,
+  ): Promise<DoctorPatientDto> {
+    await this.common.setPhoto(patientId, file, actor, doctorId);
+    return this.get(doctorId, patientId);
+  }
+
   private links(doctorId: number): SelectQueryBuilder<DoctorPatient> {
     return this.db.doctorPatientRepository
       .createQueryBuilder('dp')
@@ -105,6 +115,7 @@ function toDto({ patient: p, createdAt }: DoctorPatient): DoctorPatientDto {
     district: toRef(p.district),
     address: p.address,
     addressBN: p.addressBN,
+    profilePicUrl: p.profilePicUrl,
     isActive: p.isActive,
     linkedAt: createdAt,
   };

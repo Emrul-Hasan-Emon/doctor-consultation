@@ -113,6 +113,7 @@ export class PatientResponseDto {
   @ApiProperty({ type: RefDto }) district: RefDto;
   @ApiProperty({ type: String, nullable: true }) address: string | null;
   @ApiProperty({ type: String, nullable: true }) addressBN: string | null;
+  @ApiProperty({ type: String, nullable: true }) profilePicUrl: string | null;
   @ApiProperty() isActive: boolean;
   @ApiProperty({ enum: ActorType }) createdByType: ActorType;
   @ApiProperty({ type: [PatientDoctorRefDto] }) doctors: PatientDoctorRefDto[];

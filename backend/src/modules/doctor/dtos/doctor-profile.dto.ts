@@ -33,6 +33,8 @@ export class UpdateProfileDto extends PickType(UpdateDoctorDto, SELF_FIELDS) {}
 
 export class DoctorProfileDto {
   @ApiProperty() id: number;
+  /** What a patient types in the app to ask to join you. */
+  @ApiProperty({ nullable: true, type: String }) accessKey: string | null;
   @ApiProperty() name: string;
   @ApiProperty({ nullable: true, type: String }) nameBN: string | null;
   @ApiProperty() mobile: string;

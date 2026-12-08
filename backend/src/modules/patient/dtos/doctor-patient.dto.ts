@@ -21,6 +21,7 @@ export class DoctorPatientDto {
   @ApiProperty({ type: RefDto }) district: RefDto;
   @ApiProperty({ type: String, nullable: true }) address: string | null;
   @ApiProperty({ type: String, nullable: true }) addressBN: string | null;
+  @ApiProperty({ type: String, nullable: true }) profilePicUrl: string | null;
   @ApiProperty() isActive: boolean;
   @ApiProperty({ description: 'When the patient joined this doctor' })
   linkedAt: Date;

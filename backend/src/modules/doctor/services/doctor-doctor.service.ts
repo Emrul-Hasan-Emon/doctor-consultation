@@ -48,6 +48,7 @@ export class DoctorDoctorService {
         (typeof SELF_FIELDS)[number]
       >),
       id: d.id,
+      accessKey: d.accessKey,
       name: d.name,
       mobile: d.account.mobile,
       email: d.account.email,
@@ -123,5 +124,11 @@ export class DoctorDoctorService {
   ): Promise<DoctorProfileDto> {
     await this.common.removeImage(doctorId, kind, actor);
     return this.profile(doctorId);
+  }
+
+  async regenerateAccessKey(actor: AuthActor, doctorId: number) {
+    return {
+      accessKey: await this.common.regenerateAccessKey(doctorId, actor),
+    };
   }
 }

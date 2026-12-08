@@ -6,10 +6,14 @@ import {
   ParseIntPipe,
   Post,
   Query,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
@@ -17,6 +21,10 @@ import {
 } from '@nestjs/swagger';
 import { Actor } from '../../auth/decorators/actor.decorator';
 import { DoctorPortalGuard } from '../../auth/guards/doctor-portal.guard';
+import {
+  IMAGE_BODY,
+  ImageUpload,
+} from '../../shared/upload/image-upload.interceptor';
 import type { AuthActor } from '../../auth/types/auth-actor';
 import {
   DoctorCreatePatientDto,
@@ -52,5 +60,19 @@ export class DoctorPatientController {
   @ApiCreatedResponse({ type: DoctorPatientDto })
   create(@Actor() actor: AuthActor, @Body() dto: DoctorCreatePatientDto) {
     return this.service.create(actor, actor.doctorId as number, dto);
+  }
+
+  @Post(':id/photo')
+  @UseInterceptors(ImageUpload())
+  @ApiConsumes('multipart/form-data')
+  @ApiBody(IMAGE_BODY)
+  @ApiOperation({ summary: 'Set the picture of a patient on your list' })
+  @ApiOkResponse({ type: DoctorPatientDto })
+  setPhoto(
+    @Actor() actor: AuthActor,
+    @Param('id', ParseIntPipe) id: number,
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ) {
+    return this.service.setPhoto(actor, actor.doctorId as number, id, file);
   }
 }

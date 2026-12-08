@@ -284,6 +284,8 @@ export class DoctorAddressDto {
 }
 
 export class DoctorResponseDto extends DoctorListItemDto {
+  /** What a patient types in the app to ask to join this doctor. */
+  @ApiProperty({ type: String, nullable: true }) accessKey: string | null;
   @ApiProperty({ type: String, nullable: true }) signaturePath: string | null;
   @ApiProperty({
     type: String,

@@ -20,7 +20,7 @@ import {
   Speciality,
   UserAccount,
 } from '../../../database/entities';
-import { ActorType, UserType } from '../../../database/enums';
+import { ActorType, LinkApproval, UserType } from '../../../database/enums';
 import { AccountService } from '../../auth/services/account.service';
 import { assertNotNull, pickDefined } from '../../shared/utils/pick-defined';
 import {
@@ -267,7 +267,11 @@ export class AdminPatientService {
       if (diff.toReactivate.length) {
         await repo.update(
           { patientId: id, doctorId: In(diff.toReactivate) },
-          { isActive: true, deactivatedAt: null },
+          {
+            isActive: true,
+            deactivatedAt: null,
+            approval: LinkApproval.APPROVED,
+          },
         );
       }
       if (diff.toDeactivate.length) {
@@ -296,6 +300,20 @@ export class AdminPatientService {
     return this.get(id);
   }
 
+  async setPhoto(
+    id: number,
+    file: Express.Multer.File | undefined,
+    actor: AuthActor,
+  ): Promise<PatientResponseDto> {
+    await this.common.setPhoto(id, file, actor);
+    return this.get(id);
+  }
+
+  async removePhoto(id: number, actor: AuthActor): Promise<PatientResponseDto> {
+    await this.common.removePhoto(id, actor);
+    return this.get(id);
+  }
+
   async addDoctor(
     id: number,
     doctorId: number,
@@ -309,7 +327,11 @@ export class AdminPatientService {
       if (link?.isActive)
         throw new ConflictException('Patient is already linked to this doctor');
       if (link) {
-        await repo.update(link.id, { isActive: true, deactivatedAt: null });
+        await repo.update(link.id, {
+          isActive: true,
+          deactivatedAt: null,
+          approval: LinkApproval.APPROVED,
+        });
       } else {
         await repo.save(
           repo.create({
@@ -421,6 +443,7 @@ export class AdminPatientService {
       district: ref(p.district),
       address: p.address,
       addressBN: p.addressBN,
+      profilePicUrl: p.profilePicUrl,
       isActive: p.isActive,
       createdByType: p.creatorType as ActorType,
       doctors,

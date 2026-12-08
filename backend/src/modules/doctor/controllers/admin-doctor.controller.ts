@@ -113,6 +113,16 @@ export class AdminDoctorController {
     await this.service.resetPassword(id, dto.password, actor);
   }
 
+  @Post(':id/access-key')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Make a new key; the old one stops working' })
+  newAccessKey(
+    @Param('id', ParseIntPipe) id: number,
+    @Actor() actor: AuthActor,
+  ) {
+    return this.service.regenerateAccessKey(id, actor);
+  }
+
   @Post(':id/profile-pic')
   @UseInterceptors(ImageUpload())
   @ApiConsumes('multipart/form-data')
