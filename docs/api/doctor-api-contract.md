@@ -28,9 +28,11 @@ Doctor only. Another doctor's staff member is a 404.
 
 | Route | Notes |
 |---|---|
-| `GET /?search&isActive&page&limit`, `GET :id` | `{ id, accountId, doctorId, doctor, name, nameBN, mobile, email, isActive, createdAt }` |
-| `POST /` | `{ name, nameBN?, mobile, email?, password }`, at least 8 characters |
-| `PATCH :id` | `{ name?, nameBN?, mobile?, email?, isActive? }`; deactivating ends their sessions |
+| `GET /?search&isActive&page&limit`, `GET :id` | the same resource as the [admin API](admin-api-contract.md): contact, photo, signature, addresses, `media[]`, `missingDocuments` |
+| `POST /` | `{ name, nameBN?, mobile, email?, password, present*/permanent* address fields? }`, password at least 8 characters |
+| `PATCH :id` | `{ name?, nameBN?, mobile?, email?, isActive?, address fields? }`; deactivating ends their sessions |
+| `POST|DELETE :id/profile-pic`, `:id/signature` | multipart `file` |
+| `POST :id/media`, `DELETE :id/media/:mediaId` | a document: `type` and `file`, as in the admin API |
 | `POST :id/reset-password` | `{ password }`, 204 |
 | `DELETE :id` | soft delete, 204 |
 
@@ -90,9 +92,19 @@ Rescheduling: `GET slots?turnId&date&visitKind` lists the serials of an own turn
 | `GET /?search&page&limit` | patients with an active link to the doctor |
 | `GET :id` | 404 unless linked |
 | `POST /` | `{ name, nameBN?, mobile, divisionId, districtId, address?, addressBN? }`, linked to the doctor |
+| `POST :id/photo` | multipart `file`: the picture of a patient on the doctor's list (404 otherwise) |
 
 - A response never lists the patient's other doctors. There is no update or delete route.
 - A mobile that is already registered is a 409. An existing patient is **not** linked automatically, because that would show their details to any doctor who knows the number: an administrator links them.
+
+## Join requests `/api/doctor/patient-request`
+
+| Route | Notes |
+|---|---|
+| `GET /?approval&page&limit` | the patients who typed the doctor's key; `PENDING` (default) or `REJECTED` |
+| `POST :id/approve`, `POST :id/reject` | 204; another doctor's request is a 404, an answered one a 409. Staff may answer |
+
+The doctor's own six character key is `accessKey` in `GET doctor/profile`; `POST doctor/doctor/access-key` makes a new one (doctor only) and the old one stops working.
 
 ## Chambers `/api/doctor/chamber`
 

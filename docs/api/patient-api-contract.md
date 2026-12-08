@@ -26,7 +26,10 @@ Development: `OTP_ECHO=true` adds `devCode` to the request answer. It is ignored
 | `GET patient/doctor` | The linked doctors who can take bookings: name, photo, specialities, degrees, working place, biography. |
 | `GET patient/doctor/current` | The chosen doctor. 404 until one is chosen. |
 | `GET patient/chamber` | Active chambers of the chosen doctor: name, type, hospital, address, standard fee, advance booking days. |
-| `GET patient/patient/profile` | Own details. |
+| `GET patient/patient/profile` | Own details, with `profilePicUrl`. |
+| `POST patient/patient/photo`, `DELETE patient/patient/photo` | The optional profile picture (multipart `file`). |
+| `POST patient/patient/join { key }` | Ask to join a doctor with the six character key. The case and spaces do not matter. Wrong, unused or unavailable keys are all `404 No doctor has this key`; 409 if already with the doctor or already asked. Ten tries a minute. The request is `PENDING` until the doctor or an administrator accepts, and the patient is on none of the doctor's lists until then. Asking again after a refusal is allowed. |
+| `GET patient/patient/requests` | Own requests that are waiting or were refused: `{ id, doctor, approval, requestedAt }`. |
 
 ## Appointments
 

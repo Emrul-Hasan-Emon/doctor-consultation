@@ -45,8 +45,17 @@ Source of truth for the backend admin routes and the admin web portal. Swagger a
 
 ## Doctor staff `/api/admin/doctor-staff`
 - `GET /` (`doctorId`, `search`, `isActive`). `GET /:id`. `POST /`. `PATCH /:id`. `POST /:id/reset-password { password }` (204). `DELETE /:id` (204, soft delete; the mobile can be used again).
-- Resource: `{ id, accountId, doctorId, doctor: Ref, name, nameBN, mobile, email, isActive, createdAt }`
-- Create: `doctorId` (req), `name` (req), `nameBN`, `mobile` (req), `email`, `password` (req, min 8). Patch: `name`, `nameBN`, `mobile`, `email`, `isActive`.
+- Resource: `{ id, accountId, doctorId, doctor: Ref, name, nameBN, mobile, email, isActive, createdAt, profilePicUrl, signatureUrl, present, permanent, media, missingDocuments }`. `present` and `permanent` are `{ divisionId, districtId, areaId, subAreaId, address, division, district, area, subArea }`. `signatureUrl` is a ten minute link.
+- Create: `doctorId` (req), `name` (req), `nameBN`, `mobile` (req), `email`, `password` (req, min 8), and the `present*` and `permanent*` address fields as for a doctor. Patch: the same without `doctorId` and `password`, plus `isActive`.
+- `POST|DELETE /:id/profile-pic` and `/:id/signature` (multipart `file`, JPG, PNG or WebP up to 2 MB; the signature is private). The answer is the staff resource.
+- `POST /:id/media` (multipart: `type` and `file`): a document, kept private. `type` is `NID_FRONT`, `NID_BACK`, `SSC`, `HSC` or `OTHER`. The kind (`IMAGE`, `VIDEO`, `PDF`, `DOC`) is read from the file's first bytes: images, PDF, Word (doc, docx) and video (MP4, WebM) up to 20 MB; anything else is 400. A new `NID_FRONT` or `NID_BACK` replaces the old one; the other types pile up. `DELETE /:id/media/:mediaId`.
+- `media[]` is `{ id, type, mediaType, fileName, url (ten minute link), createdAt }`. `missingDocuments` lists the required types not uploaded yet: only the national ID, both sides, is required. The API does not refuse a staff member without it (files cannot ride in the JSON create); the forms ask for it before saving.
+- Table `staff_media`: `staffId`, `type`, `mediaType`, `mediaPath`, `mediaUrl`, `fileName` and the usual creator fields. Staff also keep `profilePicPath`, `profilePicUrl`, `signaturePath`, `signatureUrl` and both addresses.
+
+## Join requests `/api/admin/patient-request`
+- `GET /?doctorId&approval&page&limit`: patients who asked to join a doctor with the key. `approval` is `PENDING` (default) or `REJECTED`. Item: `{ id, patientId, name, nameBN, mobile, profilePicUrl, doctor: Ref, approval, requestedAt }`.
+- `POST /:id/approve` and `POST /:id/reject` (204). 404 for an unknown request, 409 if it was answered already. Approving activates the link; until then the patient is on no list of the doctor and cannot book.
+- A doctor has a six character `accessKey` (letters and digits without I, O, 0, 1), shown in the doctor resource. `POST /api/admin/doctor/:id/access-key` makes a new one; the old one stops working.
 
 ## Patient `/api/admin/patient`
 - `GET /` (`search` name or mobile; `divisionId`, `districtId`, `doctorId` (linked, active), `isActive`).
@@ -54,7 +63,8 @@ Source of truth for the backend admin routes and the admin web portal. Swagger a
 - `GET /:id/doctors` (paginated): items `{ linkId, doctorId, name, nameBN, mobile, speciality: Ref | null, isActive, linkedAt }` (active links).
 - `PUT /:id/doctors { doctorIds: number[] }` (min 1) sets the active set: adds new links, reactivates old, deactivates others.
 - `POST /:id/doctors { doctorId }`, `DELETE /:id/doctors/:doctorId` (409 if it is the last active doctor).
-- Resource: `{ id, accountId, name, nameBN, mobile, divisionId, districtId, division: Ref, district: Ref, address, addressBN, isActive, createdByType, doctors: { doctorId, name, nameBN }[] (active), createdAt, updatedAt }`
+- `POST /:id/photo` (multipart `file`) and `DELETE /:id/photo`: the optional profile picture (`profilePicPath`, `profilePicUrl`).
+- Resource: `{ id, accountId, name, nameBN, mobile, profilePicUrl, divisionId, districtId, division: Ref, district: Ref, address, addressBN, isActive, createdByType, doctors: { doctorId, name, nameBN }[] (active), createdAt, updatedAt }`
 - Create: `name`, `mobile`, `divisionId`, `districtId` (req), `nameBN`, `address`, `addressBN`, `doctorIds` (req, min 1, unique, all active doctors). Patch: same without `doctorIds`, plus `isActive`.
 
 ## Chamber `/api/admin/chamber`
