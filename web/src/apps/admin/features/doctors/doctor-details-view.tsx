@@ -244,11 +244,11 @@ export function DoctorDetailsView({ id }: { id: number }) {
                 <ActiveBadge active={d.isActive} />
               </div>
               <p className="mt-1 text-sm text-teal-100/80">
-                {d.specialities.map((s) => s.name).join(" � ") ||
+                {d.specialities.map((s) => s.name).join(" · ") ||
                   "No speciality yet"}
               </p>
               <p className="mt-0.5 text-sm text-white/60">
-                {[d.mobile, d.email].filter(Boolean).join(" � ")}
+                {[d.mobile, d.email].filter(Boolean).join(" · ")}
               </p>
             </div>
           </div>

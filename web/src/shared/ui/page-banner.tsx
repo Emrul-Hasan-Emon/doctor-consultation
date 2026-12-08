@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { useHydrated } from "@/shared/lib/use-hydrated";
 import { ArrowLeft, type LucideIcon } from "lucide-react";
 
 export interface BannerStat {
@@ -25,6 +28,8 @@ export function PageBanner({
   stats?: BannerStat[];
   back?: { href: string; label: string };
 }) {
+  // Numbers may come from the browser's cache: show them after hydration.
+  const hydrated = useHydrated();
   return (
     <>
       {back && (
@@ -65,7 +70,7 @@ export function PageBanner({
                   </span>
                   <span>
                     <span className="block text-xl font-bold leading-none text-white">
-                      {value ?? "–"}
+                      {hydrated ? (value ?? "–") : "–"}
                     </span>
                     <span className="text-xs text-white/60">{label}</span>
                   </span>
