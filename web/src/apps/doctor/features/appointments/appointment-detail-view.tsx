@@ -46,6 +46,8 @@ import {
 } from "@/shared/lib/format";
 import { api, errorMessage } from "@/apps/doctor/lib/api";
 import { AppointmentActivity } from "@/shared/activity/appointment-activity";
+import { CallLog } from "@/apps/doctor/features/calls/call-log";
+import { CallPanel } from "@/apps/doctor/features/calls/call-panel";
 import { loadActivity } from "@/apps/doctor/features/activity/activity-view";
 import type { Prescription } from "@/apps/doctor/lib/prescription";
 import type {
@@ -309,6 +311,13 @@ export function AppointmentDetailView({ id }: { id: number }) {
       />
 
       <div className="space-y-6">
+        {online && (
+          <CallPanel
+            appointmentId={id}
+            patientName={data.patient.name}
+            status={data.status}
+          />
+        )}
         <PanelCard
           icon={ClipboardList}
           title="Visit"
@@ -369,6 +378,7 @@ export function AppointmentDetailView({ id }: { id: number }) {
           </>
         </PanelCard>
 
+        {online && <CallLog appointmentId={id} />}
         <PanelCard icon={History} title="History" bodyClassName="p-0">
           <ul className="divide-y divide-zinc-100">
             {data.statusLog.map((l) => (
