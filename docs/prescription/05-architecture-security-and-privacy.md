@@ -129,7 +129,7 @@ No patient data goes to an outside service or into an address. One PDF is made a
 These are recommendations; none is done yet.
 
 1. Serve everything over HTTPS, behind a reverse proxy.
-2. Use S3 or similar for files, with `private/` closed to the public.
+2. Use S3 or similar for files, with only the public folders in `upload-folders.ts` open to the public.
 3. Encrypted, tested database backups.
 4. Decide how long records are kept, and check the applicable health-data law.
 5. Consider logging who views a prescription.

@@ -23,6 +23,7 @@
     "migration:create": "npm run typeorm -- migration:create",
     "migration:run": "npm run typeorm -- migration:run -d src/database/data-source.ts",
     "migration:revert": "npm run typeorm -- migration:revert -d src/database/data-source.ts",
+    "uploads:move": "ts-node -r tsconfig-paths/register src/database/scripts/move-uploads.ts",
     "seed": "ts-node -r tsconfig-paths/register src/database/seeds/run-seed.ts",
     "test:flows": "node test/run-flows.mjs"
   },

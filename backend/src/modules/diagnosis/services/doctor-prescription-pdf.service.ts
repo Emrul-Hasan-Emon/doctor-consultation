@@ -77,7 +77,7 @@ export class DoctorPrescriptionPdfService {
         row.appointmentId,
       );
       const file = await this.renderer.prescription(view);
-      path = await this.uploads.savePdf(file, 'prescription');
+      path = await this.uploads.savePdf(file, 'doctorPrescription');
     } catch (error) {
       this.logger.warn(
         `PDF of prescription ${row.id} failed: ${String(error).split('\n')[0]}`,

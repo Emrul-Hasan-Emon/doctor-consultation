@@ -8,7 +8,8 @@ import {
 import { detectImage } from './image-type';
 import { detectMedia } from './media-type';
 import type { MediaType } from './media-type';
-import { isPrivateKey } from './storage-driver';
+import { isPublicKey, UPLOAD_FOLDERS } from './upload-folders';
+import type { UploadFolder } from './upload-folders';
 import type { StorageDriver } from './storage-driver';
 
 export const STORAGE_DRIVER = Symbol('STORAGE_DRIVER');
@@ -30,11 +31,10 @@ export class UploadService {
 
   constructor(@Inject(STORAGE_DRIVER) private readonly driver: StorageDriver) {}
 
-  /** `folder` is a fixed name chosen by the caller, never user input. */
+  /** `folder` is a name from `upload-folders.ts`, never user input. */
   async saveImage(
     file: UploadedImage | undefined,
-    folder: string,
-    visibility: 'public' | 'private' = 'public',
+    folder: UploadFolder,
   ): Promise<StoredFile> {
     if (!file) throw new BadRequestException('Choose an image file');
     if (file.size > MAX_IMAGE_BYTES) {
@@ -44,15 +44,15 @@ export class UploadService {
     if (!type) {
       throw new BadRequestException('Image must be a JPG, PNG or WebP file');
     }
-    const path = `${visibility}/${folder}/${randomUUID()}.${type.ext}`;
+    const path = `${UPLOAD_FOLDERS[folder].path}/${randomUUID()}.${type.ext}`;
     await this.driver.put(path, file.buffer, type.mime);
     return { path, url: this.driver.objectUrl(path) };
   }
 
-  /** Any document kind (image, PDF, Word, video), always private. */
+  /** Any document kind (image, PDF, Word, video). */
   async saveDocument(
     file: UploadedImage | undefined,
-    folder: string,
+    folder: UploadFolder,
   ): Promise<StoredFile & { media: MediaType }> {
     if (!file) throw new BadRequestException('Choose a file');
     if (file.size > MAX_DOCUMENT_BYTES) {
@@ -64,14 +64,14 @@ export class UploadService {
         'File must be an image, PDF, Word document or video (MP4, WebM)',
       );
     }
-    const path = `private/${folder}/${randomUUID()}.${media.ext}`;
+    const path = `${UPLOAD_FOLDERS[folder].path}/${randomUUID()}.${media.ext}`;
     await this.driver.put(path, file.buffer, media.mime);
     return { path, url: this.driver.objectUrl(path), media };
   }
 
-  /** A file this server made itself, kept private. Returns its key. */
-  async savePdf(file: Buffer, folder: string): Promise<string> {
-    const path = `private/${folder}/${randomUUID()}.pdf`;
+  /** A file this server made itself. Returns its key. */
+  async savePdf(file: Buffer, folder: UploadFolder): Promise<string> {
+    const path = `${UPLOAD_FOLDERS[folder].path}/${randomUUID()}.pdf`;
     await this.driver.put(path, file, 'application/pdf');
     return path;
   }
@@ -98,9 +98,9 @@ export class UploadService {
     fallback: string | null = null,
   ): Promise<string | null> {
     if (!path) return fallback;
-    return isPrivateKey(path)
-      ? this.driver.temporaryUrl(path, PRIVATE_LINK_SECONDS)
-      : this.driver.objectUrl(path);
+    return isPublicKey(path)
+      ? this.driver.objectUrl(path)
+      : this.driver.temporaryUrl(path, PRIVATE_LINK_SECONDS);
   }
 
   /**
@@ -110,11 +110,10 @@ export class UploadService {
    */
   async replaceImage(
     file: UploadedImage | undefined,
-    folder: string,
-    visibility: 'public' | 'private',
+    folder: UploadFolder,
     persist: (stored: StoredFile) => Promise<string | null>,
   ): Promise<void> {
-    const stored = await this.saveImage(file, folder, visibility);
+    const stored = await this.saveImage(file, folder);
     let previous: string | null;
     try {
       previous = await persist(stored);

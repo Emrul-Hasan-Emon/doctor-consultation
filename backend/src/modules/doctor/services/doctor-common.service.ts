@@ -15,14 +15,12 @@ export type ImageKind = 'profilePic' | 'signature';
 
 const IMAGES = {
   profilePic: {
-    folder: 'doctor/profile',
-    visibility: 'public',
+    folder: 'doctorPhoto',
     path: 'profilePicPath',
     url: 'profilePicUrl',
   },
   signature: {
-    folder: 'doctor/signature',
-    visibility: 'private',
+    folder: 'doctorSignature',
     path: 'signaturePath',
     url: 'signatureUrl',
   },
@@ -80,8 +78,8 @@ export class DoctorCommonService {
     file: UploadedImage | undefined,
     actor: AuthActor,
   ): Promise<void> {
-    const { folder, visibility } = IMAGES[kind];
-    await this.uploads.replaceImage(file, folder, visibility, (stored) =>
+    const { folder } = IMAGES[kind];
+    await this.uploads.replaceImage(file, folder, (stored) =>
       this.saveImage(id, kind, stored, actor),
     );
   }

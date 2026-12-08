@@ -99,8 +99,7 @@ export class AdminPrescriptionTemplateService {
     await this.assertScope(this.db.manager, doctorId, chamberId);
     const stored = await this.uploads.saveImage(
       file,
-      'prescription/background',
-      'private',
+      'doctorPrescriptionBackground',
     );
     try {
       // The old file stays: completed prescriptions still show it.

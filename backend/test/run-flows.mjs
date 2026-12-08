@@ -29,7 +29,7 @@ const env = {
   ...admin,
   DB_NAME: NAME,
   PORT: String(PORT),
-  STORAGE_DRIVER: 'local',
+  STORAGE: 'local',
   OTP_ECHO: 'true',
   UPLOAD_DIR: uploads,
   PUBLIC_API_URL: `http://localhost:${PORT}`,

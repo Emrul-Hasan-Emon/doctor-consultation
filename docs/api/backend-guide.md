@@ -10,7 +10,7 @@ Logic shared by several actors goes in a shared service in the same module (for 
 ## Module layout and shared code
 - Feature modules live in `modules/<feature>/` with `controllers/` and `services/` per role (`admin-x`, `doctor-x`, `patient-x`; the doctor role also serves doctor staff), plus `dtos/` and `utils/`. Logic two roles or modules share goes in `services/<feature>-common.service.ts` (no common controller).
 - Cross-module code lives in `modules/shared/` (audit, upload, pagination, validators, utils). There is no `src/common` any more.
-- Images go through `UploadService` (`STORAGE_DRIVER=local|s3`). `private/` files are only readable through short-lived links.
+- Files go through `UploadService`. `STORAGE=local|s3` picks where (`UPLOAD_DIR` is the local directory). Every folder is listed in `src/modules/shared/upload/upload-folders.ts` (`doctor/photo`, `staff/documents`, `patient/medical-records`, ...) and is created on first upload. Each folder is public or private there; private files are only readable through short-lived links. After moving from the old `public/` and `private/` layout, run `npm run uploads:move` once per environment.
 - `Doctor.specialityIds`, `degreeIds`, `hospitalIds` are arrays, not pivot tables: check ids with `assertIds` and refuse deletes with `countDoctorsWith` (`shared/utils/id-list.ts`).
 - Patients see and book only doctors that are APPROVED and active (`doctor/utils/doctor-status.ts`).
 

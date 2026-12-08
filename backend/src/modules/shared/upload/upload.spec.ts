@@ -46,6 +46,6 @@ describe('LocalStorageDriver', () => {
   });
   it('refuses keys that leave the upload folder', () => {
     expect(() => driver.pathOf('../.env')).toThrow();
-    expect(() => driver.pathOf('public/../../.env')).toThrow();
+    expect(() => driver.pathOf('doctor/photo/../../../.env')).toThrow();
   });
 });

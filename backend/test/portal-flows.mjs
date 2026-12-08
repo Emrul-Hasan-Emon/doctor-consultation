@@ -1083,7 +1083,7 @@ const keyOf = (response) => new URL(status(response, 200).url).searchParams.get(
 await check('has a private PDF, made once and then reused', async () => {
   const results = await Promise.all([pdf(draft.id), pdf(draft.id), pdf(draft.id, assistantToken)]);
   assert.equal(new Set(results.map(keyOf)).size, 1);
-  assert.match(keyOf(results[0]), /^private\/prescription\/.+\.pdf$/);
+  assert.match(keyOf(results[0]), /^doctor\/prescription\/.+\.pdf$/);
   const { url } = results[0].data;
   const file = await fetch(url);
   assert.equal(file.headers.get('content-type'), 'application/pdf');

@@ -1,10 +1,11 @@
-import type { ServerResponse } from 'node:http';
+import type { NextFunction, Request, Response } from 'express';
 import { resolve } from 'node:path';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
+import { isPublicKey } from './modules/shared/upload/upload-folders';
 import { DbExceptionFilter } from './modules/shared/filters/db-exception.filter';
 
 async function bootstrap() {
@@ -14,17 +15,16 @@ async function bootstrap() {
   // (the web server, a reverse proxy). Rate limits are counted per client IP.
   app.set('trust proxy', process.env.TRUST_PROXY || 'loopback');
 
-  // Public uploads when they are kept on local disk. `private/` is not served
-  // here: it needs a signed link (see FilesController).
-  if (process.env.STORAGE_DRIVER !== 's3') {
-    app.useStaticAssets(
-      resolve(process.env.UPLOAD_DIR || 'uploads', 'public'),
-      {
-        prefix: '/uploads/public/',
-        setHeaders: (res: ServerResponse) =>
-          res.setHeader('X-Content-Type-Options', 'nosniff'),
-      },
-    );
+  // Public folders when files are kept on local disk, at /uploads/<folder>/<file>.
+  // Private folders are not served here: they need a signed link (FilesController).
+  if ((process.env.STORAGE ?? process.env.STORAGE_DRIVER) !== 's3') {
+    const root = resolve(process.env.UPLOAD_DIR || 'uploads');
+    app.use('/uploads', (req: Request, res: Response, next: NextFunction) => {
+      const key = decodeURIComponent(req.path).replace(/^\/+/, '');
+      if (req.method !== 'GET' || !isPublicKey(key)) return next();
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.sendFile(resolve(root, key), (error) => error && next());
+    });
   }
 
   app.useGlobalPipes(

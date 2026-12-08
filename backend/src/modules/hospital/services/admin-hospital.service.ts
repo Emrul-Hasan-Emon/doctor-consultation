@@ -155,7 +155,7 @@ export class AdminHospitalService {
     actor: AuthActor,
   ): Promise<HospitalDto> {
     await this.get(id);
-    await this.uploads.replaceImage(file, LOGO_FOLDER, 'public', (stored) =>
+    await this.uploads.replaceImage(file, 'hospitalLogo', (stored) =>
       this.saveLogo(id, stored, actor),
     );
     return this.get(id);

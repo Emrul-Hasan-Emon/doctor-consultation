@@ -56,8 +56,8 @@ const ADDRESSES = [
 type Prefix = (typeof ADDRESSES)[number]['prefix'];
 
 const IMAGES = {
-  profilePic: { folder: 'staff', visibility: 'public' },
-  signature: { folder: 'staff-signature', visibility: 'private' },
+  profilePic: { folder: 'staffPhoto' },
+  signature: { folder: 'staffSignature' },
 } as const;
 export type StaffImageKind = keyof typeof IMAGES;
 
@@ -275,8 +275,8 @@ export class DoctorStaffCommonService {
     actor: AuthActor,
     ownerId?: number,
   ): Promise<DoctorStaffResponseDto> {
-    const { folder, visibility } = IMAGES[kind];
-    await this.uploads.replaceImage(file, folder, visibility, (stored) =>
+    const { folder } = IMAGES[kind];
+    await this.uploads.replaceImage(file, folder, (stored) =>
       this.saveImage(id, kind, stored, actor, ownerId),
     );
     return this.get(id, ownerId);
@@ -341,7 +341,7 @@ export class DoctorStaffCommonService {
       select: { id: true, doctorId: true },
     });
     if (!staff) throw new NotFoundException('Doctor staff not found');
-    const stored = await this.uploads.saveDocument(file, 'staff-media');
+    const stored = await this.uploads.saveDocument(file, 'staffDocuments');
     try {
       await this.db.transaction(async (manager) => {
         const repo = manager.getRepository(StaffMedia);

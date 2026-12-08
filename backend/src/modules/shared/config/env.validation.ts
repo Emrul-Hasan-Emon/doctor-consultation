@@ -3,17 +3,12 @@ export function validateEnv(config: Record<string, unknown>) {
   if (secret.length < 32) {
     throw new Error('JWT_SECRET must be set and at least 32 characters');
   }
-  if (
-    config.STORAGE_DRIVER &&
-    !['local', 's3'].includes(config.STORAGE_DRIVER as string)
-  ) {
-    throw new Error('STORAGE_DRIVER must be local or s3');
+  const storage = String(config.STORAGE ?? config.STORAGE_DRIVER ?? 'local');
+  if (!['local', 's3'].includes(storage)) {
+    throw new Error('STORAGE must be local or s3');
   }
-  if (
-    config.STORAGE_DRIVER === 's3' &&
-    !(config.AWS_S3_BUCKET && config.AWS_REGION)
-  ) {
-    throw new Error('STORAGE_DRIVER=s3 needs AWS_S3_BUCKET and AWS_REGION');
+  if (storage === 's3' && !(config.AWS_S3_BUCKET && config.AWS_REGION)) {
+    throw new Error('STORAGE=s3 needs AWS_S3_BUCKET and AWS_REGION');
   }
   if (
     config.WEB_URL &&

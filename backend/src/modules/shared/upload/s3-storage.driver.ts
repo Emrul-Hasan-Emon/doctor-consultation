@@ -1,4 +1,5 @@
 import {
+  CopyObjectCommand,
   DeleteObjectCommand,
   GetObjectCommand,
   PutObjectCommand,
@@ -50,6 +51,17 @@ export class S3StorageDriver implements StorageDriver {
         ContentType: contentType,
       }),
     );
+  }
+
+  async move(from: string, to: string): Promise<void> {
+    await this.client.send(
+      new CopyObjectCommand({
+        Bucket: this.settings.bucket,
+        CopySource: encodeURIComponent(`${this.settings.bucket}/${from}`),
+        Key: to,
+      }),
+    );
+    await this.remove(from);
   }
 
   async remove(key: string): Promise<void> {

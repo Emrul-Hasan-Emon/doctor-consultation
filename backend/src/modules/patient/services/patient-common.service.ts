@@ -103,7 +103,7 @@ export class PatientCommonService {
     doctorId?: number,
   ): Promise<void> {
     await this.assertReachable(id, doctorId);
-    await this.uploads.replaceImage(file, 'patient', 'public', (stored) =>
+    await this.uploads.replaceImage(file, 'patientPhoto', (stored) =>
       this.savePhoto(id, stored, actor),
     );
   }
