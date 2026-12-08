@@ -1,6 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -13,7 +14,14 @@ import { Input, Select, Textarea } from "@/shared/ui/input";
 import { Spinner } from "@/shared/ui/spinner";
 import { ErrorState } from "@/shared/ui/empty-state";
 import { useToast } from "@/shared/ui/toast";
-import { AsyncMultiSelect } from "@/shared/forms/async-select";
+import { AsyncMultiSelect, type Option } from "@/shared/forms/async-select";
+import {
+  ImageField,
+  NO_CHANGE,
+  saveImage,
+  type ImageChange,
+} from "@/apps/admin/components/image-field";
+import { bilingual } from "@/shared/lib/format";
 import { BilingualRow } from "@/shared/forms/bilingual-fields";
 import { FormError } from "@/shared/forms/form-error";
 import {
@@ -21,7 +29,7 @@ import {
   useDivisions,
 } from "@/apps/admin/components/select-options";
 import { api, errorMessage } from "@/apps/admin/lib/api";
-import type { Patient } from "@/apps/admin/lib/types";
+import type { Doctor, Patient } from "@/apps/admin/lib/types";
 import { fetchDoctorOptions } from "./doctor-options";
 
 const schema = z.object({
@@ -45,11 +53,19 @@ type Values = z.infer<typeof schema>;
 
 const orNull = (s: string) => (s ? s : null);
 
-function FormBody({ patient }: { patient?: Patient }) {
+function FormBody({
+  patient,
+  initialDoctor,
+}: {
+  patient?: Patient;
+  /** Chosen beforehand, from the doctor's own page. */
+  initialDoctor?: Option | null;
+}) {
   const router = useRouter();
   const toast = useToast();
   const qc = useQueryClient();
   const editing = !!patient;
+  const [photo, setPhoto] = useState<ImageChange>(NO_CHANGE);
 
   const {
     register,
@@ -70,7 +86,8 @@ function FormBody({ patient }: { patient?: Patient }) {
       addressBN: patient?.addressBN ?? "",
       isActive: patient?.isActive ?? true,
       doctors:
-        patient?.doctors.map((d) => ({ id: d.doctorId, label: d.name })) ?? [],
+        patient?.doctors.map((d) => ({ id: d.doctorId, label: d.name })) ??
+        (initialDoctor ? [initialDoctor] : []),
     },
   });
 
@@ -79,7 +96,7 @@ function FormBody({ patient }: { patient?: Patient }) {
   const districts = useDistricts(divisionId ? Number(divisionId) : null);
 
   const save = useMutation({
-    mutationFn: (v: Values) => {
+    mutationFn: async (v: Values) => {
       const base = {
         name: v.name,
         nameBN: orNull(v.nameBN),
@@ -89,21 +106,33 @@ function FormBody({ patient }: { patient?: Patient }) {
         address: orNull(v.address),
         addressBN: orNull(v.addressBN),
       };
-      return editing
-        ? api<Patient>(`admin/patient/${patient.id}`, {
+      const saved = editing
+        ? await api<Patient>(`admin/patient/${patient.id}`, {
             method: "PATCH",
             body: { ...base, isActive: v.isActive },
           })
-        : api<Patient>("admin/patient", {
+        : await api<Patient>("admin/patient", {
             method: "POST",
             body: { ...base, doctorIds: v.doctors.map((d) => d.id) },
           });
+      try {
+        await saveImage(`admin/patient/${saved.id}/photo`, photo);
+      } catch (error) {
+        // The patient is saved: the picture can be added from the edit page.
+        toast.error(`Saved, but the picture was not: ${errorMessage(error)}`);
+      }
+      return saved;
     },
     onSuccess: (saved) => {
       qc.invalidateQueries({ queryKey: ["patients"] });
       qc.invalidateQueries({ queryKey: ["patient", saved.id] });
+      qc.invalidateQueries({ queryKey: ["doctor-patients"] });
       toast.success(editing ? "Patient updated" : "Patient created");
-      router.push(`/admin/patients/${saved.id}`);
+      router.push(
+        initialDoctor
+          ? `/admin/doctors/${initialDoctor.id}`
+          : `/admin/patients/${saved.id}`,
+      );
     },
   });
 
@@ -119,10 +148,19 @@ function FormBody({ patient }: { patient?: Patient }) {
     <>
       <PageHeader
         title={editing ? "Edit patient" : "Add patient"}
-        back={{
-          href: editing ? `/admin/patients/${patient.id}` : "/admin/patients",
-          label: editing ? "Patient" : "Patients",
-        }}
+        back={
+          initialDoctor
+            ? {
+                href: `/admin/doctors/${initialDoctor.id}`,
+                label: initialDoctor.label,
+              }
+            : {
+                href: editing
+                  ? `/admin/patients/${patient.id}`
+                  : "/admin/patients",
+                label: editing ? "Patient" : "Patients",
+              }
+        }
       />
       <Card>
         <CardBody>
@@ -138,6 +176,12 @@ function FormBody({ patient }: { patient?: Patient }) {
                   <Input {...register("nameBN")} />
                 </Field>
               }
+            />
+            <ImageField
+              label="Profile picture (optional)"
+              currentUrl={patient?.profilePicUrl}
+              value={photo}
+              onChange={setPhoto}
             />
             <Field label="Mobile" required error={errors.mobile?.message}>
               <Input
@@ -254,14 +298,33 @@ function FormBody({ patient }: { patient?: Patient }) {
   );
 }
 
+/** Loads the doctor from ?doctorId so the choice shows the name. */
+function CreateForDoctor({ doctorId }: { doctorId: number }) {
+  const { data, error, refetch } = useQuery({
+    queryKey: ["doctor", doctorId],
+    queryFn: () => api<Doctor>(`admin/doctor/${doctorId}`),
+  });
+  if (error)
+    return <ErrorState message={errorMessage(error)} onRetry={refetch} />;
+  if (!data) return <Spinner />;
+  return (
+    <FormBody
+      initialDoctor={{ id: data.id, label: bilingual(data.name, data.nameBN) }}
+    />
+  );
+}
+
 export function PatientForm({ id }: { id?: number }) {
+  const raw = Number(useSearchParams().get("doctorId"));
+  const doctorId = Number.isInteger(raw) && raw > 0 ? raw : null;
   const { data, error, refetch } = useQuery({
     queryKey: ["patient", id],
     queryFn: () => api<Patient>(`admin/patient/${id}`),
     enabled: id !== undefined,
   });
 
-  if (id === undefined) return <FormBody />;
+  if (id === undefined)
+    return doctorId ? <CreateForDoctor doctorId={doctorId} /> : <FormBody />;
   if (error)
     return <ErrorState message={errorMessage(error)} onRetry={refetch} />;
   if (!data) return <Spinner />;

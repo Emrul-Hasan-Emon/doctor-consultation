@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -13,8 +14,13 @@ import { PageHeader } from "@/shared/ui/page-header";
 import { useToast } from "@/shared/ui/toast";
 import { BilingualRow } from "@/shared/forms/bilingual-fields";
 import { FormError } from "@/shared/forms/form-error";
+import {
+  ImageField,
+  NO_CHANGE,
+  type ImageChange,
+} from "@/shared/forms/image-field";
 import type { Ref } from "@/shared/lib/types";
-import { api } from "@/apps/doctor/lib/api";
+import { api, errorMessage, uploadImage } from "@/apps/doctor/lib/api";
 import type { DoctorPatient } from "@/apps/doctor/lib/types";
 
 const schema = z.object({
@@ -32,6 +38,7 @@ export function PatientFormView() {
   const router = useRouter();
   const toast = useToast();
   const queryClient = useQueryClient();
+  const [photo, setPhoto] = useState<ImageChange>(NO_CHANGE);
   const {
     register,
     control,
@@ -64,8 +71,8 @@ export function PatientFormView() {
   });
 
   const save = useMutation({
-    mutationFn: (v: Values) =>
-      api<DoctorPatient>("doctor/patient", {
+    mutationFn: async (v: Values) => {
+      const patient = await api<DoctorPatient>("doctor/patient", {
         method: "POST",
         body: {
           name: v.name,
@@ -76,9 +83,21 @@ export function PatientFormView() {
           address: v.address || null,
           addressBN: v.addressBN || null,
         },
-      }),
-    onSuccess: async (patient) => {
-      toast.success("Patient added");
+      });
+      let pictureFailed: string | null = null;
+      if (photo.file) {
+        try {
+          await uploadImage(`doctor/patient/${patient.id}/photo`, photo.file);
+        } catch (error) {
+          pictureFailed = errorMessage(error);
+        }
+      }
+      return { patient, pictureFailed };
+    },
+    onSuccess: async ({ patient, pictureFailed }) => {
+      if (pictureFailed) {
+        toast.error(`Patient added, but the picture was not: ${pictureFailed}`);
+      } else toast.success("Patient added");
       await Promise.all(
         ["patients", "summary", "async-select"].map((key) =>
           queryClient.invalidateQueries({ queryKey: [key] }),
@@ -115,6 +134,12 @@ export function PatientFormView() {
               }
             />
             <div className="grid gap-4 md:grid-cols-3">
+              <ImageField
+                label="Profile picture (optional)"
+                currentUrl={null}
+                value={photo}
+                onChange={setPhoto}
+              />
               <Field label="Mobile" required error={errors.mobile?.message}>
                 <Input
                   {...register("mobile")}

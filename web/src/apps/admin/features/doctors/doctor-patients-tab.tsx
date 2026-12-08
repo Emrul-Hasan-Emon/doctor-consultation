@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { UserPlus } from "lucide-react";
+import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
 import { DataTable, type Column } from "@/shared/ui/data-table";
 import { Pagination } from "@/shared/ui/pagination";
@@ -46,7 +48,7 @@ export function DoctorPatientsTab({ doctorId }: { doctorId: number }) {
 
   return (
     <Card>
-      <div className="border-b border-zinc-200 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 p-4">
         <SearchInput
           value={search}
           onChange={(v) => {
@@ -55,6 +57,12 @@ export function DoctorPatientsTab({ doctorId }: { doctorId: number }) {
           }}
           placeholder="Search patients"
         />
+        <Link href={`/admin/patients/new?doctorId=${doctorId}`}>
+          <Button>
+            <UserPlus className="size-4" aria-hidden />
+            Create patient
+          </Button>
+        </Link>
       </div>
       <DataTable
         columns={columns}
@@ -63,7 +71,10 @@ export function DoctorPatientsTab({ doctorId }: { doctorId: number }) {
         loading={isLoading || isFetching}
         error={error ? errorMessage(error) : null}
         onRetry={() => refetch()}
-        empty={{ title: "No patients linked to this doctor" }}
+        empty={{
+          title: "No patients linked to this doctor",
+          description: "Create one here and it is linked to this doctor.",
+        }}
       />
       {data && <Pagination meta={data.meta} onPage={setPage} />}
     </Card>
