@@ -1,7 +1,7 @@
 // npm run test:flows
 //
 // Creates an empty database, runs every migration and the seed, starts the API
-// on it, runs portal-flows.mjs and booking-flows.mjs and drops it again. The development
+// on it, runs portal-flows.mjs, booking-flows.mjs and call-flows.mjs and drops it again. The development
 // database is not touched. Making PDFs needs Chrome or Edge on this machine.
 import { execSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -34,6 +34,10 @@ const env = {
   UPLOAD_DIR: uploads,
   PUBLIC_API_URL: `http://localhost:${PORT}`,
   API_URL: `http://localhost:${PORT}/api`,
+  // Calls: tokens are signed locally, so no media service is needed here.
+  LIVEKIT_URL: 'wss://livekit.flows.test',
+  LIVEKIT_API_KEY: 'flowkey',
+  LIVEKIT_API_SECRET: 'flow-secret-flow-secret-flow-secret-1',
 };
 const run = (command) =>
   execSync(command, { cwd: root, env, stdio: ['ignore', 'ignore', 'inherit'] });
@@ -93,7 +97,7 @@ try {
   }
   // Both always run; either failing fails the whole run.
   code = 0;
-  for (const file of ['test/portal-flows.mjs', 'test/booking-flows.mjs']) {
+  for (const file of ['test/portal-flows.mjs', 'test/booking-flows.mjs', 'test/call-flows.mjs']) {
     const tests = spawn(process.execPath, [file], {
       cwd: root,
       env,

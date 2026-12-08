@@ -4,6 +4,7 @@ export * from './doctor';
 export * from './patient';
 export * from './chamber';
 export * from './appointment';
+export * from './call';
 export * from './prescription';
 export * from './system';
 export * from './base/app-base.entity';

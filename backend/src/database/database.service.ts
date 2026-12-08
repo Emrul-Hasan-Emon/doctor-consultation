@@ -10,6 +10,8 @@ import {
   Appointment,
   AuditLog,
   AuthToken,
+  CallEvent,
+  CallSession,
   ChamberDay,
   ChamberFeeRule,
   ChamberTurn,
@@ -58,6 +60,10 @@ export class DatabaseService {
     readonly auditLogRepository: Repository<AuditLog>,
     @InjectRepository(AuthToken)
     readonly authTokenRepository: Repository<AuthToken>,
+    @InjectRepository(CallEvent)
+    readonly callEventRepository: Repository<CallEvent>,
+    @InjectRepository(CallSession)
+    readonly callSessionRepository: Repository<CallSession>,
     @InjectRepository(ChamberDay)
     readonly chamberDayRepository: Repository<ChamberDay>,
     @InjectRepository(ChamberFeeRule)

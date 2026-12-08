@@ -18,3 +18,4 @@ export * from './weekday.enum';
 export * from './window-unit.enum';
 export * from './link-approval.enum';
 export * from './staff-media-type.enum';
+export * from './call.enum';

@@ -1,3 +1,4 @@
+import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { resolve } from 'node:path';
 import { ValidationPipe } from '@nestjs/common';
@@ -26,6 +27,10 @@ async function bootstrap() {
       res.sendFile(resolve(root, key), (error) => error && next());
     });
   }
+
+  // The media service signs its webhook calls over the exact bytes it sends,
+  // so this route keeps the body raw instead of parsing it.
+  app.use('/api/call/webhook', express.raw({ type: () => true, limit: '1mb' }));
 
   app.useGlobalPipes(
     new ValidationPipe({
