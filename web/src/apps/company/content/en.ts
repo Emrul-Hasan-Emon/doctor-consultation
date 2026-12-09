@@ -3,12 +3,12 @@
  * layout. Say only what the product does today: see docs/website/plan.md.
  */
 export const words = {
-  tagline: "Appointments, online visits and prescriptions for doctors.",
+  tagline: "Appointments, Online Visits and Prescription For Doctors",
 
   nav: {
     home: "Home",
-    forDoctors: "For doctors",
-    forPatients: "For patients",
+    forDoctors: "For Doctors",
+    forPatients: "For Patients",
     services: "Services",
     about: "About",
     contact: "Contact",
@@ -37,17 +37,17 @@ export const words = {
   },
 
   home: {
-    title: "One calm system for your whole practice",
-    text: "Chamber schedules, appointments, online audio and video visits, and digital prescriptions, built for doctors in Bangladesh.",
+    title: "Your assistant to make your works easy, reliable and digitalized.",
+    text: "Chamber Management, Schedule Management, Appointment Management, Staff Management and Digital Prescriptions, built for Doctors.",
     highlights: [
-      "Works in your web browser",
-      "Chambers and online visits together",
+      "Works in your device",
+      "Chambers and online consultation in one place",
       "Assistants with their own sign-in",
       "Prescriptions as a printable PDF",
     ],
     audiences: "Who it is for",
-    doctors: "Manage chambers, schedules, patients and prescriptions.",
-    patients: "How to get an appointment with a doctor.",
+    doctors: "Manage chambers, schedules, staffs, patient and prescriptions.",
+    patients: "Get doctor in online and offline",
     more: "Read more",
 
     services: {
@@ -55,27 +55,27 @@ export const words = {
       text: "The daily work of a practice, in one place.",
       all: "All services",
       online: {
-        title: "Online visits by audio or video",
-        text: "Call the patient of an online appointment from your browser. Every call is logged, with how long you talked.",
+        title: "Online Consultation",
+        text: "Call the patient in online from your device.",
       },
       schedules: {
-        title: "Chamber schedules",
+        title: "Chamber Management",
         text: "Weekly hours for your own chamber, a hospital or an online time slot, with days off.",
       },
       booking: {
-        title: "Appointment booking",
-        text: "Each patient gets a date and a serial number. A full turn takes no more bookings.",
+        title: "Appointment Booking",
+        text: "Patient can book for online and physical appointment.",
       },
       rescheduling: {
         title: "Rescheduling",
-        text: "Move an appointment to another day, turn or chamber, and keep its history.",
+        text: "Move an appointment to another day, chamber, and keep its history.",
       },
       patients: {
-        title: "Patient records",
-        text: "Your own patient list, searched by name or mobile, with past visits.",
+        title: "Patient Records",
+        text: "Your own patient list.",
       },
       prescriptions: {
-        title: "Digital prescriptions",
+        title: "Digital Prescriptions",
         text: "Written on screen, printed on the doctor's own design and saved as a PDF.",
       },
       staff: {
@@ -120,7 +120,7 @@ export const words = {
   },
 
   forDoctors: {
-    title: "For doctors",
+    title: "For Doctors",
     text: "Run your chambers, patients and prescriptions from one place, with your assistants beside you.",
     sample: "The pictures show the real system with made-up sample data.",
     enlarge: "Open the picture full size",
@@ -221,7 +221,7 @@ export const words = {
   },
 
   forPatients: {
-    title: "For patients",
+    title: "For Patients",
     text: "How to get an appointment with a doctor, and what happens next.",
     stepsTitle: "Getting an appointment",
     steps: [
