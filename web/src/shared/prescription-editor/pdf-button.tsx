@@ -4,11 +4,13 @@ import { useState } from "react";
 import { FileDown } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { useToast } from "@/shared/ui/toast";
-import { api, errorMessage } from "@/apps/doctor/lib/api";
+import { errorMessage } from "@/shared/lib/api";
+import { useRxPortal } from "./portal";
 
 /** Opens the server's PDF of a completed prescription in a new tab. */
 export function PdfButton({ diagnosisId }: { diagnosisId: number }) {
   const toast = useToast();
+  const { api, diagnosis } = useRxPortal();
   const [busy, setBusy] = useState(false);
 
   async function open() {
@@ -18,7 +20,7 @@ export function PdfButton({ diagnosisId }: { diagnosisId: number }) {
     setBusy(true);
     try {
       const { url } = await api<{ url: string }>(
-        `doctor/diagnosis/${diagnosisId}/pdf`,
+        `${diagnosis}/${diagnosisId}/pdf`,
         { method: "POST" },
       );
       if (tab) tab.location.href = url;

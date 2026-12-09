@@ -27,6 +27,7 @@ import {
 } from "@/shared/appointments/status";
 import { FormError } from "@/shared/forms/form-error";
 import { api, errorMessage } from "@/apps/admin/lib/api";
+import { PrescriptionsCard } from "@/apps/admin/features/prescriptions/admin-prescription";
 import { DocumentsPanel } from "@/shared/documents/documents-panel";
 import { AppointmentActivity } from "@/shared/activity/appointment-activity";
 import { loadActivity } from "@/apps/admin/features/activity/activity-view";
@@ -415,6 +416,11 @@ export function AppointmentDetailView({ id }: { id: number }) {
           </CardBody>
         </Card>
       </div>
+
+      <PrescriptionsCard
+        appointmentId={id}
+        canWrite={!["PENDING", "CANCELLED", "NO_SHOW"].includes(a.status)}
+      />
 
       <div className="mt-6">
         <DocumentsPanel

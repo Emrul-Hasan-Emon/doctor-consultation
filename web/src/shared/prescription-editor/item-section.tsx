@@ -7,8 +7,13 @@ import { Button } from "@/shared/ui/button";
 import { Card, CardBody, CardHeader } from "@/shared/ui/card";
 import { Input } from "@/shared/ui/input";
 import { useToast } from "@/shared/ui/toast";
-import { api, errorMessage } from "@/apps/doctor/lib/api";
-import type { Item, ItemKind, SavedItem } from "@/apps/doctor/lib/prescription";
+import { errorMessage } from "@/shared/lib/api";
+import { useRxPortal } from "./portal";
+import type {
+  Item,
+  ItemKind,
+  SavedItem,
+} from "@/shared/prescription/editor-types";
 
 const same = (a: string, b: string) =>
   a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -29,21 +34,23 @@ export function ItemSection({
   onChange: (items: Item[]) => void;
 }) {
   const toast = useToast();
+  const { api, diagnosis, scope } = useRxPortal();
   const queryClient = useQueryClient();
   const [text, setText] = useState("");
   const mine = items.filter((i) => i.kind === kind);
 
   const saved = useQuery({
-    queryKey: ["saved-items", kind],
+    queryKey: ["saved-items", kind, scope],
     queryFn: () =>
-      api<SavedItem[]>("doctor/diagnosis/saved", { query: { kind } }),
+      api<SavedItem[]>(`${diagnosis}/saved`, { query: { kind, ...scope } }),
   });
   const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: ["saved-items", kind] });
+    queryClient.invalidateQueries({ queryKey: ["saved-items", kind, scope] });
   const keep = useMutation({
     mutationFn: (value: string) =>
-      api("doctor/diagnosis/saved", {
+      api(`${diagnosis}/saved`, {
         method: "POST",
+        query: scope,
         body: { kind, text: value },
       }),
     onSuccess: async () => {
@@ -54,7 +61,10 @@ export function ItemSection({
   });
   const forget = useMutation({
     mutationFn: (id: number) =>
-      api<void>(`doctor/diagnosis/saved/${id}`, { method: "DELETE" }),
+      api<void>(`${diagnosis}/saved/${id}`, {
+        method: "DELETE",
+        query: scope,
+      }),
     onSuccess: refresh,
     onError: (e) => toast.error(errorMessage(e)),
   });

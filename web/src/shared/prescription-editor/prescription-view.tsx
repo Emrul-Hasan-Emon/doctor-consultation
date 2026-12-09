@@ -10,23 +10,25 @@ import { DetailHero } from "@/shared/ui/detail-hero";
 import { PageHeader } from "@/shared/ui/page-header";
 import { formatDate, formatTime } from "@/shared/lib/format";
 import { Spinner } from "@/shared/ui/spinner";
-import { api, errorMessage } from "@/apps/doctor/lib/api";
-import { draftOf, type Prescription } from "@/apps/doctor/lib/prescription";
+import { errorMessage } from "@/shared/lib/api";
+import { useRxPortal } from "./portal";
+import { draftOf, type Prescription } from "@/shared/prescription/editor-types";
 import { PdfButton } from "./pdf-button";
 import { PrescriptionSheet } from "./prescription-sheet";
 
 export function PrescriptionView({ appointmentId }: { appointmentId: number }) {
+  const { api, diagnosis, appointments } = useRxPortal();
   // ?n=2 shows the second prescription of the visit; none shows the latest.
   const n = Number(useSearchParams().get("n")) || undefined;
   const { data, error, refetch } = useQuery({
     queryKey: ["prescription", appointmentId, n ?? "latest"],
     queryFn: () =>
-      api<Prescription>(`doctor/diagnosis/appointment/${appointmentId}`, {
+      api<Prescription>(`${diagnosis}/appointment/${appointmentId}`, {
         query: { sequence: n },
       }),
   });
   const back = {
-    href: `/doctor/appointments/${appointmentId}`,
+    href: `${appointments}/${appointmentId}`,
     label: "Appointment",
   };
 
@@ -58,7 +60,7 @@ export function PrescriptionView({ appointmentId }: { appointmentId: number }) {
           ]}
           actions={
             data.status === "DRAFT" ? (
-              <Link href={`/doctor/appointments/${appointmentId}/prescribe`}>
+              <Link href={`${appointments}/${appointmentId}/prescribe`}>
                 <Button>
                   <Pencil className="size-4" aria-hidden />
                   Continue writing

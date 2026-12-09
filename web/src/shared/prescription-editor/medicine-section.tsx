@@ -9,13 +9,14 @@ import { Field } from "@/shared/ui/field";
 import { Input } from "@/shared/ui/input";
 import { useToast } from "@/shared/ui/toast";
 import { AsyncSelect } from "@/shared/forms/async-select";
-import { api, errorMessage } from "@/apps/doctor/lib/api";
+import { errorMessage } from "@/shared/lib/api";
+import { useRxPortal } from "./portal";
 import {
   medicineDetail,
   type CatalogMedicine,
   type MedicineLine,
   type SavedMedicine,
-} from "@/apps/doctor/lib/prescription";
+} from "@/shared/prescription/editor-types";
 
 const FIELDS = [
   { key: "frequency", label: "Frequency", placeholder: "1+0+1", max: 255 },
@@ -36,20 +37,21 @@ export function MedicineSection({
   onChange: (medicines: MedicineLine[]) => void;
 }) {
   const toast = useToast();
+  const { api, catalog, savedMedicines, scope } = useRxPortal();
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
   // The picker returns only an id and a label, so keep what was found.
   const found = useRef(new Map<number, CatalogMedicine>());
 
   const saved = useQuery({
-    queryKey: ["saved-medicines"],
-    queryFn: () => api<SavedMedicine[]>("doctor/medicine/saved"),
+    queryKey: ["saved-medicines", scope],
+    queryFn: () => api<SavedMedicine[]>(savedMedicines, { query: scope }),
   });
   const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: ["saved-medicines"] });
+    queryClient.invalidateQueries({ queryKey: ["saved-medicines", scope] });
   const keep = useMutation({
     mutationFn: (m: MedicineLine) =>
-      api("doctor/medicine/saved", { method: "POST", body: m }),
+      api(savedMedicines, { method: "POST", body: m, query: scope }),
     onSuccess: async () => {
       await refresh();
       toast.success("Saved to your medicines");
@@ -58,7 +60,7 @@ export function MedicineSection({
   });
   const forget = useMutation({
     mutationFn: (id: number) =>
-      api<void>(`doctor/medicine/saved/${id}`, { method: "DELETE" }),
+      api<void>(`${savedMedicines}/${id}`, { method: "DELETE", query: scope }),
     onSuccess: refresh,
     onError: (e) => toast.error(errorMessage(e)),
   });
@@ -83,7 +85,7 @@ export function MedicineSection({
               value={null}
               placeholder="Search brand or generic name"
               fetchOptions={async (search) => {
-                const rows = await api<CatalogMedicine[]>("doctor/medicine", {
+                const rows = await api<CatalogMedicine[]>(catalog, {
                   query: { search },
                 });
                 rows.forEach((r) => found.current.set(r.id, r));

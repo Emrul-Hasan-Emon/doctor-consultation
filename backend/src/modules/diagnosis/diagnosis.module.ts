@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AppointmentModule } from '../appointment/appointment.module';
+import { MedicineModule } from '../medicine/medicine.module';
 import { PrescriptionTemplateModule } from '../prescription-template/prescription-template.module';
 import { AdminDiagnosisController } from './controllers/admin-diagnosis.controller';
 import { DoctorPrescriptionsController } from './controllers/doctor-prescriptions.controller';
@@ -13,7 +14,7 @@ import { DoctorPrescriptionPdfService } from './services/doctor-prescription-pdf
 import { DoctorSavedItemService } from './services/doctor-saved-item.service';
 
 @Module({
-  imports: [AppointmentModule, PrescriptionTemplateModule],
+  imports: [AppointmentModule, MedicineModule, PrescriptionTemplateModule],
   controllers: [
     AdminDiagnosisController,
     DoctorDiagnosisController,

@@ -9,12 +9,13 @@ import { Field } from "@/shared/ui/field";
 import { Input, Select } from "@/shared/ui/input";
 import { useToast } from "@/shared/ui/toast";
 import { FormError } from "@/shared/forms/form-error";
-import { api, errorMessage } from "@/apps/doctor/lib/api";
+import { errorMessage } from "@/shared/lib/api";
+import { useRxPortal } from "./portal";
 import {
   describe,
   HISTORY_TITLE,
   type History,
-} from "@/apps/doctor/lib/prescription";
+} from "@/shared/prescription/editor-types";
 
 interface FieldSpec {
   name: string;
@@ -73,8 +74,9 @@ export function HistorySection({
   onChanged: () => Promise<unknown>;
 }) {
   const toast = useToast();
+  const { api, diagnosis } = useRxPortal();
   const [values, setValues] = useState<Record<string, string>>({});
-  const base = `doctor/diagnosis/${diagnosisId}/${PATHS[kind]}`;
+  const base = `${diagnosis}/${diagnosisId}/${PATHS[kind]}`;
   const filled = Object.entries(values).filter(([, v]) => v.trim());
 
   const add = useMutation({

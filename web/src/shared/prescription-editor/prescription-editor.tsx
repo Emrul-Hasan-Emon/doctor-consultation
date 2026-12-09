@@ -24,18 +24,18 @@ import { Tabs } from "@/shared/ui/tabs";
 import { useToast } from "@/shared/ui/toast";
 import { FormError } from "@/shared/forms/form-error";
 import { formatDate, formatTime, todayDhaka } from "@/shared/lib/format";
-import { api, errorMessage } from "@/apps/doctor/lib/api";
-import { useIsStaff } from "@/apps/doctor/lib/queries";
+import { errorMessage } from "@/shared/lib/api";
 import {
   draftOf,
   type Draft,
   type PatientDetails,
   type Prescription,
-} from "@/apps/doctor/lib/prescription";
+} from "@/shared/prescription/editor-types";
 import { HistorySection } from "./history-section";
 import { ItemSection } from "./item-section";
 import { MedicineSection } from "./medicine-section";
 import { PastPanel } from "./past-panel";
+import { useRxPortal } from "./portal";
 import { PrescriptionSheet } from "./prescription-sheet";
 import { useAutosave, type SaveState } from "./use-autosave";
 
@@ -142,12 +142,12 @@ function Editor({
   const future = a.appointmentDate > todayDhaka();
   const empty = !draft.items.length && !draft.medicines.length;
   const female = draft.patientDetails.gender === "Female";
-  const isStaff = useIsStaff();
+  const { api, diagnosis, appointments, isStaff } = useRxPortal();
 
   const complete = useMutation({
     mutationFn: async () => {
       if (!(await flush())) throw new Error("Save the draft first");
-      return api<Prescription>(`doctor/diagnosis/${initial.id}/complete`, {
+      return api<Prescription>(`${diagnosis}/${initial.id}/complete`, {
         method: "POST",
       });
     },
@@ -162,7 +162,7 @@ function Editor({
         ].map((key) => queryClient.invalidateQueries({ queryKey: [key] })),
       );
       toast.success("Prescription completed");
-      router.replace(`/doctor/appointments/${a.id}/prescription`);
+      router.replace(`${appointments}/${a.id}/prescription`);
     },
     onSettled: () => setConfirming(false),
   });
@@ -192,7 +192,7 @@ function Editor({
   return (
     <>
       <DetailHero
-        back={{ href: `/doctor/appointments/${a.id}`, label: "Appointment" }}
+        back={{ href: `${appointments}/${a.id}`, label: "Appointment" }}
         avatar={
           <Avatar
             name={draft.patientDetails.fullName}
@@ -387,11 +387,12 @@ export function PrescriptionEditor({
   appointmentId: number;
 }) {
   const router = useRouter();
+  const { api, diagnosis, appointments } = useRxPortal();
   // Opening creates the draft once; asking again returns the same one.
   const opened = useQuery({
     queryKey: ["prescription-open", appointmentId],
     queryFn: () =>
-      api<Prescription>(`doctor/diagnosis/appointment/${appointmentId}`, {
+      api<Prescription>(`${diagnosis}/appointment/${appointmentId}`, {
         method: "POST",
       }),
     staleTime: Infinity,
@@ -400,15 +401,15 @@ export function PrescriptionEditor({
   const latest = useQuery({
     queryKey: ["prescription", appointmentId],
     queryFn: () =>
-      api<Prescription>(`doctor/diagnosis/appointment/${appointmentId}`),
+      api<Prescription>(`${diagnosis}/appointment/${appointmentId}`),
     enabled: !!opened.data,
   });
   const done = opened.data?.status === "COMPLETED";
   useEffect(() => {
     if (done) {
-      router.replace(`/doctor/appointments/${appointmentId}/prescription`);
+      router.replace(`${appointments}/${appointmentId}/prescription`);
     }
-  }, [done, appointmentId, router]);
+  }, [done, appointmentId, appointments, router]);
 
   if (opened.error)
     return (
@@ -416,7 +417,7 @@ export function PrescriptionEditor({
         <PageHeader
           title="Prescription"
           back={{
-            href: `/doctor/appointments/${appointmentId}`,
+            href: `${appointments}/${appointmentId}`,
             label: "Appointment",
           }}
         />

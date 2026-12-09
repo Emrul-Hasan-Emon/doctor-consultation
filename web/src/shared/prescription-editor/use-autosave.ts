@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, errorMessage } from "@/apps/doctor/lib/api";
-import type { Draft } from "@/apps/doctor/lib/prescription";
+import { errorMessage } from "@/shared/lib/api";
+import { useRxPortal } from "./portal";
+import type { Draft } from "@/shared/prescription/editor-types";
 
 const DELAY = 1200;
 
@@ -21,6 +22,7 @@ const body = (d: Draft) => ({
  * an older one can never land after a newer one.
  */
 export function useAutosave(id: number, draft: Draft) {
+  const { api, diagnosis } = useRxPortal();
   const [state, setState] = useState<SaveState>("saved");
   const [error, setError] = useState<string | null>(null);
   const latest = useRef(draft);
@@ -34,7 +36,7 @@ export function useAutosave(id: number, draft: Draft) {
       if (next === stored.current) return true;
       setState("saving");
       try {
-        await api(`doctor/diagnosis/${id}`, {
+        await api(`${diagnosis}/${id}`, {
           method: "PUT",
           body: body(next),
         });
@@ -49,7 +51,7 @@ export function useAutosave(id: number, draft: Draft) {
       }
     });
     return queue.current;
-  }, [id]);
+  }, [api, diagnosis, id]);
 
   useEffect(() => {
     latest.current = draft;

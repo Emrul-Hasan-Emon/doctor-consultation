@@ -598,12 +598,10 @@ section('Several prescriptions for one visit');
 const rx = patient.visit;
 let first;
 const write = (draft, text, token = doctor.token) =>
-  D(
-    'PUT',
-    `diagnosis/${draft.id}`,
-    token,
-    { items: [{ kind: 'ADVICE', text }], medicines: [] },
-  );
+  D('PUT', `diagnosis/${draft.id}`, token, {
+    items: [{ kind: 'ADVICE', text }],
+    medicines: [],
+  });
 await check(
   'a doctor writes and completes the first prescription',
   async () => {
@@ -722,6 +720,53 @@ await check('the admin writes up to three prescriptions too', async () => {
   );
   assert.equal(all.length, 2);
 });
+
+await check(
+  'the admin has the lists of the doctor while writing for them',
+  async () => {
+    const visit = await liveVisit(doctor, await newPatient(doctor), online);
+    const draft = status(
+      await A('POST', `diagnosis/appointment/${visit.id}`),
+      200,
+    );
+    // History is added to the draft, read back and removed.
+    const vitals = status(
+      await A('POST', `diagnosis/${draft.id}/vitals`, { pulseRate: '72' }),
+      201,
+    );
+    assert.ok(vitals);
+    status(await A('GET', `diagnosis/${draft.id}/past`), 200);
+    // Saved lines and medicines belong to the doctor, whoever writes.
+    const saved = status(
+      await A('POST', `diagnosis/saved?doctorId=${doctor.id}`, {
+        kind: 'ADVICE',
+        text: 'Drink water daily',
+      }),
+      201,
+    );
+    const list = status(
+      await A('GET', `diagnosis/saved?doctorId=${doctor.id}&kind=ADVICE`),
+      200,
+    );
+    assert.ok(list.some((x) => x.id === saved.id));
+    const asDoctor = status(
+      await D('GET', 'diagnosis/saved?kind=ADVICE', doctor.token),
+      200,
+    );
+    assert.ok(asDoctor.some((x) => x.id === saved.id));
+    status(
+      await A('DELETE', `diagnosis/saved/${saved.id}?doctorId=${doctor.id}`),
+      204,
+    );
+    status(await A('GET', 'diagnosis/saved'), 400);
+    status(await A('GET', 'diagnosis/saved?doctorId=99999999'), 404);
+    status(await A('GET', 'diagnosis/medicine/catalog?search=pa'), 200);
+    status(
+      await A('GET', `diagnosis/medicine/saved?doctorId=${doctor.id}`),
+      200,
+    );
+  },
+);
 
 console.log(`\n${passed} passed, ${failures.length} failed`);
 for (const f of failures) console.log(`  failed: ${f}`);

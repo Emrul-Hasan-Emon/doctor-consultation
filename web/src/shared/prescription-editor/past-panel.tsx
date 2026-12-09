@@ -5,21 +5,23 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardBody, CardHeader } from "@/shared/ui/card";
 import { Spinner } from "@/shared/ui/spinner";
 import { formatDate } from "@/shared/lib/format";
-import { api, errorMessage } from "@/apps/doctor/lib/api";
+import { errorMessage } from "@/shared/lib/api";
+import { useRxPortal } from "./portal";
 import {
   describe,
   HISTORY_TITLE,
   type History,
   type PastRecords,
-} from "@/apps/doctor/lib/prescription";
+} from "@/shared/prescription/editor-types";
 
 const KINDS = Object.keys(HISTORY_TITLE) as (keyof History)[];
 
 /** What this doctor recorded about the patient before. */
 export function PastPanel({ diagnosisId }: { diagnosisId: number }) {
+  const { api, diagnosis, appointments } = useRxPortal();
   const { data, error, isLoading } = useQuery({
     queryKey: ["past-records", diagnosisId],
-    queryFn: () => api<PastRecords>(`doctor/diagnosis/${diagnosisId}/past`),
+    queryFn: () => api<PastRecords>(`${diagnosis}/${diagnosisId}/past`),
   });
   const empty =
     data && !data.prescriptions.length && KINDS.every((k) => !data[k].length);
@@ -40,7 +42,7 @@ export function PastPanel({ diagnosisId }: { diagnosisId: number }) {
               {data.prescriptions.map((p) => (
                 <li key={p.appointmentId}>
                   <Link
-                    href={`/doctor/appointments/${p.appointmentId}/prescription`}
+                    href={`${appointments}/${p.appointmentId}/prescription`}
                     target="_blank"
                     className="font-semibold text-teal-700 hover:underline"
                   >
