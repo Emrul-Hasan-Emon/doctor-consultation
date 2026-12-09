@@ -260,7 +260,7 @@ export const words = {
     systemTitle: "In the system",
     system: {
       online: [
-        "Audio or video, from your browser",
+        "Audio or video call from your device",
         "The patient's phone rings; they answer or decline",
         "Every call logged: rung, answered, dropped, minutes talked",
       ],
@@ -319,7 +319,7 @@ export const words = {
     missionTitle: "Our aim",
     peopleTitle: "Our people",
     makeTitle: "What we make",
-    make: "A web system for doctors and their chambers: schedules, appointment booking, online audio and video visits, patient records and digital prescriptions.",
+    make: "A system for doctors and their chambers: chamber, schedule, appointment and staff management, online consultation, patient records and digital prescriptions.",
     services: "See our services",
     partnerTitle: "Our technology partner",
     partnerText:
@@ -356,11 +356,11 @@ export const words = {
       },
       {
         q: "Do I need to install anything?",
-        a: "No. The system runs in a web browser and needs an internet connection. For an online visit your browser asks to use the microphone, and the camera for video.",
+        a: "No. The system works on your device and needs an internet connection. For an online consultation it asks to use the microphone, and the camera for video.",
       },
       {
-        q: "Can I see patients online?",
-        a: "Yes. When an online appointment is in progress, call the patient by audio or video. If they do not answer or hang up, you can ring again. Calls are not recorded, but each one is logged with its length.",
+        q: "Can I consult patients online?",
+        a: "Yes. When an online appointment is in progress, call the patient by audio or video from your device. If they do not answer or hang up, you can ring again. Calls are not recorded, but each one is logged with its length.",
       },
       {
         q: "Can I use it for more than one chamber?",

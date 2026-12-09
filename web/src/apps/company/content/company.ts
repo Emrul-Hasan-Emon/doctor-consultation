@@ -30,7 +30,7 @@ const english = {
   address: "Mirpur - 12, Dhaka, Bangladesh",
   hours: "9:00 AM to 9:00 PM",
   about:
-    "FalahCare is a consultation system for doctors in Bangladesh. It keeps chamber schedules, appointments, patient records and prescriptions in one place, and lets a doctor see patients online by audio or video call.",
+    "FalahCare is a consultation system for doctors in Bangladesh. It keeps chamber schedules, appointments, patient records and prescriptions in one place, and lets a doctor consult patients online by audio or video call.",
   howToBook:
     "Call or email us with your name, your mobile number and the doctor you want to see. We, or the doctor's assistant, will book it and tell you the date, time and serial number. Our details are on the Contact page.",
   whatToBring:
@@ -53,7 +53,7 @@ const bangla: typeof english = {
   address: "মিরপুর - ১২, ঢাকা, বাংলাদেশ",
   hours: "সকাল ৯:০০ থেকে রাত ৯:০০টা",
   about:
-    "ফালাহকেয়ার বাংলাদেশের ডাক্তারদের জন্য একটি কনসালটেশন সিস্টেম। চেম্বারের সময়সূচি, অ্যাপয়েন্টমেন্ট, রোগীর তথ্য ও প্রেসক্রিপশন এক জায়গায় রাখে, আর ডাক্তার অডিও বা ভিডিও কলে অনলাইনে রোগী দেখতে পারেন।",
+    "ফালাহকেয়ার বাংলাদেশের ডাক্তারদের জন্য একটি কনসালটেশন সিস্টেম। চেম্বারের সময়সূচি, অ্যাপয়েন্টমেন্ট, রোগীর তথ্য ও প্রেসক্রিপশন এক জায়গায় রাখে, আর ডাক্তার অডিও বা ভিডিও কলে অনলাইনে রোগীকে পরামর্শ দিতে পারেন।",
   howToBook:
     "আপনার নাম, মোবাইল নম্বর এবং যে ডাক্তারকে দেখাতে চান তাঁর নাম জানিয়ে আমাদের ফোন করুন বা ইমেইল করুন। আমরা বা ডাক্তারের সহকারী বুক করে তারিখ, সময় ও সিরিয়াল নম্বর জানিয়ে দেবেন। আমাদের যোগাযোগের তথ্য যোগাযোগ পাতায় আছে।",
   whatToBring:
