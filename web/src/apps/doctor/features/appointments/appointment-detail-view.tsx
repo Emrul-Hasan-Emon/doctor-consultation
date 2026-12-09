@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { VISIT_LABEL } from "@/shared/appointments/visit";
 import { useState } from "react";
 import {
@@ -45,6 +46,7 @@ import {
   todayDhaka,
 } from "@/shared/lib/format";
 import { api, errorMessage } from "@/apps/doctor/lib/api";
+import { DocumentsPanel } from "@/shared/documents/documents-panel";
 import { AppointmentActivity } from "@/shared/activity/appointment-activity";
 import { CallLog } from "@/apps/doctor/features/calls/call-log";
 import { CallPanel } from "@/apps/doctor/features/calls/call-panel";
@@ -62,6 +64,13 @@ const ACTOR: Record<ActorType, string> = {
   DOCTOR_STAFF: "Staff",
   PATIENT: "Patient",
 };
+
+interface PrescriptionRow {
+  id: number;
+  sequence: number;
+  status: "DRAFT" | "COMPLETED";
+  completedAt: string | null;
+}
 
 /** "HH:mm:ss" now in Dhaka, to compare with slot times. */
 const timeDhaka = () =>
@@ -149,6 +158,8 @@ function CancelModal({
 
 export function AppointmentDetailView({ id }: { id: number }) {
   const toast = useToast();
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const refresh = useRefresh();
   const [confirm, setConfirm] = useState<"COMPLETED" | "NO_SHOW" | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -177,6 +188,25 @@ export function AppointmentDetailView({ id }: { id: number }) {
   const prescription = useQuery({
     queryKey: ["prescription", id],
     queryFn: () => api<Prescription>(`doctor/diagnosis/appointment/${id}`),
+  });
+
+  const all = useQuery({
+    queryKey: ["prescriptions", id],
+    queryFn: () =>
+      api<PrescriptionRow[]>(`doctor/diagnosis/appointment/${id}/all`),
+  });
+  const another = useMutation({
+    mutationFn: () =>
+      api(`doctor/diagnosis/appointment/${id}/another`, { method: "POST" }),
+    onSuccess: async () => {
+      await Promise.all(
+        ["prescription", "prescriptions", "prescription-open"].map((key) =>
+          queryClient.invalidateQueries({ queryKey: [key] }),
+        ),
+      );
+      router.push(`/doctor/appointments/${id}/prescribe`);
+    },
+    onError: (e) => toast.error(errorMessage(e)),
   });
 
   const back = { href: "/doctor/appointments", label: "Appointments" };
@@ -383,6 +413,61 @@ export function AppointmentDetailView({ id }: { id: number }) {
           </>
         </PanelCard>
 
+        {(all.data?.length ?? 0) > 0 && (
+          <PanelCard
+            icon={FileText}
+            title="Prescriptions"
+            description="A visit can have up to three prescriptions."
+            actions={
+              all.data &&
+              all.data.length < 3 &&
+              all.data.every((p) => p.status === "COMPLETED") &&
+              written ? (
+                <Button
+                  variant="secondary"
+                  loading={another.isPending}
+                  onClick={() => another.mutate()}
+                >
+                  Write another prescription
+                </Button>
+              ) : undefined
+            }
+            bodyClassName="p-0"
+          >
+            <ul className="divide-y divide-zinc-100">
+              {all.data?.map((p) => (
+                <li key={p.id} className="flex items-center gap-3 px-5 py-3">
+                  <div className="flex-1 text-sm">
+                    <p className="font-semibold text-zinc-800">
+                      Prescription {p.sequence}
+                    </p>
+                    <p className="text-xs text-zinc-500">
+                      {p.status === "COMPLETED"
+                        ? `Completed ${formatDateTime(p.completedAt ?? "")}`
+                        : "Draft, not completed yet"}
+                    </p>
+                  </div>
+                  <Link
+                    href={
+                      p.status === "COMPLETED"
+                        ? `/doctor/appointments/${id}/prescription?n=${p.sequence}`
+                        : `/doctor/appointments/${id}/prescribe`
+                    }
+                    className="text-sm font-semibold text-teal-700 hover:underline"
+                  >
+                    {p.status === "COMPLETED" ? "View" : "Continue"}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </PanelCard>
+        )}
+        <DocumentsPanel
+          api={api}
+          base="doctor/document"
+          appointmentId={id}
+          canAdd={data.status !== "CANCELLED"}
+        />
         {online && <CallLog appointmentId={id} />}
         <PanelCard icon={History} title="History" bodyClassName="p-0">
           <ul className="divide-y divide-zinc-100">

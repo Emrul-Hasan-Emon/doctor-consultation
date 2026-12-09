@@ -211,8 +211,8 @@ export interface DoctorPatientLink {
   nameBN: string | null;
   mobile: string;
   profilePicUrl: string | null;
-  division: Ref;
-  district: Ref;
+  division: Ref | null;
+  district: Ref | null;
   linkedAt: string;
 }
 

@@ -29,7 +29,7 @@ const columns: Column<DoctorPatientLink>[] = [
   { header: "Mobile", cell: (p) => p.mobile },
   {
     header: "Location",
-    cell: (p) => bilingual(p.district.name, p.district.nameBN),
+    cell: (p) => bilingual(p.district?.name, p.district?.nameBN),
   },
   { header: "Linked", cell: (p) => formatDate(p.linkedAt) },
 ];

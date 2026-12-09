@@ -126,10 +126,17 @@ export class DoctorDiagnosisService {
     }));
   }
 
-  /** The latest prescription of the appointment (draft or completed). */
-  async byAppointment(doctorId: number, appointmentId: number) {
+  /**
+   * The latest prescription of the appointment (draft or completed), or the
+   * one with the given `sequence`.
+   */
+  async byAppointment(
+    doctorId: number,
+    appointmentId: number,
+    sequence?: number,
+  ) {
     const row = await this.db.diagnosisRepository.findOne({
-      where: { appointmentId, doctorId },
+      where: { appointmentId, doctorId, ...(sequence ? { sequence } : {}) },
       order: { sequence: 'DESC' },
     });
     if (!row) throw new NotFoundException('Prescription not found');

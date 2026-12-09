@@ -56,10 +56,11 @@ export class AdminDiagnosisService {
     );
   }
 
-  async byAppointment(appointmentId: number) {
+  async byAppointment(appointmentId: number, sequence?: number) {
     return this.prescriptions.byAppointment(
       await this.doctorOfAppointment(appointmentId),
       appointmentId,
+      sequence,
     );
   }
 

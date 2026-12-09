@@ -108,8 +108,8 @@ export interface DoctorPatient {
   name: string;
   nameBN: string | null;
   mobile: string;
-  division: Ref;
-  district: Ref;
+  division: Ref | null;
+  district: Ref | null;
   address: string | null;
   addressBN: string | null;
   profilePicUrl: string | null;

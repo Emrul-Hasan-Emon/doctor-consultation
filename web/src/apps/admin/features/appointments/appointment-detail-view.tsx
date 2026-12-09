@@ -27,6 +27,7 @@ import {
 } from "@/shared/appointments/status";
 import { FormError } from "@/shared/forms/form-error";
 import { api, errorMessage } from "@/apps/admin/lib/api";
+import { DocumentsPanel } from "@/shared/documents/documents-panel";
 import { AppointmentActivity } from "@/shared/activity/appointment-activity";
 import { loadActivity } from "@/apps/admin/features/activity/activity-view";
 import {
@@ -413,6 +414,15 @@ export function AppointmentDetailView({ id }: { id: number }) {
             />
           </CardBody>
         </Card>
+      </div>
+
+      <div className="mt-6">
+        <DocumentsPanel
+          api={api}
+          base="admin/document"
+          appointmentId={id}
+          canAdd={a.status !== "CANCELLED"}
+        />
       </div>
 
       <Card className="mt-6">

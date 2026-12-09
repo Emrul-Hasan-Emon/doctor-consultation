@@ -74,8 +74,13 @@ export class DoctorDiagnosisController {
 
   @Get('appointment/:id')
   @ApiOperation({ summary: 'Read the prescription of an appointment' })
-  byAppointment(@Actor() actor: AuthActor, @Id() id: number) {
-    return this.service.byAppointment(own(actor), id);
+  byAppointment(
+    @Actor() actor: AuthActor,
+    @Id() id: number,
+    @Query('sequence', new ParseIntPipe({ optional: true }))
+    sequence?: number,
+  ) {
+    return this.service.byAppointment(own(actor), id, sequence);
   }
 
   @Put(':id')

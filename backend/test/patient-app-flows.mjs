@@ -662,6 +662,15 @@ await check('a second and third can follow, a fourth cannot', async () => {
     all.map((x) => x.sequence),
     [1, 2, 3],
   );
+  const older = status(
+    await D('GET', `diagnosis/appointment/${rx.id}?sequence=2`, doctor.token),
+    200,
+  );
+  assert.equal(older.sequence, 2);
+  status(
+    await D('GET', `diagnosis/appointment/${rx.id}?sequence=9`, doctor.token),
+    404,
+  );
 });
 await check(
   'the patient reads all three, newest first, and can open one',

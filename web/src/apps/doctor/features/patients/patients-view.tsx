@@ -31,7 +31,7 @@ const columns: Column<DoctorPatient>[] = [
   { header: "Mobile", cell: (p) => p.mobile },
   {
     header: "District",
-    cell: (p) => bilingual(p.district.name, p.district.nameBN),
+    cell: (p) => bilingual(p.district?.name, p.district?.nameBN),
   },
   // The date part of the moment, as Dhaka saw it.
   {

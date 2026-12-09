@@ -7,6 +7,7 @@ import {
   ParseIntPipe,
   Post,
   Put,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -34,8 +35,12 @@ export class AdminDiagnosisController {
 
   @Get('appointment/:id')
   @ApiOperation({ summary: 'The latest prescription of an appointment' })
-  byAppointment(@Id() id: number) {
-    return this.service.byAppointment(id);
+  byAppointment(
+    @Id() id: number,
+    @Query('sequence', new ParseIntPipe({ optional: true }))
+    sequence?: number,
+  ) {
+    return this.service.byAppointment(id, sequence);
   }
 
   @Get('appointment/:id/all')

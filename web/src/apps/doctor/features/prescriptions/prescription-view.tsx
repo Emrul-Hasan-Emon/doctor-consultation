@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { FileText, Pencil, Printer } from "lucide-react";
 import { Button } from "@/shared/ui/button";
@@ -15,10 +16,14 @@ import { PdfButton } from "./pdf-button";
 import { PrescriptionSheet } from "./prescription-sheet";
 
 export function PrescriptionView({ appointmentId }: { appointmentId: number }) {
+  // ?n=2 shows the second prescription of the visit; none shows the latest.
+  const n = Number(useSearchParams().get("n")) || undefined;
   const { data, error, refetch } = useQuery({
-    queryKey: ["prescription", appointmentId],
+    queryKey: ["prescription", appointmentId, n ?? "latest"],
     queryFn: () =>
-      api<Prescription>(`doctor/diagnosis/appointment/${appointmentId}`),
+      api<Prescription>(`doctor/diagnosis/appointment/${appointmentId}`, {
+        query: { sequence: n },
+      }),
   });
   const back = {
     href: `/doctor/appointments/${appointmentId}`,
@@ -44,7 +49,9 @@ export function PrescriptionView({ appointmentId }: { appointmentId: number }) {
               <FileText className="size-8" aria-hidden />
             </span>
           }
-          title="Prescription"
+          title={
+            data.sequence > 1 ? `Prescription ${data.sequence}` : "Prescription"
+          }
           lines={[
             data.status === "DRAFT" ? "Draft, not completed yet" : "Completed",
             `${formatDate(data.appointment.appointmentDate)}, ${formatTime(data.appointment.slotStartTime)}`,

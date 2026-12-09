@@ -16,6 +16,7 @@ import { Avatar } from "@/shared/ui/avatar";
 import { DetailHero } from "@/shared/ui/detail-hero";
 import { PageHeader } from "@/shared/ui/page-header";
 import { PanelCard } from "@/shared/ui/panel-card";
+import { DocumentsPanel } from "@/shared/documents/documents-panel";
 import { DescriptionList } from "@/shared/ui/description-list";
 import { ErrorState } from "@/shared/ui/empty-state";
 import { Pagination } from "@/shared/ui/pagination";
@@ -70,13 +71,13 @@ export function PatientDetailView({ id }: { id: number }) {
         }
         title={bilingual(p.name, p.nameBN)}
         badges={<ActiveBadge active={p.isActive} />}
-        lines={[p.mobile, bilingual(p.district.name, p.district.nameBN)]}
+        lines={[p.mobile, bilingual(p.district?.name, p.district?.nameBN)]}
         stats={[
           { icon: Phone, label: "Mobile", value: p.mobile },
           {
             icon: MapPin,
             label: "District",
-            value: bilingual(p.district.name, p.district.nameBN),
+            value: bilingual(p.district?.name, p.district?.nameBN),
           },
           {
             icon: ClipboardList,
@@ -108,11 +109,11 @@ export function PatientDetailView({ id }: { id: number }) {
                 { label: "Mobile", value: p.mobile },
                 {
                   label: "Division",
-                  value: bilingual(p.division.name, p.division.nameBN),
+                  value: bilingual(p.division?.name, p.division?.nameBN),
                 },
                 {
                   label: "District",
-                  value: bilingual(p.district.name, p.district.nameBN),
+                  value: bilingual(p.district?.name, p.district?.nameBN),
                 },
                 { label: "Address", value: bilingual(p.address, p.addressBN) },
                 { label: "Status", value: p.isActive ? "Active" : "Inactive" },
@@ -137,6 +138,12 @@ export function PatientDetailView({ id }: { id: number }) {
             <Pagination meta={visits.data.meta} onPage={setPage} />
           )}
         </PanelCard>
+        <DocumentsPanel
+          api={api}
+          base="doctor/document"
+          patientId={p.id}
+          title="Medical documents from your consultations"
+        />
       </div>
     </>
   );

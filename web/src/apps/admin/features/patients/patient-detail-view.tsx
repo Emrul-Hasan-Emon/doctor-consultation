@@ -18,6 +18,7 @@ import { useToast } from "@/shared/ui/toast";
 import { AsyncMultiSelect, type Option } from "@/shared/forms/async-select";
 import { FormError } from "@/shared/forms/form-error";
 import { api, errorMessage } from "@/apps/admin/lib/api";
+import { DocumentsPanel } from "@/shared/documents/documents-panel";
 import { bilingual, formatDate, formatDateTime } from "@/shared/lib/format";
 import type {
   Paginated,
@@ -261,6 +262,13 @@ export function PatientDetailView({ id }: { id: number }) {
             <Pagination meta={doctors.data.meta} onPage={setPage} />
           )}
         </Card>
+
+        <DocumentsPanel
+          api={api}
+          base="admin/document"
+          patientId={p.id}
+          title="Medical documents"
+        />
       </div>
 
       {managing && (

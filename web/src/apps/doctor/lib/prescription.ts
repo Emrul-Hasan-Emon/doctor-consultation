@@ -45,6 +45,7 @@ export interface PastRecords extends History {
 
 export interface Prescription extends SheetSource {
   id: number;
+  sequence: number;
   completedAt: string | null;
   appointment: SheetSource["appointment"] & DoctorAppointmentDetail;
   doctor: SheetSource["doctor"] & { specialities: Ref[]; degrees: Ref[] };
