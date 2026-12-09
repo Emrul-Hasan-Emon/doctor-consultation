@@ -26,7 +26,7 @@ export function AboutView({ lang }: { lang: Lang }) {
               key={title}
               className="reveal rounded-3xl border border-zinc-200/80 bg-white p-8 shadow-card"
             >
-              <h2 className="text-xl font-bold text-zinc-900">{title}</h2>
+              <h2 className="text-xl font-semibold text-zinc-900">{title}</h2>
               <p className="mt-4 leading-relaxed text-zinc-600">
                 <Text value={value} />
               </p>

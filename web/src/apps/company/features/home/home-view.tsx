@@ -78,10 +78,10 @@ export function HomeView({ lang }: { lang: Lang }) {
             />
             <span className="min-w-0">{tagline}</span>
           </p>
-          <h1 className="mx-auto mt-8 max-w-5xl text-5xl font-bold tracking-tight text-balance sm:text-7xl">
+          <h1 className="font-display mx-auto mt-8 max-w-5xl text-5xl text-balance sm:text-7xl lg:text-8xl">
             <span className="text-shine">{home.title}</span>
           </h1>
-          <p className="mx-auto mt-7 max-w-2xl text-lg text-zinc-300 sm:text-xl">
+          <p className="mx-auto mt-8 max-w-2xl text-lg leading-relaxed text-zinc-300 sm:text-xl">
             {home.text}
           </p>
           <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
@@ -190,7 +190,7 @@ export function HomeView({ lang }: { lang: Lang }) {
             className="reveal relative isolate overflow-hidden rounded-3xl bg-ink-900 p-8 text-white shadow-pop"
           >
             <Backdrop calm />
-            <h3 className="text-2xl font-bold">{home.trust.about}</h3>
+            <h3 className="text-2xl font-semibold">{home.trust.about}</h3>
             <p className="mt-4 text-zinc-300">
               <Text value={company.about} />
             </p>

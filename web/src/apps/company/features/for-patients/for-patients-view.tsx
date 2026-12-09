@@ -11,7 +11,7 @@ import { Text } from "@/apps/company/ui/text";
 function Box({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="reveal rounded-3xl border border-zinc-200/80 bg-zinc-50 p-7">
-      <h2 className="text-xl font-bold text-zinc-900">{title}</h2>
+      <h2 className="text-xl font-semibold text-zinc-900">{title}</h2>
       <div className="mt-4 space-y-4 leading-relaxed text-zinc-600">
         {children}
       </div>

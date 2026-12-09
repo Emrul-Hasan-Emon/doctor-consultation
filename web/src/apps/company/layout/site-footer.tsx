@@ -18,7 +18,7 @@ function LinkColumn({
 }) {
   return (
     <div>
-      <h2 className="text-xs font-bold tracking-[0.16em] text-gold-300 uppercase">
+      <h2 className="text-xs font-semibold tracking-[0.2em] text-gold-300 uppercase">
         {title}
       </h2>
       <ul className="mt-4 text-sm">
@@ -53,7 +53,7 @@ export function SiteFooter({ lang }: { lang: Lang }) {
         <LinkColumn title={frame.explore} links={footerLinks(lang, nav)} />
         <LinkColumn title={frame.legal} links={legalLinks(lang, nav)} />
         <div>
-          <h2 className="text-xs font-bold tracking-[0.16em] text-gold-300 uppercase">
+          <h2 className="text-xs font-semibold tracking-[0.2em] text-gold-300 uppercase">
             {frame.contact}
           </h2>
           <div className="mt-4">

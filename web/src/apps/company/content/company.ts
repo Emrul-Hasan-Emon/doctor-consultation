@@ -9,8 +9,6 @@ const shared = {
   name: "FalahCare",
   phone: "+8801625054331",
   email: "emonemrulhasan35@gmail.com",
-  mapUrl: "[Map link]",
-  socialUrl: "[Social page link]",
   // Remove only after a qualified person has read Privacy and Terms.
   legalDraft: "[Draft: not yet reviewed by a qualified person]",
 };
@@ -30,7 +28,7 @@ export const partner = {
 /** Written once for each language. */
 const english = {
   address: "Mirpur - 12, Dhaka, Bangladesh",
-  hours: "[Opening hours]",
+  hours: "9:00 AM to 9:00 PM",
   about: "[One or two sentences about the company]",
   howToBook: "[How patients book: by phone, by visiting, or both]",
   whatToBring: "[What patients should bring]",
@@ -47,7 +45,7 @@ const english = {
 
 const bangla: typeof english = {
   address: "মিরপুর - ১২, ঢাকা, বাংলাদেশ",
-  hours: "[Opening hours, in Bangla]",
+  hours: "সকাল ৯:০০ থেকে রাত ৯:০০টা",
   about: "[One or two sentences about the company, in Bangla]",
   howToBook: "[How patients book, in Bangla]",
   whatToBring: "[What patients should bring, in Bangla]",

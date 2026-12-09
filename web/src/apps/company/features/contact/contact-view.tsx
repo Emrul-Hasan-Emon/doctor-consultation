@@ -5,7 +5,6 @@ import { getCompany, isPlaceholder } from "@/apps/company/content/company";
 import type { Lang } from "@/apps/company/content/language";
 import { ContactList } from "@/apps/company/ui/contact-list";
 import { CheckList, PageHero, Section } from "@/apps/company/ui/sections";
-import { OutsideLink } from "@/apps/company/ui/outside-link";
 
 const ACTION =
   "inline-flex h-12 items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600";
@@ -36,12 +35,6 @@ export function ContactView({ lang }: { lang: Lang }) {
         <div className="grid gap-5 lg:grid-cols-2">
           <Box title={contact.reachTitle}>
             <ContactList lang={lang} />
-            <p className="text-sm">
-              <OutsideLink url={company.mapUrl} label={contact.map} />
-            </p>
-            <p className="text-sm">
-              <OutsideLink url={company.socialUrl} label={contact.social} />
-            </p>
           </Box>
           <Box title={contact.demoTitle}>
             <p className="text-zinc-600">{contact.demoText}</p>

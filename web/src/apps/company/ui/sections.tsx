@@ -30,7 +30,7 @@ const TONE: Record<Tone, string> = {
 /** A small gold label above a heading. */
 export function Eyebrow({ children }: { children: ReactNode }) {
   return (
-    <p className="inline-flex items-center gap-2 text-[13px] font-bold tracking-[0.16em] sm:text-sm text-gold-500 uppercase in-data-[tone=dark]:text-gold-300">
+    <p className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.22em] sm:text-[13px] text-gold-500 uppercase in-data-[tone=dark]:text-gold-300">
       <span aria-hidden className="h-px w-6 bg-current" />
       {children}
     </p>
@@ -55,7 +55,7 @@ export function Section({
   return (
     <section
       data-tone={tone === "dark" ? "dark" : undefined}
-      className={cn("py-16 sm:py-24", TONE[tone])}
+      className={cn("py-20 sm:py-32", TONE[tone])}
     >
       {tone === "dark" && <Backdrop calm />}
       <Container>
@@ -63,12 +63,12 @@ export function Section({
           <div className={cn("max-w-3xl", center && "mx-auto text-center")}>
             {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
             {title && (
-              <h2 className="mt-3 text-3xl font-bold tracking-tight text-balance text-zinc-900 in-data-[tone=dark]:text-white sm:text-5xl">
+              <h2 className="font-display mt-4 text-4xl text-balance text-zinc-900 in-data-[tone=dark]:text-white sm:text-6xl">
                 {title}
               </h2>
             )}
             {text && (
-              <p className="mt-4 text-lg text-zinc-600 in-data-[tone=dark]:text-zinc-300">
+              <p className="mt-5 text-lg leading-relaxed text-zinc-600 sm:text-xl in-data-[tone=dark]:text-zinc-300">
                 {text}
               </p>
             )}
@@ -95,15 +95,15 @@ export function PageHero({
   return (
     <div
       data-tone="dark"
-      className="relative isolate overflow-hidden bg-ink-900 py-20 text-white sm:py-28"
+      className="relative isolate overflow-hidden bg-ink-900 py-24 text-white sm:py-36"
     >
       <Backdrop />
       <Container>
         {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
-        <h1 className="mt-4 max-w-4xl text-4xl font-bold tracking-tight text-balance sm:text-6xl">
+        <h1 className="font-display mt-5 max-w-4xl text-5xl text-balance sm:text-7xl">
           <span className="text-shine">{title}</span>
         </h1>
-        <p className="mt-6 max-w-2xl text-lg text-zinc-300 sm:text-xl">
+        <p className="mt-7 max-w-2xl text-lg leading-relaxed text-zinc-300 sm:text-xl">
           {text}
         </p>
         {children && (
@@ -159,10 +159,10 @@ export function Steps({
           >
             {formatNumber(lang, index + 1)}
           </span>
-          <h3 className="mt-5 text-lg font-bold text-zinc-900 in-data-[tone=dark]:text-white">
+          <h3 className="mt-5 text-xl font-semibold text-zinc-900 in-data-[tone=dark]:text-white">
             {title}
           </h3>
-          <p className="mt-2 text-sm leading-relaxed text-zinc-600 in-data-[tone=dark]:text-zinc-300">
+          <p className="mt-2 text-base leading-relaxed text-zinc-600 in-data-[tone=dark]:text-zinc-300">
             {text}
           </p>
         </li>
@@ -229,10 +229,10 @@ export function FeatureCard({
         className="pointer-events-none absolute -top-16 -right-16 size-44 rounded-full bg-teal-400/0 blur-3xl transition duration-500 group-hover:bg-teal-400/20"
       />
       <IconTile icon={icon} />
-      <h3 className="mt-5 text-lg font-bold text-zinc-900 in-data-[tone=dark]:text-white">
+      <h3 className="mt-5 text-xl font-semibold text-zinc-900 in-data-[tone=dark]:text-white">
         {title}
       </h3>
-      <p className="mt-2 text-sm leading-relaxed text-zinc-600 in-data-[tone=dark]:text-zinc-300">
+      <p className="mt-2 text-base leading-relaxed text-zinc-600 in-data-[tone=dark]:text-zinc-300">
         {text}
       </p>
       {children}
@@ -289,10 +289,10 @@ export function FeatureRow({
       <Container>
         <div className="grid items-center gap-10 lg:grid-cols-5 lg:gap-16">
           <div className={cn("lg:col-span-2", flip && "lg:order-2")}>
-            <span className="text-5xl font-bold text-teal-600/25 tabular-nums in-data-[tone=dark]:text-teal-300/30">
+            <span className="font-display text-6xl text-teal-600/30 tabular-nums in-data-[tone=dark]:text-teal-300/30">
               {number}
             </span>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight text-balance text-zinc-900 in-data-[tone=dark]:text-white sm:text-4xl">
+            <h2 className="font-display mt-2 text-4xl text-balance text-zinc-900 in-data-[tone=dark]:text-white sm:text-5xl">
               {title}
             </h2>
             <p className="mt-4 text-lg text-zinc-600 in-data-[tone=dark]:text-zinc-300">
@@ -322,10 +322,10 @@ export function CtaBand({ lang }: { lang: Lang }) {
           className="relative isolate overflow-hidden rounded-[2rem] bg-ink-900 px-6 py-14 text-center text-white shadow-pop sm:px-16 sm:py-20"
         >
           <Backdrop />
-          <h2 className="mx-auto max-w-3xl text-3xl font-bold tracking-tight text-balance sm:text-5xl">
+          <h2 className="font-display mx-auto max-w-3xl text-4xl text-balance sm:text-6xl">
             <span className="text-shine">{cta.title}</span>
           </h2>
-          <p className="mx-auto mt-5 max-w-2xl text-lg text-zinc-300">
+          <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-zinc-300 sm:text-xl">
             {cta.text}
           </p>
           <div className="mt-9 flex flex-wrap items-center justify-center gap-3">

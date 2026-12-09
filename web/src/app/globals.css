@@ -41,7 +41,8 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-jakarta), var(--font-bengali), ui-sans-serif, system-ui;
+  --font-sans:
+    var(--font-jakarta), var(--font-bengali), ui-sans-serif, system-ui;
   --font-mono: var(--font-geist-mono), ui-monospace;
 }
 
@@ -121,12 +122,6 @@ h2:lang(bn) {
   }
 }
 
-@keyframes shine {
-  to {
-    background-position: 200% center;
-  }
-}
-
 @keyframes reveal-in {
   from {
     opacity: 0;
@@ -151,18 +146,50 @@ h2:lang(bn) {
   }
 }
 
+/* A calm, still gradient on the big headline: white easing into soft gold. */
 @utility text-shine {
   background-image: linear-gradient(
-    100deg,
-    #ffffff 20%,
-    var(--color-teal-200) 40%,
-    var(--color-gold-300) 55%,
-    #ffffff 75%
+    105deg,
+    #ffffff 35%,
+    var(--color-gold-200) 100%
   );
-  background-size: 200% auto;
   background-clip: text;
   color: transparent;
-  animation: shine 9s linear infinite;
+}
+
+/* The website's type. Fonts are loaded by apps/company/layout/fonts.ts. */
+[data-site="company"] {
+  font-family:
+    var(--font-site-sans), var(--font-site-bn), ui-sans-serif, system-ui,
+    sans-serif;
+  font-feature-settings:
+    "cv11" 1,
+    "ss03" 1;
+  font-size: 1.0625rem;
+  line-height: 1.7;
+  text-rendering: optimizeLegibility;
+}
+
+@utility font-display {
+  font-family:
+    var(--font-site-display), var(--font-site-bn-display), Georgia,
+    "Times New Roman", serif;
+  font-weight: 400;
+  letter-spacing: -0.018em;
+  line-height: 1.06;
+}
+
+/* Bangla needs a firmer weight and taller lines than the Latin serif. */
+:lang(bn).font-display,
+:lang(bn) .font-display {
+  font-weight: 600;
+  letter-spacing: normal;
+  line-height: 1.4;
+}
+
+/* Bangla letters are taller than Latin ones, so the big headline is smaller. */
+:lang(bn) h1.font-display {
+  font-size: clamp(2.25rem, 5vw, 4.5rem);
 }
 
 /* A fine grid and a soft vignette: the quiet texture behind dark sections. */
@@ -171,13 +198,16 @@ h2:lang(bn) {
     linear-gradient(to right, rgb(255 255 255 / 0.05) 1px, transparent 1px),
     linear-gradient(to bottom, rgb(255 255 255 / 0.05) 1px, transparent 1px);
   background-size: 56px 56px;
-  mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 30%, transparent);
+  mask-image: radial-gradient(
+    ellipse 70% 60% at 50% 30%,
+    #000 30%,
+    transparent
+  );
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-drift,
   .animate-float,
-  .text-shine,
   .reveal {
     animation: none;
   }
