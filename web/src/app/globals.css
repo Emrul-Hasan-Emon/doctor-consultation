@@ -165,31 +165,21 @@ h2:lang(bn) {
   font-feature-settings:
     "cv11" 1,
     "ss03" 1;
-  font-size: 1.0625rem;
-  line-height: 1.7;
+  font-size: 1rem;
+  line-height: 1.65;
   text-rendering: optimizeLegibility;
 }
 
+/* Headlines: the same sans, a little heavier and set close. */
 @utility font-display {
-  font-family:
-    var(--font-site-display), var(--font-site-bn-display), Georgia,
-    "Times New Roman", serif;
-  font-weight: 400;
-  letter-spacing: -0.018em;
-  line-height: 1.06;
-}
-
-/* Bangla needs a firmer weight and taller lines than the Latin serif. */
-:lang(bn).font-display,
-:lang(bn) .font-display {
   font-weight: 600;
-  letter-spacing: normal;
-  line-height: 1.4;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
 }
 
 /* Bangla letters are taller than Latin ones, so the big headline is smaller. */
 :lang(bn) h1.font-display {
-  font-size: clamp(2.25rem, 5vw, 4.5rem);
+  font-size: clamp(2rem, 4.6vw, 3.75rem);
 }
 
 /* A fine grid and a soft vignette: the quiet texture behind dark sections. */

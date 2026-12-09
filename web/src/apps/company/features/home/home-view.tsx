@@ -78,10 +78,10 @@ export function HomeView({ lang }: { lang: Lang }) {
             />
             <span className="min-w-0">{tagline}</span>
           </p>
-          <h1 className="font-display mx-auto mt-8 max-w-5xl text-5xl text-balance sm:text-7xl lg:text-8xl">
+          <h1 className="font-display mx-auto mt-8 max-w-4xl text-4xl text-balance sm:text-6xl lg:text-7xl">
             <span className="text-shine">{home.title}</span>
           </h1>
-          <p className="mx-auto mt-8 max-w-2xl text-lg leading-relaxed text-zinc-300 sm:text-xl">
+          <p className="mx-auto mt-8 max-w-2xl text-lg leading-relaxed text-zinc-300">
             {home.text}
           </p>
           <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
