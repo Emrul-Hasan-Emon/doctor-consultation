@@ -4,6 +4,8 @@ The website a visitor sees at your company's domain: who you are, what you offer
 
 State on 1 December 2026: phases **W1** to **W9** are built. The doctor app is paused at phase A1 of its [roadmap](../doctor-app/roadmap.md).
 
+**Content and layout (9 December 2026):** FalahCare name and contact details set, AlgoTent shown as technology partner, a sans-serif type system (Inter), a split home hero, online visits added as a service and FAQ, and the About, How to book, What to bring and Pricing texts written. Privacy and Terms details are still placeholders.
+
 **Redesign (9 December 2026):** a premium look (dark aurora heroes, glass cards, product windows, scroll-in motion, gold accents), same words and same honest claims. All routes moved under `/company`, code under `web/src/apps/company/`.
 
 Privacy and Terms are drafts that nobody qualified has read; they say so on the page. Company details are placeholders, kept in `web/src/apps/company/content/company.ts`; all other words are in `content/` beside it: `en.ts` and `en-legal.ts`, with `bn.ts` and `bn-legal.ts` for Bangla. Change both languages together.
@@ -43,7 +45,7 @@ A visitor can, within a minute, understand what you do, trust that you are a rea
 | Assistant accounts for doctors | Yes |
 | English and Bangla | Partly: the portals are mostly English |
 | Patients booking online themselves | **No.** Not built |
-| Video consultation | **No.** "Online" is only a time slot today |
+| Audio and video calls for online appointments, with a call log | Yes (built 9 December 2026; shown on the site, not yet tried end to end on real devices) |
 | SMS reminders, online payment | **No** |
 | Mobile apps | **No.** In progress |
 

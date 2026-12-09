@@ -3,7 +3,7 @@
  * layout. Say only what the product does today: see docs/website/plan.md.
  */
 export const words = {
-  tagline: "Appointments and prescriptions for doctors and their chambers.",
+  tagline: "Appointments, online visits and prescriptions for doctors.",
 
   nav: {
     home: "Home",
@@ -37,8 +37,14 @@ export const words = {
   },
 
   home: {
-    title: "Run your chamber without the paper chase",
-    text: "Appointment schedules, bookings and digital prescriptions for doctors and their chambers.",
+    title: "One calm system for your whole practice",
+    text: "Chamber schedules, appointments, online audio and video visits, and digital prescriptions, built for doctors in Bangladesh.",
+    highlights: [
+      "Works in your web browser",
+      "Chambers and online visits together",
+      "Assistants with their own sign-in",
+      "Prescriptions as a printable PDF",
+    ],
     audiences: "Who it is for",
     doctors: "Manage chambers, schedules, patients and prescriptions.",
     patients: "How to get an appointment with a doctor.",
@@ -48,6 +54,10 @@ export const words = {
       title: "What you can do with it",
       text: "The daily work of a practice, in one place.",
       all: "All services",
+      online: {
+        title: "Online visits by audio or video",
+        text: "Call the patient of an online appointment from your browser. Every call is logged, with how long you talked.",
+      },
       schedules: {
         title: "Chamber schedules",
         text: "Weekly hours for your own chamber, a hospital or an online time slot, with days off.",
@@ -249,6 +259,11 @@ export const words = {
     text: "What we offer to doctors and their chambers.",
     systemTitle: "In the system",
     system: {
+      online: [
+        "Audio or video, from your browser",
+        "The patient's phone rings; they answer or decline",
+        "Every call logged: rung, answered, dropped, minutes talked",
+      ],
       schedules: [
         "Own chamber, hospital and online time slots",
         "A fee for each chamber",
@@ -304,7 +319,7 @@ export const words = {
     missionTitle: "Our aim",
     peopleTitle: "Our people",
     makeTitle: "What we make",
-    make: "A web system for doctors and their chambers: schedules, appointment booking, patient records and digital prescriptions.",
+    make: "A web system for doctors and their chambers: schedules, appointment booking, online audio and video visits, patient records and digital prescriptions.",
     services: "See our services",
     partnerTitle: "Our technology partner",
     partnerText:
@@ -341,7 +356,11 @@ export const words = {
       },
       {
         q: "Do I need to install anything?",
-        a: "No. The system runs in a web browser and needs an internet connection.",
+        a: "No. The system runs in a web browser and needs an internet connection. For an online visit your browser asks to use the microphone, and the camera for video.",
+      },
+      {
+        q: "Can I see patients online?",
+        a: "Yes. When an online appointment is in progress, call the patient by audio or video. If they do not answer or hang up, you can ring again. Calls are not recorded, but each one is logged with its length.",
       },
       {
         q: "Can I use it for more than one chamber?",

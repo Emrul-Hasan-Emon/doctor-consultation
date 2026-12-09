@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
+  Check,
   FileLock2,
   History,
   KeyRound,
@@ -34,14 +35,15 @@ import { cn } from "@/shared/lib/cn";
 /** The four reasons to trust it, each with its own icon. */
 const TRUST_ICONS = [ShieldCheck, KeyRound, FileLock2, History];
 
-/** Bento layout of the six services: some cards are wider. */
+/** Bento layout of the seven services: some cards are wider. */
 const SPANS = [
   "md:col-span-4",
   "md:col-span-2",
   "md:col-span-2",
   "md:col-span-2",
   "md:col-span-2",
-  "md:col-span-6 lg:col-span-6",
+  "md:col-span-3",
+  "md:col-span-3",
 ];
 
 function MoreLink({ href, label }: { href: string; label: string }) {
@@ -67,45 +69,62 @@ export function HomeView({ lang }: { lang: Lang }) {
     <>
       <section
         data-tone="dark"
-        className="relative isolate overflow-hidden bg-ink-900 pt-20 text-white sm:pt-28"
+        className="relative isolate overflow-hidden bg-ink-900 pt-16 text-white sm:pt-24"
       >
         <Backdrop />
-        <Container className="text-center">
-          <p className="mx-auto inline-flex max-w-full items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-sm font-medium text-teal-100 backdrop-blur">
-            <span
-              aria-hidden
-              className="size-1.5 shrink-0 rounded-full bg-teal-300 shadow-[0_0_10px] shadow-teal-300"
-            />
-            <span className="min-w-0">{tagline}</span>
-          </p>
-          <h1 className="font-display mx-auto mt-8 max-w-4xl text-4xl text-balance sm:text-6xl lg:text-7xl">
-            <span className="text-shine">{home.title}</span>
-          </h1>
-          <p className="mx-auto mt-8 max-w-2xl text-lg leading-relaxed text-zinc-300">
-            {home.text}
-          </p>
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
-            <LinkButton href={localePath(lang, "/contact")}>
-              {frame.demo}
-            </LinkButton>
-            <LinkButton href={localePath(lang, "/for-doctors")} variant="glass">
-              {nav.forDoctors}
-            </LinkButton>
+        <Container className="grid items-center gap-14 lg:grid-cols-12 lg:gap-10">
+          <div className="text-center lg:col-span-6 lg:text-left">
+            <p className="inline-flex max-w-full items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-sm font-medium text-teal-100 backdrop-blur">
+              <span
+                aria-hidden
+                className="size-1.5 shrink-0 rounded-full bg-teal-300 shadow-[0_0_10px] shadow-teal-300"
+              />
+              <span className="min-w-0">{tagline}</span>
+            </p>
+            <h1 className="font-display mt-7 text-4xl text-balance sm:text-5xl lg:text-6xl">
+              <span className="text-shine">{home.title}</span>
+            </h1>
+            <p className="mx-auto mt-7 max-w-xl text-lg leading-relaxed text-zinc-300 lg:mx-0">
+              {home.text}
+            </p>
+            <div className="mt-9 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
+              <LinkButton href={localePath(lang, "/contact")}>
+                {frame.demo}
+              </LinkButton>
+              <LinkButton
+                href={localePath(lang, "/for-doctors")}
+                variant="glass"
+              >
+                {nav.forDoctors}
+              </LinkButton>
+            </div>
+          </div>
+          <div className="lg:col-span-6">
+            {/* The picture is cut off at the bottom and fades into the page. */}
+            <div className="max-h-80 overflow-hidden mask-[linear-gradient(to_bottom,#000_60%,transparent)] sm:max-h-112 lg:-mr-28 lg:max-h-128">
+              <BrowserFrame className="animate-float">
+                <Image
+                  src={dashboard}
+                  alt=""
+                  priority
+                  sizes="(min-width: 1024px) 720px, 100vw"
+                  className="h-auto w-full"
+                />
+              </BrowserFrame>
+            </div>
           </div>
         </Container>
-        <Container className="mt-16 sm:mt-20">
-          {/* The picture is cut off at the bottom and fades into the page. */}
-          <div className="mx-auto max-h-80 max-w-5xl overflow-hidden mask-[linear-gradient(to_bottom,#000_55%,transparent)] sm:max-h-136">
-            <BrowserFrame className="animate-float">
-              <Image
-                src={dashboard}
-                alt=""
-                priority
-                sizes="(min-width: 1024px) 1024px, 100vw"
-                className="h-auto w-full"
-              />
-            </BrowserFrame>
-          </div>
+        <Container>
+          <ul className="grid gap-x-6 gap-y-3 border-t border-white/10 py-8 text-sm font-medium text-zinc-300 sm:grid-cols-2 lg:grid-cols-4">
+            {home.highlights.map((point) => (
+              <li key={point} className="flex items-center gap-2.5">
+                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-teal-400/20 text-teal-300">
+                  <Check className="size-3.5" strokeWidth={3} aria-hidden />
+                </span>
+                {point}
+              </li>
+            ))}
+          </ul>
         </Container>
       </section>
 
