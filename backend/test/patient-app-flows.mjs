@@ -192,9 +192,12 @@ const PNG = Buffer.concat([
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
   Buffer.alloc(200, 1),
 ]);
-const png = (bytes = 0) => Buffer.concat([PNG, Buffer.alloc(bytes)]);
+let unique = 0;
+const tag = () => Buffer.from(`#${++unique}-${Date.now()}`);
+const png = (bytes = 0, same = false) =>
+  Buffer.concat([PNG, Buffer.alloc(bytes), same ? Buffer.alloc(0) : tag()]);
 const pdf = (bytes = 0) =>
-  Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(bytes, 32)]);
+  Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(bytes, 32), tag()]);
 const MB = 1024 * 1024;
 
 const doctor = await newDoctor();
@@ -447,11 +450,17 @@ await check('a patient adds an image to a booking', async () => {
     await upload('/patient/document', pToken, png(), 'image/png', {
       appointmentId: patient.visit.id,
       title: 'Blood report',
+      description: 'Fasting',
     }),
     201,
   );
   assert.equal(doc.kind, 'IMAGE');
-  assert.equal(doc.doctorId, doctor.id, 'the doctor comes from the booking');
+  assert.equal(doc.description, 'Fasting');
+  assert.deepEqual(
+    doc.attachedTo.map((b) => b.doctorId),
+    [doctor.id],
+    'it is shared with the doctor of the booking',
+  );
 });
 await check(
   'a PDF is fine, and a file that is neither is refused',
@@ -517,7 +526,124 @@ await check("a patient cannot attach to someone else's booking", async () => {
   );
 });
 await check(
-  'the doctor adds one to their own booking and sees what was given for them',
+  'the same file is kept once, and sharing it again adds no copy',
+  async () => {
+    const bytes = png(0, true);
+    const first = status(
+      await upload('/patient/document', pToken, bytes, 'image/png', {
+        title: 'Once',
+      }),
+      201,
+    );
+    assert.equal(first.duplicate, undefined);
+    assert.deepEqual(first.attachedTo, []);
+    const again = status(
+      await upload('/patient/document', pToken, bytes, 'image/png', {
+        appointmentId: patient.visit.id,
+      }),
+      201,
+    );
+    assert.equal(again.id, first.id);
+    assert.equal(again.duplicate, true);
+    assert.equal(again.attachedTo.length, 1);
+    assert.equal(
+      (await sql(`SELECT 1 FROM medical_document WHERE id = $1`, [first.id]))
+        .length,
+      1,
+    );
+    doc = again;
+  },
+);
+await check('the title and note can be changed', async () => {
+  const changed = status(
+    await call('PATCH', `/patient/document/${doc.id}`, pToken, {
+      title: 'Chest X-ray',
+      description: '',
+    }),
+    200,
+  );
+  assert.equal(changed.title, 'Chest X-ray');
+  assert.equal(changed.description, null);
+  status(
+    await call(
+      'PATCH',
+      `/patient/document/${doc.id}`,
+      await patientToken(await newPatient(doctor)),
+      { title: 'x' },
+    ),
+    404,
+  );
+});
+await check(
+  'a document of the bag is shared with another booking, and unshared',
+  async () => {
+    const other = await liveVisit(second, patient, onlineTwo);
+    status(
+      await call('PUT', `/patient/document/appointment/${other.id}`, pToken, {
+        documentIds: [doc.id],
+      }),
+      204,
+    );
+    const both = status(
+      await call('GET', `/patient/document?doctorId=${second.id}`, pToken),
+      200,
+    );
+    assert.ok(both.items.some((d) => d.id === doc.id));
+    // The second doctor sees it for their booking only.
+    const theirs = status(
+      await call(
+        'GET',
+        `/doctor/document?appointmentId=${other.id}`,
+        second.token,
+      ),
+      200,
+    );
+    assert.deepEqual(
+      theirs.items
+        .find((d) => d.id === doc.id)
+        .attachedTo.map((b) => b.doctorId),
+      [second.id],
+    );
+    status(
+      await call(
+        'DELETE',
+        `/patient/document/appointment/${other.id}/${doc.id}`,
+        pToken,
+      ),
+      204,
+    );
+    const gone = status(
+      await call(
+        'GET',
+        `/doctor/document?patientId=${patient.id}`,
+        second.token,
+      ),
+      200,
+    );
+    assert.ok(!gone.items.some((d) => d.id === doc.id));
+    status(
+      await call(
+        'DELETE',
+        `/patient/document/appointment/${other.id}/${doc.id}`,
+        pToken,
+      ),
+      404,
+    );
+    // Someone else's document cannot be shared.
+    const stranger = await newPatient(doctor);
+    status(
+      await call(
+        'PUT',
+        `/patient/document/appointment/${other.id}`,
+        await patientToken(stranger),
+        { documentIds: [doc.id] },
+      ),
+      404,
+    );
+  },
+);
+await check(
+  'the doctor adds one to their own booking and sees what is shared with them',
   async () => {
     const given = status(
       await upload('/doctor/document', doctor.token, png(), 'image/png', {
@@ -537,10 +663,13 @@ await check(
     );
     assert.ok(seen.items.length >= 3);
     status(await D('GET', 'document', doctor.token), 400);
+    // It lands in the patient's bag too.
+    const bag = status(await call('GET', '/patient/document', pToken), 200);
+    assert.ok(bag.items.some((d) => d.id === given.id));
   },
 );
 await check(
-  "a doctor cannot add to another doctor's booking or see documents given for it",
+  "a doctor cannot add to another doctor's booking or see what is not shared",
   async () => {
     status(
       await upload('/doctor/document', second.token, png(), 'image/png', {
@@ -552,7 +681,11 @@ await check(
       await D('GET', `document?patientId=${patient.id}`, second.token),
       200,
     );
-    assert.equal(none.items.length, 0);
+    assert.ok(
+      none.items.every((d) =>
+        d.attachedTo.every((b) => b.doctorId === second.id),
+      ),
+    );
   },
 );
 await check('the admin sees them all', async () => {
@@ -567,7 +700,7 @@ await check('the admin sees them all', async () => {
   assert.equal(added.uploadedBy.type, 'ADMIN');
 });
 await check(
-  'documents come as a cursor list and a patient removes one',
+  'documents come as a cursor list and a patient removes one everywhere',
   async () => {
     const first = status(
       await call('GET', '/patient/document?limit=2', pToken),
@@ -579,7 +712,11 @@ await check(
       await call('GET', `/patient/document?doctorId=${doctor.id}`, pToken),
       200,
     );
-    assert.ok(filtered.items.every((d) => d.doctorId === doctor.id));
+    assert.ok(
+      filtered.items.every((d) =>
+        d.attachedTo.some((b) => b.doctorId === doctor.id),
+      ),
+    );
     status(await call('DELETE', `/patient/document/${doc.id}`, pToken), 204);
     const after = status(
       await call(
@@ -590,7 +727,30 @@ await check(
       200,
     );
     assert.ok(!after.items.some((d) => d.id === doc.id));
+    const theirs = status(
+      await D(
+        'GET',
+        `document?appointmentId=${patient.visit.id}`,
+        doctor.token,
+      ),
+      200,
+    );
+    assert.ok(
+      !theirs.items.some((d) => d.id === doc.id),
+      'gone for the doctor',
+    );
     status(await call('DELETE', `/patient/document/${doc.id}`, pToken), 404);
+    // Soft delete: the row and its file are kept.
+    const row = await sql(
+      `SELECT "deletedAt", "filePath" FROM medical_document WHERE id = $1`,
+      [doc.id],
+    );
+    assert.ok(row[0].deletedAt);
+    const links = await sql(
+      `SELECT "deletedAt" FROM appointment_document WHERE "documentId" = $1`,
+      [doc.id],
+    );
+    assert.ok(links.length >= 1 && links.every((l) => l.deletedAt));
   },
 );
 
@@ -767,6 +927,48 @@ await check(
     );
   },
 );
+
+section('The bag: documents and prescriptions together');
+await check('the bag lists both, newest first, in pages', async () => {
+  const seen = [];
+  let cursor = null;
+  let rounds = 0;
+  do {
+    const page = status(
+      await call(
+        'GET',
+        `/patient/document/bag?limit=2${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
+        pToken,
+      ),
+      200,
+    );
+    seen.push(...page.items);
+    cursor = page.nextCursor;
+    rounds++;
+  } while (cursor && rounds < 50);
+  const kinds = new Set(seen.map((x) => x.source));
+  assert.ok(kinds.has('DOCUMENT') && kinds.has('PRESCRIPTION'));
+  const keys = seen.map(
+    (x) => `${x.source}${(x.document ?? x.prescription).id}`,
+  );
+  assert.equal(new Set(keys).size, keys.length, 'no row twice');
+  const times = seen.map((x) => Date.parse(x.at));
+  assert.deepEqual(
+    times,
+    [...times].sort((a, b) => b - a),
+  );
+  const rx = seen.filter((x) => x.source === 'PRESCRIPTION');
+  assert.ok(rx.length >= 3 && rx[0].prescription.doctorName);
+  status(
+    await call('GET', '/patient/document/bag?cursor=nonsense', pToken),
+    400,
+  );
+});
+await check('another patient has their own bag', async () => {
+  const t = await patientToken(await newPatient(doctor));
+  const page = status(await call('GET', '/patient/document/bag', t), 200);
+  assert.equal(page.items.length, 0);
+});
 
 console.log(`\n${passed} passed, ${failures.length} failed`);
 for (const f of failures) console.log(`  failed: ${f}`);

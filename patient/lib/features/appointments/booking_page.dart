@@ -5,6 +5,7 @@ import '../../core/api/api_client.dart';
 import '../../core/format/format.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/async_body.dart';
+import '../documents/document_widgets.dart';
 import 'appointment_parts.dart';
 import 'slot_picker.dart';
 
@@ -22,6 +23,7 @@ class _BookingPageState extends State<BookingPage> {
   Place? _place;
   Json? _quote;
   var _busy = false;
+  final _docs = <Json>[];
   late final Future<List<Json>> _chambers;
 
   ApiClient get _api => Get.find<ApiClient>();
@@ -60,7 +62,7 @@ class _BookingPageState extends State<BookingPage> {
     final place = _place!;
     setState(() => _busy = true);
     try {
-      await _api.post(
+      final booked = await _api.post(
         'patient/appointment',
         body: {
           'chamberId': _chamberId,
@@ -70,6 +72,15 @@ class _BookingPageState extends State<BookingPage> {
           'visitKind': _kind,
         },
       );
+      // The booking stands even if sharing a document fails.
+      try {
+        await shareDocuments(
+          (booked as Json)['id'] as int,
+          _docs.map((d) => d['id'] as int),
+        );
+      } catch (e) {
+        showError(e);
+      }
       showDone('booking.done'.tr);
       Get.back<bool>(result: true);
     } catch (e) {
@@ -160,7 +171,9 @@ class _BookingPageState extends State<BookingPage> {
                   },
                 ),
               ],
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
+              _documents(),
+              const SizedBox(height: 16),
               if (price != null && price['allowed'] == true)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -183,6 +196,63 @@ class _BookingPageState extends State<BookingPage> {
           );
         },
       ),
+    );
+  }
+
+  /// Documents to share with this booking: from the bag, or new ones, which
+  /// are kept in the bag for next time.
+  Widget _documents() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'booking.documents'.tr,
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+        Text(
+          'booking.documentsHint'.tr,
+          style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final d in _docs)
+              InputChip(
+                avatar: Icon(
+                  d['kind'] == 'PDF' ? Icons.picture_as_pdf : Icons.image,
+                  size: 16,
+                ),
+                label: Text(documentTitle(d)),
+                onDeleted: () => setState(() => _docs.remove(d)),
+              ),
+          ],
+        ),
+        Row(
+          children: [
+            TextButton.icon(
+              onPressed: () async {
+                final more = await pickFromBag(
+                  skip: _docs.map((d) => d['id'] as int).toSet(),
+                );
+                setState(() => _docs.addAll(more));
+              },
+              icon: const Icon(Icons.folder_open),
+              label: Text('doc.fromBag'.tr),
+            ),
+            TextButton.icon(
+              onPressed: () async {
+                final doc = await addDocument();
+                if (doc != null && !_docs.any((d) => d['id'] == doc['id'])) {
+                  setState(() => _docs.add(doc));
+                }
+              },
+              icon: const Icon(Icons.upload_file),
+              label: Text('doc.uploadNew'.tr),
+            ),
+          ],
+        ),
+      ],
     );
   }
 

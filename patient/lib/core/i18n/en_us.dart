@@ -186,4 +186,17 @@ const enUs = <String, String>{
   'actor.DOCTOR': 'Doctor',
   'actor.DOCTOR_STAFF': 'Doctor\'s staff',
   'actor.ADMIN': 'Clinic',
+  'common.done': 'Done',
+  'doc.titleLabel': 'Title',
+  'doc.noteLabel': 'Note (optional)',
+  'doc.edit': 'Edit details',
+  'doc.saved': 'Saved',
+  'doc.duplicate':
+      'You already had this file. It was reused, not stored again.',
+  'doc.fromBag': 'Choose from my documents',
+  'doc.uploadNew': 'Upload a new one',
+  'doc.unshared': 'No longer shared with this booking',
+  'doc.unshareAsk': 'Stop sharing this document with this booking? It stays in your documents.',
+  'booking.documents': 'Medical documents',
+  'booking.documentsHint': 'Optional. Choose from your documents or upload a new one: it is saved for next time.',
 };

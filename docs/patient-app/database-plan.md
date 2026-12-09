@@ -32,3 +32,13 @@ A patient removing a document soft-deletes it (`deletedAt`); the file is removed
 - Drop the unique index on `appointmentId` (was one prescription per appointment).
 - Add `sequence` int, default 1. Unique `(appointmentId, sequence)`.
 - At most 3 prescriptions per appointment (constant in the service).
+
+## Update: the document bag
+
+A patient should never upload the same file twice. Documents now live in the patient's bag and are **shared** with bookings.
+
+- `medical_document` (changed): belongs to the patient only. `doctorId` and `appointmentId` are gone. New: `description` (varchar 1000), `contentHash` (SHA-256, index with `patientId`, so the same file is reused, not stored again). Soft-deleted rows keep their file.
+- `appointment_document` (new): `appointmentId`, `documentId`, audit columns, soft delete. Unique on (`appointmentId`, `documentId`) where `deletedAt` is null. A doctor reads a document only through a row here that points at one of their own bookings.
+- Migration `1797200000000-DocumentBag` copies every existing `appointmentId` into `appointment_document`.
+- Prescriptions are not copied: completed rows of `diagnosis` are listed in the bag by a query, so there is one source of truth. `GET patient/document/bag` merges both, newest first, with a cursor `<time>|<source>|<id>`.
+- Deleting a document soft-deletes it and all its shares (it vanishes for every doctor). Unsharing from one booking soft-deletes only that share. Nothing is hard-deleted.

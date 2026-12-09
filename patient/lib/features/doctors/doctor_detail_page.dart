@@ -236,23 +236,7 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                   ),
                   CursorList(
                     key: _docs,
-                    header: Column(
-                      children: [
-                        header,
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-                          child: OutlinedButton.icon(
-                            onPressed: () async {
-                              if (await addDocument(doctorId: _id) != null) {
-                                await _docs.currentState?.reload();
-                              }
-                            },
-                            icon: const Icon(Icons.upload_file),
-                            label: Text('doc.add'.tr),
-                          ),
-                        ),
-                      ],
-                    ),
+                    header: Column(children: [header]),
                     emptyText: 'docs.none'.tr,
                     load: (cursor) async => readPage(
                       await _api.get(
@@ -266,9 +250,10 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                     ),
                     itemBuilder: (context, doc) => DocumentTile(
                       doc: doc,
-                      onRemove: () async {
-                        await removeDocument(doc);
-                        await _docs.currentState?.reload();
+                      onEdit: () async {
+                        if (await editDocument(doc)) {
+                          await _docs.currentState?.reload();
+                        }
                       },
                     ),
                   ),

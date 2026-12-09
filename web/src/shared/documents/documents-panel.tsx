@@ -20,10 +20,11 @@ export interface MedicalDocument {
   id: number;
   kind: "IMAGE" | "PDF";
   title: string | null;
+  description: string | null;
   sizeBytes: number;
   url: string;
-  appointmentId: number | null;
-  doctorName: string | null;
+  /** The bookings it is shared with (a doctor sees only their own). */
+  attachedTo: { appointmentId: number; doctorName: string }[];
   uploadedBy: { type: string | null; name: string | null };
   createdAt: string;
 }
@@ -171,12 +172,19 @@ export function DocumentsPanel({
                   >
                     {d.title || (d.kind === "PDF" ? "PDF file" : "Image")}
                   </a>
+                  {d.description && (
+                    <p className="line-clamp-2 text-xs text-zinc-600">
+                      {d.description}
+                    </p>
+                  )}
                   <p className="text-xs text-zinc-500">
                     {d.kind} · {size(d.sizeBytes)} ·{" "}
                     {BY[d.uploadedBy.type ?? ""] ?? "Unknown"}
                     {d.uploadedBy.name ? ` (${d.uploadedBy.name})` : ""} ·{" "}
                     {formatDateTime(d.createdAt)}
-                    {d.doctorName ? ` · ${d.doctorName}` : ""}
+                    {d.attachedTo.length > 0
+                      ? ` · ${[...new Set(d.attachedTo.map((x) => x.doctorName))].join(", ")}`
+                      : ""}
                   </p>
                 </div>
               </li>

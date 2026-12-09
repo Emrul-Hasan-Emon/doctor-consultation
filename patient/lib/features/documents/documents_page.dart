@@ -2,17 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../core/api/api_client.dart';
+import '../../core/format/format.dart';
+import '../../core/theme/app_colors.dart';
 import '../../core/widgets/cursor_list.dart';
+import '../../core/widgets/media.dart';
+import '../appointments/appointment_parts.dart';
+import '../prescriptions/prescription_page.dart';
 import 'document_widgets.dart';
 
-/// Every medical document of the patient, for all doctors. They can add more
-/// and remove any.
+/// The patient's bag: every document they or a doctor added, and every
+/// prescription written for them, newest first. Documents are kept once and
+/// shared with bookings, so nothing has to be uploaded twice.
 class DocumentsPage extends StatefulWidget {
-  const DocumentsPage({super.key, this.doctorId, this.title});
-
-  /// Only documents given for this doctor, when set.
-  final int? doctorId;
-  final String? title;
+  const DocumentsPage({super.key});
 
   @override
   State<DocumentsPage> createState() => _DocumentsPageState();
@@ -20,39 +22,16 @@ class DocumentsPage extends StatefulWidget {
 
 class _DocumentsPageState extends State<DocumentsPage> {
   final _list = GlobalKey<CursorListState>();
-  int? _doctor;
-  var _doctors = <Json>[];
 
-  @override
-  void initState() {
-    super.initState();
-    _doctor = widget.doctorId;
-    if (widget.doctorId == null) _loadDoctors();
-  }
-
-  Future<void> _loadDoctors() async {
-    try {
-      final page = await Get.find<ApiClient>().get(
-        'patient/doctor/browse',
-        query: {'limit': 50},
-      ) as Json;
-      if (mounted) {
-        setState(() => _doctors = (page['items'] as List).cast<Json>());
-      }
-    } on ApiException {
-      // Without the list, the filter is simply not offered.
-    }
-  }
+  Future<void> _reload() async => _list.currentState?.reload();
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title ?? 'docs.title'.tr)),
+      appBar: AppBar(title: Text('docs.title'.tr)),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () async {
-          if (await addDocument(doctorId: _doctor) != null) {
-            await _list.currentState?.reload();
-          }
+          if (await addDocument() != null) await _reload();
         },
         icon: const Icon(Icons.upload_file),
         label: Text('doc.add'.tr),
@@ -60,41 +39,59 @@ class _DocumentsPageState extends State<DocumentsPage> {
       body: CursorList(
         key: _list,
         emptyText: 'docs.none'.tr,
-        padding: const EdgeInsets.only(bottom: 96),
-        header: widget.doctorId != null || _doctors.isEmpty
-            ? const SizedBox(height: 8)
-            : Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                child: DropdownButtonFormField<int?>(
-                  initialValue: _doctor,
-                  isExpanded: true,
-                  decoration: InputDecoration(labelText: 'docs.doctor'.tr),
-                  items: [
-                    DropdownMenuItem(value: null, child: Text('docs.all'.tr)),
-                    for (final d in _doctors)
-                      DropdownMenuItem(
-                        value: d['id'] as int,
-                        child: Text('${d['name']}'),
-                      ),
-                  ],
-                  onChanged: (v) {
-                    setState(() => _doctor = v);
-                    _list.currentState?.reload();
-                  },
-                ),
-              ),
+        padding: const EdgeInsets.only(top: 8, bottom: 96),
         load: (cursor) async => readPage(
           await Get.find<ApiClient>().get(
-            'patient/document',
-            query: {'cursor': cursor, 'limit': 20, 'doctorId': _doctor},
+            'patient/document/bag',
+            query: {'cursor': cursor, 'limit': 20},
           ),
         ),
-        itemBuilder: (context, doc) => DocumentTile(
-          doc: doc,
-          onRemove: () async {
-            await removeDocument(doc);
-            await _list.currentState?.reload();
-          },
+        itemBuilder: (context, item) {
+          if (item['source'] == 'PRESCRIPTION') {
+            return _PrescriptionTile(item['prescription'] as Json);
+          }
+          final doc = item['document'] as Json;
+          return DocumentTile(
+            doc: doc,
+            onEdit: () async {
+              if (await editDocument(doc)) await _reload();
+            },
+            onRemove: () async {
+              await removeDocument(doc);
+              await _reload();
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _PrescriptionTile extends StatelessWidget {
+  const _PrescriptionTile(this.rx);
+
+  final Json rx;
+
+  @override
+  Widget build(BuildContext context) {
+    final doctor = {'name': rx['doctorName'], 'nameBN': rx['doctorNameBN']};
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      child: ListTile(
+        onTap: () => Get.to<void>(() => PrescriptionPage(id: rx['id'] as int)),
+        leading: AppAvatar(
+          url: rx['doctorPicUrl'] as String?,
+          name: doctorName(doctor),
+          radius: 24,
+        ),
+        title: Text('${'rx.title'.tr} ${rx['sequence']}'),
+        subtitle: Text(
+          '${doctorName(doctor)} · ${fmtDate(rx['appointmentDate'] as String?)}',
+          style: const TextStyle(fontSize: 12),
+        ),
+        trailing: const Icon(
+          Icons.description_outlined,
+          color: AppColors.brand,
         ),
       ),
     );

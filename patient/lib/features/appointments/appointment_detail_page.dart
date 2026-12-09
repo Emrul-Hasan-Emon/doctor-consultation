@@ -75,9 +75,40 @@ class _AppointmentDetailPageState extends State<AppointmentDetailPage> {
     }
   }
 
-  Future<void> _addDocument() async {
-    if (await addDocument(appointmentId: widget.id) != null && mounted) {
-      setState(() => _tick++);
+  Future<void> _addDocument(Set<int> shared) async {
+    final how = await Get.bottomSheet<String>(
+      SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.folder_open),
+              title: Text('doc.fromBag'.tr),
+              onTap: () => Get.back(result: 'bag'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.upload_file),
+              title: Text('doc.uploadNew'.tr),
+              onTap: () => Get.back(result: 'new'),
+            ),
+          ],
+        ),
+      ),
+      backgroundColor: Colors.white,
+    );
+    if (how == null) return;
+    try {
+      if (how == 'new') {
+        if (await addDocument(appointmentId: widget.id) == null) return;
+      } else {
+        final chosen = await pickFromBag(skip: shared);
+        if (chosen.isEmpty) return;
+        await shareDocuments(widget.id, chosen.map((d) => d['id'] as int));
+        showDone('doc.added'.tr);
+      }
+      if (mounted) setState(() => _tick++);
+    } catch (e) {
+      showError(e);
     }
   }
 
@@ -242,12 +273,21 @@ class _AppointmentDetailPageState extends State<AppointmentDetailPage> {
                   for (final doc in d.documents)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: DocumentTile(doc: doc),
+                      child: DocumentTile(
+                        doc: doc,
+                        removeAsk: 'doc.unshareAsk',
+                        onRemove: () async {
+                          await unshareDocument(widget.id, doc);
+                          if (mounted) setState(() => _tick++);
+                        },
+                      ),
                     ),
                   const SizedBox(height: 4),
                   if (status != 'CANCELLED')
                     OutlinedButton.icon(
-                      onPressed: _addDocument,
+                      onPressed: () => _addDocument({
+                        for (final x in d.documents) x['id'] as int,
+                      }),
                       icon: const Icon(Icons.upload_file),
                       label: Text('doc.add'.tr),
                     ),

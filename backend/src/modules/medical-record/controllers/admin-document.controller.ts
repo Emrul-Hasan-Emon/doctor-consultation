@@ -57,8 +57,12 @@ export class AdminDocumentController {
   @Post()
   @UseInterceptors(
     FileInterceptor('file', {
-      limits: { // A little more than allowed, so the service can answer with a clear message.
-      fileSize: MAX_DOCUMENT_PDF_BYTES + 1024 * 1024, files: 1, fields: 6 },
+      limits: {
+        // A little more than allowed, so the service can answer with a clear message.
+        fileSize: MAX_DOCUMENT_PDF_BYTES + 1024 * 1024,
+        files: 1,
+        fields: 6,
+      },
     }),
   )
   @ApiConsumes('multipart/form-data')
