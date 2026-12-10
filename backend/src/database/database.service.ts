@@ -36,6 +36,9 @@ import {
   Medicine,
   MenstrualHistory,
   OtpChallenge,
+  Payment,
+  PaymentStatusLog,
+  PaymentGateway,
   PastIllness,
   Patient,
   PrescriptionTemplate,
@@ -107,6 +110,12 @@ export class DatabaseService {
     readonly familyHistoryRepository: Repository<FamilyHistory>,
     @InjectRepository(Hospital)
     readonly hospitalRepository: Repository<Hospital>,
+    @InjectRepository(Payment)
+    readonly paymentRepository: Repository<Payment>,
+    @InjectRepository(PaymentStatusLog)
+    readonly paymentStatusLogRepository: Repository<PaymentStatusLog>,
+    @InjectRepository(PaymentGateway)
+    readonly paymentGatewayRepository: Repository<PaymentGateway>,
     @InjectRepository(Medicine)
     readonly medicineRepository: Repository<Medicine>,
     @InjectRepository(MenstrualHistory)
