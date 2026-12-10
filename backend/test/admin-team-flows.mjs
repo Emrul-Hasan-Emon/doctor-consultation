@@ -220,6 +220,88 @@ await check('the API sends security headers and hides Express', async () => {
   assert.equal(r.headers.get('x-powered-by'), null);
 });
 
+console.log('\nReports and exports');
+const raw = (path, token = superToken) =>
+  fetch(`${API}${path}`, {
+    headers: {
+      authorization: `Bearer ${token}`,
+      'x-forwarded-for': '14.9.9.9',
+    },
+  });
+await check('each list can be downloaded as a CSV file', async () => {
+  for (const name of ['appointments', 'patients', 'doctors', 'activity']) {
+    const r = await raw(`/admin/report/${name}.csv`);
+    expect({ status: r.status }, 200);
+    assert.match(r.headers.get('content-type'), /text\/csv/);
+    assert.match(
+      r.headers.get('content-disposition'),
+      new RegExp(`${name}-\\d{4}`),
+    );
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    assert.deepEqual(
+      [...bytes.slice(0, 3)],
+      [0xef, 0xbb, 0xbf],
+      'byte order mark',
+    );
+    const text = new TextDecoder().decode(bytes);
+    assert.ok(text.split('\r\n').length >= 2, 'has a header row');
+  }
+});
+await check('a CSV follows the filters of the list', async () => {
+  const none = await (
+    await raw('/admin/report/doctors.csv?search=zzzz-no-such-doctor')
+  ).text();
+  assert.equal(none.trim().split('\r\n').length, 1);
+});
+await check('a CSV needs an admin', async () => {
+  const r = await fetch(`${API}/admin/report/patients.csv`);
+  assert.equal(r.status, 401);
+});
+await check('the visit summary counts by doctor and day', async () => {
+  const r = await call(
+    'GET',
+    '/admin/report/appointments/summary?from=2026-01-01&to=2026-12-31',
+    superToken,
+  );
+  expect(r, 200);
+  const t = r.data.totals;
+  assert.ok(t.total > 0, 'the earlier flows leave visits to count');
+  assert.match(r.data.byDay[0].date, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(t.total, t.completed + t.cancelled + t.noShow + t.open);
+  assert.equal(
+    r.data.byDoctor.reduce((n, d) => n + d.total, 0),
+    t.total,
+  );
+  assert.equal(
+    r.data.byDay.reduce((n, d) => n + d.total, 0),
+    t.total,
+  );
+  expect(
+    await call(
+      'GET',
+      '/admin/report/appointments/summary?from=2026-02-01&to=2026-01-01',
+      superToken,
+    ),
+    400,
+  );
+  expect(
+    await call(
+      'GET',
+      '/admin/report/appointments/summary?from=2000-01-01&to=2030-01-01',
+      superToken,
+    ),
+    400,
+  );
+  expect(
+    await call(
+      'GET',
+      '/admin/report/appointments/summary?from=bad&to=2030-01-01',
+      superToken,
+    ),
+    400,
+  );
+});
+
 console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length) {
   console.log(failures.map((f) => `  - ${f}`).join('\n'));

@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { Card } from "@/shared/ui/card";
 import { DataTable, type Column } from "@/shared/ui/data-table";
+import { ExportButton } from "@/shared/ui/export-button";
 import { PageHeader } from "@/shared/ui/page-header";
 import { ActiveBadge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -18,7 +19,7 @@ import {
   useDivisions,
 } from "@/apps/admin/components/select-options";
 import { Person } from "@/shared/ui/avatar";
-import { api, errorMessage } from "@/apps/admin/lib/api";
+import { api, download, errorMessage } from "@/apps/admin/lib/api";
 
 import { useListParams } from "@/shared/lib/use-list-params";
 import type { Paginated, Patient } from "@/apps/admin/lib/types";
@@ -91,12 +92,19 @@ export function PatientsView() {
         title="Patients"
         description="Manage patients and their doctors"
         actions={
-          <Link href="/admin/patients/new">
-            <Button>
-              <Plus className="size-4" aria-hidden />
-              Add patient
-            </Button>
-          </Link>
+          <>
+            <ExportButton
+              onExport={() =>
+                download("admin/report/patients.csv", params, "patients.csv")
+              }
+            />
+            <Link href="/admin/patients/new">
+              <Button>
+                <Plus className="size-4" aria-hidden />
+                Add patient
+              </Button>
+            </Link>
+          </>
         }
       />
       <Card>

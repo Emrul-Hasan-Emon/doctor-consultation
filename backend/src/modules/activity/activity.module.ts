@@ -12,5 +12,6 @@ import { DoctorActivityService } from './services/doctor-activity.service';
     AdminActivityService,
     DoctorActivityService,
   ],
+  exports: [AdminActivityService],
 })
 export class ActivityModule {}

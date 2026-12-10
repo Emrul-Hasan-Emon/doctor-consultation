@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { Card } from "@/shared/ui/card";
 import { DataTable, type Column } from "@/shared/ui/data-table";
+import { ExportButton } from "@/shared/ui/export-button";
 import { PageHeader } from "@/shared/ui/page-header";
 import { Pagination } from "@/shared/ui/pagination";
 import { SearchInput } from "@/shared/ui/search-input";
@@ -13,7 +14,7 @@ import { ActiveBadge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Select } from "@/shared/ui/input";
 import { Person } from "@/shared/ui/avatar";
-import { api, errorMessage } from "@/apps/admin/lib/api";
+import { api, download, errorMessage } from "@/apps/admin/lib/api";
 import { bilingual, formatMoney } from "@/shared/lib/format";
 import { useListParams } from "@/shared/lib/use-list-params";
 import type { DoctorListItem, Paginated, Ref } from "@/apps/admin/lib/types";
@@ -76,12 +77,19 @@ export function DoctorListView() {
         title="Doctors"
         description="Manage doctor profiles and accounts"
         actions={
-          <Link href="/admin/doctors/new">
-            <Button>
-              <Plus className="size-4" aria-hidden />
-              Add doctor
-            </Button>
-          </Link>
+          <>
+            <ExportButton
+              onExport={() =>
+                download("admin/report/doctors.csv", params, "doctors.csv")
+              }
+            />
+            <Link href="/admin/doctors/new">
+              <Button>
+                <Plus className="size-4" aria-hidden />
+                Add doctor
+              </Button>
+            </Link>
+          </>
         }
       />
       <Card>

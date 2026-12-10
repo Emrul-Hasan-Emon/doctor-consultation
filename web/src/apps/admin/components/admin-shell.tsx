@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
+  BarChart3,
   Building2,
   CalendarDays,
   CalendarPlus,
@@ -44,6 +45,7 @@ const nav = (
       },
       { label: "Schedules", href: "/admin/schedules", icon: CalendarDays },
       { label: "Calls", href: "/admin/calls", icon: Video },
+      { label: "Reports", href: "/admin/reports", icon: BarChart3 },
       { label: "Activity", href: "/admin/activity", icon: History },
     ],
   },

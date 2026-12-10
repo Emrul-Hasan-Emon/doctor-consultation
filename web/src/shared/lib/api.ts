@@ -90,7 +90,37 @@ export function createApi({
     return api<T>(path, { method: "POST", body });
   }
 
-  return { api, uploadImage };
+  /** Saves a file the backend makes, such as a CSV, under `filename`. */
+  async function download(
+    path: string,
+    query: Query | undefined,
+    filename: string,
+  ) {
+    const res = await fetch(`${basePath}/${path}${toSearch(query)}`);
+    if (res.status === 401 && typeof window !== "undefined") {
+       
+      window.location.href = loginPath;
+      throw new ApiError(401, ["Session expired"]);
+    }
+    if (!res.ok) {
+      const data = (await res.json().catch(() => null)) as {
+        message?: string | string[];
+      } | null;
+      const raw = data?.message;
+      throw new ApiError(
+        res.status,
+        Array.isArray(raw) ? raw : [raw ?? `Request failed (${res.status})`],
+      );
+    }
+    const url = URL.createObjectURL(await res.blob());
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return { api, uploadImage, download };
 }
 
 export function errorMessage(error: unknown): string {

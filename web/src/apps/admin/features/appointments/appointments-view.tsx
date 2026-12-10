@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { Card } from "@/shared/ui/card";
 import { DataTable, type Column } from "@/shared/ui/data-table";
+import { ExportButton } from "@/shared/ui/export-button";
 import { PageHeader } from "@/shared/ui/page-header";
 import { Pagination } from "@/shared/ui/pagination";
 import { SearchInput } from "@/shared/ui/search-input";
@@ -15,7 +16,7 @@ import { Input, Select } from "@/shared/ui/input";
 import { Field } from "@/shared/ui/field";
 import { AsyncSelect } from "@/shared/forms/async-select";
 import { Person } from "@/shared/ui/avatar";
-import { api, errorMessage } from "@/apps/admin/lib/api";
+import { api, download, errorMessage } from "@/apps/admin/lib/api";
 import { useListParams } from "@/shared/lib/use-list-params";
 import {
   bilingual,
@@ -158,12 +159,23 @@ export function AppointmentsView() {
         title="Appointments"
         description="All bookings, newest first"
         actions={
-          <Link href="/admin/appointments/new">
-            <Button>
-              <Plus className="size-4" aria-hidden />
-              Book appointment
-            </Button>
-          </Link>
+          <>
+            <ExportButton
+              onExport={() =>
+                download(
+                  "admin/report/appointments.csv",
+                  query,
+                  "appointments.csv",
+                )
+              }
+            />
+            <Link href="/admin/appointments/new">
+              <Button>
+                <Plus className="size-4" aria-hidden />
+                Book appointment
+              </Button>
+            </Link>
+          </>
         }
       />
       <Card>
