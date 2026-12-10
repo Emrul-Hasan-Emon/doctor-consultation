@@ -18,6 +18,11 @@ interface Props<T> {
   onRetry?: () => void;
   empty?: { title: string; description?: string; action?: ReactNode };
   onRowClick?: (row: T) => void;
+  /** Adds a checkbox column. The keys are those of `rowKey`. */
+  selection?: {
+    selected: ReadonlySet<string | number>;
+    onChange: (next: Set<string | number>) => void;
+  };
 }
 
 export function DataTable<T>({
@@ -29,6 +34,7 @@ export function DataTable<T>({
   onRetry,
   empty,
   onRowClick,
+  selection,
 }: Props<T>) {
   if (error) return <ErrorState message={error} onRetry={onRetry} />;
   if (loading && !rows) return <Spinner />;
@@ -46,6 +52,24 @@ export function DataTable<T>({
       <table className="w-full text-left text-sm tabular-nums">
         <thead className="border-b border-zinc-100 bg-zinc-50/70 text-[11px] uppercase tracking-wider text-zinc-500">
           <tr>
+            {selection && (
+              <th scope="col" className="w-10 py-3 pl-5">
+                <input
+                  type="checkbox"
+                  aria-label="Select all on this page"
+                  className="size-4 cursor-pointer accent-teal-600"
+                  checked={rows.every((r) => selection.selected.has(rowKey(r)))}
+                  onChange={(e) => {
+                    const next = new Set(selection.selected);
+                    for (const r of rows) {
+                      if (e.target.checked) next.add(rowKey(r));
+                      else next.delete(rowKey(r));
+                    }
+                    selection.onChange(next);
+                  }}
+                />
+              </th>
+            )}
             {columns.map((c) => (
               <th
                 key={c.header}
@@ -70,6 +94,25 @@ export function DataTable<T>({
                   "cursor-pointer transition-colors hover:bg-teal-50/40",
               )}
             >
+              {selection && (
+                <td
+                  className="w-10 py-3.5 pl-5"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <input
+                    type="checkbox"
+                    aria-label="Select row"
+                    className="size-4 cursor-pointer accent-teal-600"
+                    checked={selection.selected.has(rowKey(row))}
+                    onChange={(e) => {
+                      const next = new Set(selection.selected);
+                      if (e.target.checked) next.add(rowKey(row));
+                      else next.delete(rowKey(row));
+                      selection.onChange(next);
+                    }}
+                  />
+                </td>
+              )}
               {columns.map((c) => (
                 <td
                   key={c.header}

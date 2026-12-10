@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { Card } from "@/shared/ui/card";
@@ -10,6 +11,7 @@ import { ExportButton } from "@/shared/ui/export-button";
 import { PageHeader } from "@/shared/ui/page-header";
 import { ActiveBadge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
+import { BulkSwitchBar } from "@/apps/admin/features/bulk/bulk-switch-bar";
 import { Pagination } from "@/shared/ui/pagination";
 import { SearchInput } from "@/shared/ui/search-input";
 import { Select } from "@/shared/ui/input";
@@ -60,6 +62,7 @@ const columns: Column<Row>[] = [
 
 export function PatientsView() {
   const router = useRouter();
+  const [selected, setSelected] = useState<Set<string | number>>(new Set());
   const lp = useListParams();
   const search = lp.get("search");
   const divisionId = lp.get("divisionId");
@@ -176,7 +179,14 @@ export function PatientsView() {
             <option value="false">Inactive</option>
           </Select>
         </div>
+        <BulkSwitchBar
+          kind="patient"
+          ids={[...selected].map(Number)}
+          queryKey="patients"
+          onDone={() => setSelected(new Set())}
+        />
         <DataTable
+          selection={{ selected, onChange: setSelected }}
           columns={columns}
           rows={data?.items}
           rowKey={(p) => p.id}
