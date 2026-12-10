@@ -8,6 +8,7 @@ import '../../core/widgets/async_body.dart';
 import '../../core/widgets/confirm.dart';
 import '../../core/widgets/status_chip.dart';
 import '../calls/call_card.dart';
+import '../payments/payment_card.dart';
 import 'appointment_parts.dart';
 import '../prescription/prescription_page.dart';
 import 'reschedule_page.dart';
@@ -176,6 +177,14 @@ class _AppointmentDetailPageState extends State<AppointmentDetailPage> {
                     InfoRow('appt.cancelReason'.tr, '${a['cancelReason']}'),
                 ],
               ),
+              if (a['payment'] != null)
+                PaymentCard(
+                  payment: a['payment'] as Json,
+                  appointmentId: widget.id,
+                  onChanged: () {
+                    if (mounted) setState(() => _version++);
+                  },
+                ),
               SectionCard(
                 title: 'patient.title'.tr,
                 children: [

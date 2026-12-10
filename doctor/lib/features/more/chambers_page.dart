@@ -36,6 +36,8 @@ class ChambersPage extends StatelessWidget {
                       'chamber.${c['chamberType']}'.tr,
                     ),
                     InfoRow('appt.fee'.tr, fmtMoney(c['fee'] as num?)),
+                    if (c['paymentMode'] != null)
+                      InfoRow('pay.mode'.tr, 'pay.mode.${c['paymentMode']}'.tr),
                     InfoRow(
                       'chamber.days'.tr,
                       [

@@ -8,6 +8,7 @@ import '../../core/widgets/coming_soon.dart';
 import '../../core/widgets/confirm.dart';
 import '../../core/widgets/language_switch.dart';
 import 'activity_page.dart';
+import '../payments/payments_page.dart';
 import 'chambers_page.dart';
 import 'profile_page.dart';
 import 'schedule_page.dart';
@@ -31,6 +32,11 @@ class MorePage extends StatelessWidget {
         key: 'more.chambers',
         icon: Icons.apartment_outlined,
         page: () => const ChambersPage(),
+      ),
+      (
+        key: 'pay.list',
+        icon: Icons.receipt_long_outlined,
+        page: () => const PaymentsPage(),
       ),
       (
         key: 'more.schedule',

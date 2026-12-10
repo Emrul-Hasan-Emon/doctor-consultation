@@ -22,14 +22,14 @@ Future<RawResponse> server(
   String method,
   Uri uri,
   Map<String, String> headers,
-  String? body,
+  Object? body,
 ) async {
   final path = uri.path.replaceFirst('/api/', '');
   seen.add('$method $path');
   RawResponse ok(Object data) => RawResponse(200, jsonEncode(data));
   switch (path) {
     case 'auth/doctor/login':
-      final sent = jsonDecode(body!) as Map;
+      final sent = jsonDecode(body! as String) as Map;
       return sent['password'] == 'right-password'
           ? ok(tokens)
           : RawResponse(
@@ -148,6 +148,11 @@ void main() {
     await start(tester);
     await tester.tap(inBar('More'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('বাংলা'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.tap(find.text('বাংলা'));
     await tester.pumpAndSettle();
 

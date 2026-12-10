@@ -6,6 +6,7 @@ import '../../core/format/format.dart';
 import '../../core/i18n/language_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/status_chip.dart';
+import '../payments/payment_parts.dart';
 
 bool get isBangla =>
     Get.find<LanguageController>().language.value == AppLanguage.bangla;
@@ -118,7 +119,16 @@ class AppointmentTile extends StatelessWidget {
                   ],
                 ),
               ),
-              StatusChip(item['status'] as String),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  StatusChip(item['status'] as String),
+                  if (item['paymentStatus'] != null) ...[
+                    const SizedBox(height: 4),
+                    PaymentChip(item['paymentStatus'] as String),
+                  ],
+                ],
+              ),
             ],
           ),
         ),
