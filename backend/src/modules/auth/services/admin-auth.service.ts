@@ -24,6 +24,14 @@ export class AdminAuthService {
     return this.core.logout(refreshToken);
   }
 
+  changePassword(
+    actor: AuthActor,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<void> {
+    return this.core.changePassword(actor, currentPassword, newPassword);
+  }
+
   me(actor: AuthActor): Promise<AuthUserDto> {
     return this.core.currentUser(actor);
   }

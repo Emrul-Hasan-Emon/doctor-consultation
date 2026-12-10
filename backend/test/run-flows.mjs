@@ -106,6 +106,7 @@ try {
     'test/call-flows.mjs',
     'test/patient-app-flows.mjs',
     'test/chamber-history-flows.mjs',
+    'test/admin-team-flows.mjs',
   ]) {
     const tests = spawn(process.execPath, [file], {
       cwd: root,

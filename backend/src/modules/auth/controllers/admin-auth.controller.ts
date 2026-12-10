@@ -19,7 +19,7 @@ import type { Request } from 'express';
 import { Actor } from '../decorators/actor.decorator';
 import type { AuthActor } from '../types/auth-actor';
 import { AuthResponseDto, AuthUserDto } from '../dtos/auth-response.dto';
-import { LoginDto } from '../dtos/login.dto';
+import { AdminChangePasswordDto, LoginDto } from '../dtos/login.dto';
 import { RefreshTokenDto } from '../dtos/refresh-token.dto';
 import { AdminAuthService } from '../services/admin-auth.service';
 
@@ -58,6 +58,25 @@ export class AdminAuthController {
   @ApiOperation({ summary: 'Revoke a refresh token' })
   async logout(@Body() dto: RefreshTokenDto) {
     await this.service.logout(dto.refreshToken);
+  }
+
+  @UseGuards(AdminGuard)
+  @ApiBearerAuth()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('change-password')
+  @HttpCode(204)
+  @ApiOperation({
+    summary: 'Change your own password; every session ends, this one too',
+  })
+  async changePassword(
+    @Body() dto: AdminChangePasswordDto,
+    @Actor() actor: AuthActor,
+  ) {
+    await this.service.changePassword(
+      actor,
+      dto.currentPassword,
+      dto.newPassword,
+    );
   }
 
   @UseGuards(AdminGuard)

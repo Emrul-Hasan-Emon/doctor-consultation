@@ -9,6 +9,7 @@ import { DoctorGuard } from './guards/doctor.guard';
 import { DoctorPortalGuard } from './guards/doctor-portal.guard';
 import { DoctorStaffGuard } from './guards/doctor-staff.guard';
 import { PatientGuard } from './guards/patient.guard';
+import { SuperAdminGuard } from './guards/super-admin.guard';
 import { AdminAuthController } from './controllers/admin-auth.controller';
 import { DoctorAuthController } from './controllers/doctor-auth.controller';
 import { DoctorStaffAuthController } from './controllers/doctor-staff-auth.controller';
@@ -53,6 +54,7 @@ import { PatientAuthService } from './services/patient-auth.service';
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_INTERCEPTOR, useClass: ActorContextInterceptor },
     AdminGuard,
+    SuperAdminGuard,
     DoctorGuard,
     DoctorStaffGuard,
     DoctorPortalGuard,
@@ -62,6 +64,7 @@ import { PatientAuthService } from './services/patient-auth.service';
     AuthCoreService,
     AccountService,
     AdminGuard,
+    SuperAdminGuard,
     DoctorGuard,
     DoctorStaffGuard,
     DoctorPortalGuard,

@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
+  BadRequestException,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -9,7 +10,7 @@ import { JwtService } from '@nestjs/jwt';
 import { IsNull, MoreThan } from 'typeorm';
 import { DatabaseService } from '../../../database/database.service';
 import { UserAccount } from '../../../database/entities';
-import { UserType } from '../../../database/enums';
+import { AdminRole, UserType } from '../../../database/enums';
 import { AuditService } from '../../shared/audit/audit.service';
 import { canSignIn } from '../../doctor/utils/doctor-status';
 import type { AuthActor, JwtPayload } from '../types/auth-actor';
@@ -24,6 +25,7 @@ interface Profile {
   profileId: number;
   name: string;
   doctorId: number | null;
+  role?: AdminRole;
 }
 
 /** Login, token issue, refresh rotation and logout, shared by every actor type. */
@@ -209,6 +211,42 @@ export class AuthCoreService {
     );
   }
 
+  /**
+   * The signed in person changes their own password. Every session ends, this
+   * one too, so the caller signs in again with the new password.
+   */
+  async changePassword(
+    actor: AuthActor,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<void> {
+    const account = await this.db.userAccountRepository
+      .createQueryBuilder('a')
+      .addSelect('a.passwordHash')
+      .where('a.id = :id', { id: actor.accountId })
+      .getOne();
+    if (!account?.passwordHash) throw new NotFoundException();
+    if (!(await verifyPassword(currentPassword, account.passwordHash))) {
+      throw new BadRequestException('The current password is not correct');
+    }
+    if (currentPassword === newPassword) {
+      throw new BadRequestException(
+        'The new password must differ from the current one',
+      );
+    }
+    await this.db.userAccountRepository.update(account.id, {
+      passwordHash: await hashPassword(newPassword),
+      failedLoginCount: 0,
+      lockedUntil: null,
+    });
+    await this.revokeAllSessions(account.id);
+    await this.audit.log(actor, {
+      action: 'auth.password_changed',
+      entityType: 'Account',
+      entityId: account.id,
+    });
+  }
+
   /** The signed in user, read fresh from the database. */
   async currentUser(actor: AuthActor): Promise<AuthUserDto> {
     const account = await this.db.userAccountRepository.findOne({
@@ -226,6 +264,7 @@ export class AuthCoreService {
       // A patient acts with the doctor chosen at sign in, which the token holds.
       doctorId:
         account.type === UserType.PATIENT ? actor.doctorId : profile.doctorId,
+      ...(profile.role && { role: profile.role }),
     };
   }
 
@@ -240,6 +279,7 @@ export class AuthCoreService {
           profileId: p.id,
           name: [p.firstName, p.lastName].filter(Boolean).join(' '),
           doctorId: null,
+          role: p.role,
         };
       }
       case UserType.DOCTOR: {
@@ -311,6 +351,7 @@ export class AuthCoreService {
         mobile: account.mobile,
         email: account.email,
         doctorId,
+        ...(profile.role && { role: profile.role }),
       },
     };
   }

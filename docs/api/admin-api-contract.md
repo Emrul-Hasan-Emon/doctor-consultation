@@ -139,3 +139,24 @@ These replace the older location, hospital and doctor shapes above. Swagger (`/a
 Item: `{ id, at, actor: { type, id, name }, onBehalfOfDoctorId, action, label, detail, entityType, entityId, ip, changes, appointment }`. `label` and `detail` say it in words ("Confirmed the appointment", "Pending to Confirmed"). For an appointment, `appointment` has `{ id, date, startTime, patientId, patientName, doctorId, doctorName }`.
 
 What is recorded: every appointment step (booked, moved with the fee change, confirmed, started, put on hold, resumed, completed, cancelled with its reason, no show), prescriptions, sign in, sign out, failed sign in and a lock after five failures, and changes to doctors, staff, patients, chambers, schedules, days off and catalog records.
+
+## Admin accounts `/api/admin/admin-user` (super admin only)
+
+An admin has a role: `SUPER_ADMIN` or `ADMIN`. Everything else in this contract is open to both; these routes answer 403 to a plain `ADMIN`. `/auth/admin/me` and the login answer carry `role`.
+
+| Route | What it does |
+| --- | --- |
+| `GET /` | Page of admins. Query: `search` (name, mobile, email), `role`, `isActive`, `page`, `limit`. |
+| `GET /:id` | One admin. |
+| `POST /` | Create: `firstName`, `lastName?`, `mobile`, `email?`, `password` (10 or more characters, a letter and a digit), `role`. 409 when the mobile or email is taken. |
+| `PATCH /:id` | Edit name, contact, `role`, or `isActive` (switching off ends their sessions). |
+| `POST /:id/reset-password` | `{ password }`, same rule. Ends their sessions. 204. |
+| `DELETE /:id` | Soft delete, ends their sessions. 204. |
+
+Safeguards: you cannot switch off, demote or delete yourself (400), and the last active super admin cannot be removed or lowered (409).
+
+`POST /api/auth/admin/change-password` `{ currentPassword, newPassword }` for the signed-in admin: 400 when the current password is wrong, the new one is the same or too weak; 204 and every session of the account ends, so sign in again.
+
+## Security headers
+
+The API sends helmet's headers and no `X-Powered-By`. `/api/docs` is off when `NODE_ENV=production` unless `SWAGGER_ENABLED=true`. The web app sends a CSP, `X-Frame-Options: DENY`, HSTS, `nosniff`, a referrer policy and a permissions policy (`next.config.ts`). `DB_SSL=true` now checks the server certificate; give `DB_SSL_CA` (path or PEM) for a private authority, or `DB_SSL_INSECURE=true` to skip the check on a private network.

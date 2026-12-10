@@ -19,6 +19,7 @@ import { DiagnosisModule } from './modules/diagnosis/diagnosis.module';
 import { PrescriptionTemplateModule } from './modules/prescription-template/prescription-template.module';
 import { MedicineModule } from './modules/medicine/medicine.module';
 import { ActivityModule } from './modules/activity/activity.module';
+import { AdminUserModule } from './modules/admin-user/admin-user.module';
 import { CallModule } from './modules/call/call.module';
 import { MedicalRecordModule } from './modules/medical-record/medical-record.module';
 
@@ -44,6 +45,7 @@ import { MedicalRecordModule } from './modules/medical-record/medical-record.mod
     MedicineModule,
     ActivityModule,
     CallModule,
+    AdminUserModule,
     MedicalRecordModule,
   ],
 })

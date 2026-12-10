@@ -60,6 +60,9 @@ async function seedAdmin(m: EntityManager) {
     console.log('SEED_ADMIN_PASSWORD missing or short: skipping admin seed');
     return;
   }
+  if (process.env.NODE_ENV === 'production' && /changeme/i.test(password)) {
+    throw new Error('Set a real SEED_ADMIN_PASSWORD before seeding production');
+  }
   const exists = await m.findOne(UserAccount, {
     where: { type: UserType.ADMIN, mobile },
   });
