@@ -6,6 +6,7 @@ import '../../core/session/session_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/confirm.dart';
 import '../documents/documents_page.dart';
+import '../payments/payments_page.dart';
 import '../profile/profile_page.dart';
 import 'server_dialog.dart';
 
@@ -49,6 +50,12 @@ class MorePage extends StatelessWidget {
                 title: Text('docs.title'.tr),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Get.to<void>(() => const DocumentsPage()),
+              ),
+              ListTile(
+                leading: const Icon(Icons.receipt_long, color: AppColors.brand),
+                title: Text('pay.list'.tr),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Get.to<void>(() => const PaymentsPage()),
               ),
             ],
           ),

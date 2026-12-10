@@ -9,6 +9,7 @@ import '../../core/widgets/confirm.dart';
 import '../../core/widgets/media.dart';
 import '../../core/widgets/status_chip.dart';
 import '../documents/document_widgets.dart';
+import '../payments/payment_card.dart';
 import '../prescriptions/prescription_page.dart';
 import 'appointment_parts.dart';
 
@@ -180,6 +181,14 @@ class _AppointmentDetailPageState extends State<AppointmentDetailPage> {
                     ),
                 ],
               ),
+              if (a['payment'] != null)
+                PaymentCard(
+                  payment: a['payment'] as Json,
+                  appointmentId: widget.id,
+                  onChanged: () {
+                    if (mounted) setState(() => _tick++);
+                  },
+                ),
               if (full != null)
                 SectionCard(
                   title: 'appt.doctorDetails'.tr,
