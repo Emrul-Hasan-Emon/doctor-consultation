@@ -9,7 +9,7 @@ import {
 } from 'typeorm';
 import type { Relation } from 'typeorm';
 import { AppBaseEntity } from '../base/app-base.entity';
-import { ChamberType, ReportSerialMode } from '../../enums';
+import { ChamberPaymentMode, ChamberType, ReportSerialMode } from '../../enums';
 import { Doctor } from '../doctor/doctor.entity';
 import { Hospital } from '../doctor/hospital.entity';
 import { Division } from '../location/division.entity';
@@ -60,6 +60,14 @@ export class Chamber extends AppBaseEntity {
   /** Standard consultation fee (BDT): used when no time frame covers a visit. */
   @Column({ type: 'int', default: 0 })
   fee: number;
+
+  /** Whether patients may pay at the chamber, online in advance, or must pay in advance. */
+  @Column({
+    type: 'enum',
+    enum: ChamberPaymentMode,
+    default: ChamberPaymentMode.CASH_OR_ADVANCE,
+  })
+  paymentMode: ChamberPaymentMode;
 
   /** Off: a report show is free. On: its fee comes from the report rules. */
   @Column({ default: false })
