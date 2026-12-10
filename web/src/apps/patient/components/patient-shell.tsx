@@ -6,6 +6,7 @@ import {
   CalendarPlus,
   ClipboardList,
   Home,
+  Receipt,
   Stethoscope,
   UserRound,
 } from "lucide-react";
@@ -28,6 +29,7 @@ const NAV: NavGroup[] = [
         href: "/patient/appointments/new",
         icon: CalendarPlus,
       },
+      { label: "Payments", href: "/patient/payments", icon: Receipt },
     ],
   },
   {

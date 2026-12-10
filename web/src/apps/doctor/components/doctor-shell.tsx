@@ -7,6 +7,8 @@ import {
   ClipboardList,
   History,
   LayoutDashboard,
+  ListOrdered,
+  Receipt,
   Pill,
   UserCog,
   UserPlus,
@@ -36,12 +38,14 @@ const base = (
     group: "Overview",
     items: [
       { label: "Dashboard", href: "/doctor", icon: LayoutDashboard },
+      { label: "Today's queue", href: "/doctor/queue", icon: ListOrdered },
       {
         label: "Appointments",
         href: "/doctor/appointments",
         icon: ClipboardList,
         badge: waiting,
       },
+      { label: "Payments", href: "/doctor/payments", icon: Receipt },
       { label: "Schedule", href: "/doctor/schedule", icon: CalendarDays },
       { label: "Activity", href: "/doctor/activity", icon: History },
     ],
