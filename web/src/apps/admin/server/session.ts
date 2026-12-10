@@ -7,5 +7,7 @@ export const adminSession = createSession({
   authPath: "auth/admin",
   allows: (path) =>
     path[0] === "admin" ||
-    (path[0] === "auth" && path[1] === "admin" && path[2] === "me"),
+    (path[0] === "auth" &&
+      path[1] === "admin" &&
+      (path[2] === "me" || path[2] === "change-password")),
 });

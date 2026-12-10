@@ -27,6 +27,8 @@ export type {
 export type PrescriptionType = "GENERAL" | "NUTRITIONIST" | "OTHER";
 export type ActorType = "ADMIN" | "DOCTOR" | "DOCTOR_STAFF" | "PATIENT";
 
+export type AdminRole = "SUPER_ADMIN" | "ADMIN";
+
 export interface AdminMe {
   accountId: number;
   type: "ADMIN";
@@ -34,6 +36,21 @@ export interface AdminMe {
   name: string;
   mobile: string;
   email: string | null;
+  role?: AdminRole;
+}
+
+/** An admin account, as listed under Admin team. */
+export interface AdminUser {
+  id: number;
+  firstName: string;
+  lastName: string | null;
+  name: string;
+  mobile: string;
+  email: string | null;
+  role: AdminRole;
+  isActive: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
 }
 
 export type Division = Ref;

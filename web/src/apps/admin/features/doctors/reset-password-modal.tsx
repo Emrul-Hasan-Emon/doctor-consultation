@@ -18,17 +18,28 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
+/** The rule for admin passwords: 10 or more, with a letter and a digit. */
+export const strongPassword = z
+  .string()
+  .min(10, "Use at least 10 characters")
+  .regex(/[A-Za-z]/, "Include a letter")
+  .regex(/\d/, "Include a digit");
+const strongSchema = z.object({ password: strongPassword });
+
 /** `path` is the reset endpoint, e.g. `admin/doctor/12/reset-password`. */
 export function ResetPasswordModal({
   open,
   onClose,
   path,
   subject,
+  strong,
 }: {
   open: boolean;
   onClose: () => void;
   path: string;
   subject: string;
+  /** Asks for the stricter admin password rule. */
+  strong?: boolean;
 }) {
   const toast = useToast();
   const {
@@ -37,7 +48,7 @@ export function ResetPasswordModal({
     reset,
     formState: { errors },
   } = useForm<Values>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(strong ? strongSchema : schema),
     defaultValues: { password: "" },
   });
   useEffect(() => {
@@ -68,7 +79,11 @@ export function ResetPasswordModal({
           label="New password"
           required
           error={errors.password?.message}
-          hint="The user will be signed out of existing sessions."
+          hint={
+            strong
+              ? "At least 10 characters with a letter and a digit. The user is signed out everywhere."
+              : "The user will be signed out of existing sessions."
+          }
         >
           <Input
             type="password"

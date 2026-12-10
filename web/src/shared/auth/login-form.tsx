@@ -17,7 +17,9 @@ export interface LoginTarget {
 
 export function LoginForm({ endpoint, home, roles }: LoginTarget) {
   const router = useRouter();
-  const next = useSearchParams().get("next");
+  const search = useSearchParams();
+  const next = search.get("next");
+  const changed = search.get("changed") === "1";
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -54,6 +56,14 @@ export function LoginForm({ endpoint, home, roles }: LoginTarget) {
 
   return (
     <form onSubmit={onSubmit} className="mt-6 flex flex-col gap-4">
+      {changed && (
+        <p
+          role="status"
+          className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
+        >
+          Your password was changed. Sign in with the new one.
+        </p>
+      )}
       {roles && (
         <fieldset className="flex gap-2">
           <legend className="sr-only">Sign in as</legend>

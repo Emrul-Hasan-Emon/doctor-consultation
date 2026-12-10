@@ -32,7 +32,13 @@ interface Portal {
   home: string;
   title: string;
   nav: NavGroup[];
-  user: { name: string; detail?: string | null; imageUrl?: string | null };
+  user: {
+    name: string;
+    detail?: string | null;
+    imageUrl?: string | null;
+    /** Where the name leads, for example the account page. */
+    href?: string;
+  };
   /** The portal's own logout route. */
   logoutEndpoint: string;
 }
@@ -112,13 +118,31 @@ function Sidebar({
         ))}
       </nav>
       <div className="m-3 flex items-center gap-3 rounded-lg border border-white/10 bg-white/5 p-3">
-        <Avatar name={user.name} src={user.imageUrl} />
-        <div className="min-w-0 flex-1 leading-tight">
-          <p className="truncate text-[13px] font-bold text-white">
-            {user.name}
-          </p>
-          <p className="truncate text-xs text-white/50">{user.detail}</p>
-        </div>
+        {(() => {
+          const who = (
+            <>
+              <Avatar name={user.name} src={user.imageUrl} />
+              <div className="min-w-0 flex-1 leading-tight">
+                <p className="truncate text-[13px] font-bold text-white">
+                  {user.name}
+                </p>
+                <p className="truncate text-xs text-white/50">{user.detail}</p>
+              </div>
+            </>
+          );
+          return user.href ? (
+            <Link
+              href={user.href}
+              onClick={onNavigate}
+              aria-label="My account"
+              className="flex min-w-0 flex-1 items-center gap-3 rounded-md hover:opacity-80"
+            >
+              {who}
+            </Link>
+          ) : (
+            <div className="flex min-w-0 flex-1 items-center gap-3">{who}</div>
+          );
+        })()}
         <button
           onClick={onLogout}
           aria-label="Log out"

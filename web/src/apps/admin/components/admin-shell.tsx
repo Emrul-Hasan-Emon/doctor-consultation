@@ -8,8 +8,11 @@ import {
   CalendarDays,
   CalendarPlus,
   ClipboardList,
+  ShieldCheck,
   History,
   GraduationCap,
+  CreditCard,
+  Receipt,
   Hospital,
   LayoutDashboard,
   MapPin,
@@ -25,7 +28,10 @@ import { usePendingCount } from "@/shared/patients/join-requests";
 import { api } from "@/apps/admin/lib/api";
 import type { AdminMe } from "@/apps/admin/lib/types";
 
-const nav = (waiting: number | undefined): NavGroup[] => [
+const nav = (
+  waiting: number | undefined,
+  isSuperAdmin: boolean,
+): NavGroup[] => [
   {
     group: "Overview",
     items: [
@@ -64,6 +70,27 @@ const nav = (waiting: number | undefined): NavGroup[] => [
       { label: "Medicines", href: "/admin/medicines", icon: Pill },
     ],
   },
+  {
+    group: "Payments",
+    items: [
+      {
+        label: "Payment gateways",
+        href: "/admin/payment-gateways",
+        icon: CreditCard,
+      },
+      { label: "Payment list", href: "/admin/payments", icon: Receipt },
+    ],
+  },
+  ...(isSuperAdmin
+    ? [
+        {
+          group: "System",
+          items: [
+            { label: "Admin team", href: "/admin/admins", icon: ShieldCheck },
+          ],
+        },
+      ]
+    : []),
 ];
 
 export function AdminShell({ children }: { children: ReactNode }) {
@@ -78,8 +105,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
     <PortalShell
       home="/admin"
       title="Admin portal"
-      nav={nav(waiting)}
-      user={{ name: me?.name ?? "Admin", detail: me?.mobile }}
+      nav={nav(waiting, me?.role === "SUPER_ADMIN")}
+      user={{
+        name: me?.name ?? "Admin",
+        detail: me?.mobile,
+        href: "/admin/profile",
+      }}
       logoutEndpoint="/admin/api/auth/logout"
       action={
         <Link
