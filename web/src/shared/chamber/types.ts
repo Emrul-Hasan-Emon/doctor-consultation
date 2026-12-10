@@ -1,6 +1,7 @@
 import type { FeeRule } from "@/shared/chamber/fee-rules";
 /** Chambers and days off, as both the admin and doctor APIs return them. */
 import type { ChamberType, Ref } from "@/shared/lib/types";
+import type { ChamberPaymentMode } from "@/shared/payments/types";
 
 export type ReportSerialMode = "SHARED" | "SEPARATE";
 
@@ -41,6 +42,7 @@ export interface Chamber {
   fee: number;
   chargesReportFee: boolean;
   reportSerialMode: ReportSerialMode;
+  paymentMode: ChamberPaymentMode;
   feeRules: FeeRule[];
   addressBN: string | null;
   description: string | null;

@@ -4,6 +4,10 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { History } from "lucide-react";
+import {
+  PAYMENT_MODE_LABEL,
+  type ChamberPaymentMode,
+} from "@/shared/payments/types";
 import { Badge, type Tone } from "@/shared/ui/badge";
 import { ErrorState } from "@/shared/ui/empty-state";
 import { PageBanner } from "@/shared/ui/page-banner";
@@ -50,6 +54,7 @@ const FIELD: Record<string, string> = {
   fee: "Consultation fee",
   chargesReportFee: "Charges for report show",
   reportSerialMode: "Report show serials",
+  paymentMode: "Payment",
   description: "Description",
   descriptionBN: "Description (Bangla)",
   advanceBookingDays: "Advance booking days",
@@ -81,6 +86,8 @@ function value(field: string, v: unknown): ReactNode {
     );
   if (typeof v === "boolean") return v ? "Yes" : "No";
   if (field === "fee") return `৳${Number(v).toLocaleString("en-IN")}`;
+  if (field === "paymentMode")
+    return PAYMENT_MODE_LABEL[v as ChamberPaymentMode] ?? String(v);
   if (field === "reportSerialMode")
     return v === "SEPARATE" ? "A separate list" : "One list";
   return String(v);

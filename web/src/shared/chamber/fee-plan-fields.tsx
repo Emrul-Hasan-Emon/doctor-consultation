@@ -13,6 +13,11 @@ import { Button } from "@/shared/ui/button";
 import { Field } from "@/shared/ui/field";
 import { Input, Select } from "@/shared/ui/input";
 import { MAX_WITHIN, type FeeRule, type VisitKind } from "./fee-rules";
+import {
+  PAYMENT_MODE_HINT,
+  PAYMENT_MODE_LABEL,
+  type ChamberPaymentMode,
+} from "@/shared/payments/types";
 import type { ReportSerialMode } from "./types";
 
 const rowSchema = z
@@ -38,6 +43,7 @@ export const feePlanShape = {
   followUps: z.array(rowSchema),
   chargesReportFee: z.boolean(),
   reportSerialMode: z.enum(["SHARED", "SEPARATE"]),
+  paymentMode: z.enum(["CASH_ONLY", "CASH_OR_ADVANCE", "ADVANCE_ONLY"]),
   // Checked by checkReportRows: hidden rows must never block saving.
   reports: z.array(
     z.object({
@@ -70,6 +76,7 @@ export interface FeePlanValues {
   followUps: Row[];
   chargesReportFee: boolean;
   reportSerialMode: ReportSerialMode;
+  paymentMode: ChamberPaymentMode;
   reports: Row[];
 }
 
@@ -85,11 +92,13 @@ const toRows = (rules: readonly FeeRule[], kind: VisitKind): Row[] =>
 export const feePlanDefaults = (chamber?: {
   chargesReportFee: boolean;
   reportSerialMode: ReportSerialMode;
+  paymentMode?: ChamberPaymentMode;
   feeRules: readonly FeeRule[];
 }): FeePlanValues => ({
   followUps: toRows(chamber?.feeRules ?? [], "CONSULTATION"),
   chargesReportFee: chamber?.chargesReportFee ?? false,
   reportSerialMode: chamber?.reportSerialMode ?? "SHARED",
+  paymentMode: chamber?.paymentMode ?? "CASH_OR_ADVANCE",
   reports: toRows(chamber?.feeRules ?? [], "REPORT"),
 });
 
@@ -104,6 +113,7 @@ export function feePlanBody(v: FeePlanValues) {
   return {
     chargesReportFee: v.chargesReportFee,
     reportSerialMode: v.reportSerialMode,
+    paymentMode: v.paymentMode,
     feeRules: [
       ...rules(v.followUps, "CONSULTATION"),
       ...(v.chargesReportFee ? rules(v.reports, "REPORT") : []),
@@ -201,6 +211,7 @@ function Rows({
 
 export function FeePlanFields({ doctorFollowUpFee, ...form }: Props) {
   const charges = useWatch({ control: form.control, name: "chargesReportFee" });
+  const paymentMode = useWatch({ control: form.control, name: "paymentMode" });
   const reportCount = useWatch({ control: form.control, name: "reports" });
   return (
     <>
@@ -272,6 +283,17 @@ export function FeePlanFields({ doctorFollowUpFee, ...form }: Props) {
           </Select>
         </Field>
       </fieldset>
+      <Field label="Payment" hint={PAYMENT_MODE_HINT[paymentMode] ?? undefined}>
+        <Select {...form.register("paymentMode")}>
+          {(Object.keys(PAYMENT_MODE_LABEL) as ChamberPaymentMode[]).map(
+            (m) => (
+              <option key={m} value={m}>
+                {PAYMENT_MODE_LABEL[m]}
+              </option>
+            ),
+          )}
+        </Select>
+      </Field>
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { PAYMENT_MODE_LABEL } from "@/shared/payments/types";
 import { CalendarDays, Coins, Info } from "lucide-react";
 import { DescriptionList } from "@/shared/ui/description-list";
 import { PanelCard } from "@/shared/ui/panel-card";
@@ -80,6 +81,10 @@ export function ChamberDetails({
             {
               label: "Report show",
               value: chamber.chargesReportFee ? report : "Free",
+            },
+            {
+              label: "Payment",
+              value: PAYMENT_MODE_LABEL[chamber.paymentMode],
             },
             {
               label: "Report show serials",
