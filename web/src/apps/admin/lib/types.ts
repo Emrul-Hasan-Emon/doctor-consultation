@@ -44,6 +44,11 @@ export interface AdminSettings {
   callRingSeconds: number;
 }
 
+export interface AdminSettings {
+  clinicName: string;
+  callRingSeconds: number;
+}
+
 /** An admin account, as listed under Admin team. */
 export interface AdminUser {
   id: number;

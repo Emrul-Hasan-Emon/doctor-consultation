@@ -31,6 +31,8 @@ interface Portal {
   /** URL prefix, e.g. `/admin`. */
   home: string;
   title: string;
+  /** The name above the title; defaults to the product name. */
+  brand?: string;
   nav: NavGroup[];
   user: {
     name: string;
@@ -49,7 +51,7 @@ const isActive = (home: string, pathname: string, href: string) =>
     : pathname === href || pathname.startsWith(`${href}/`);
 
 function Sidebar({
-  portal: { home, title, nav, user },
+  portal: { home, title, brand, nav, user },
   pathname,
   onNavigate,
   onLogout,
@@ -71,7 +73,7 @@ function Sidebar({
         </span>
         <span className="leading-tight">
           <span className="block text-[15px] font-bold tracking-tight text-white">
-            Doctor Consultation
+            {brand ?? "Doctor Consultation"}
           </span>
           <span className="block text-[10px] font-bold uppercase tracking-[0.18em] text-teal-300/80">
             {title}

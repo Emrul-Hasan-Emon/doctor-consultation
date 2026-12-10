@@ -8,7 +8,9 @@ import {
   Building2,
   CalendarDays,
   CalendarPlus,
+  CalendarX,
   ClipboardList,
+  Settings,
   ShieldCheck,
   History,
   GraduationCap,
@@ -28,7 +30,7 @@ import {
 import { PortalShell, type NavGroup } from "@/shared/layout/portal-shell";
 import { usePendingCount } from "@/shared/patients/join-requests";
 import { api } from "@/apps/admin/lib/api";
-import type { AdminMe } from "@/apps/admin/lib/types";
+import type { AdminMe, AdminSettings } from "@/apps/admin/lib/types";
 
 const nav = (
   waiting: number | undefined,
@@ -46,6 +48,7 @@ const nav = (
       { label: "Schedules", href: "/admin/schedules", icon: CalendarDays },
       { label: "Calls", href: "/admin/calls", icon: Video },
       { label: "Reports", href: "/admin/reports", icon: BarChart3 },
+      { label: "Cancel a day", href: "/admin/bulk", icon: CalendarX },
       { label: "Activity", href: "/admin/activity", icon: History },
     ],
   },
@@ -91,6 +94,7 @@ const nav = (
           group: "System",
           items: [
             { label: "Admin team", href: "/admin/admins", icon: ShieldCheck },
+            { label: "Settings", href: "/admin/settings", icon: Settings },
           ],
         },
       ]
@@ -103,12 +107,19 @@ export function AdminShell({ children }: { children: ReactNode }) {
     queryFn: () => api<AdminMe>("auth/admin/me"),
   });
 
+  const { data: settings } = useQuery({
+    queryKey: ["settings"],
+    queryFn: () => api<AdminSettings>("admin/settings"),
+    staleTime: 5 * 60_000,
+  });
+
   const waiting = usePendingCount(api, "admin/patient-request");
 
   return (
     <PortalShell
       home="/admin"
       title="Admin portal"
+      brand={settings?.clinicName}
       nav={nav(waiting, me?.role === "SUPER_ADMIN")}
       user={{
         name: me?.name ?? "Admin",
