@@ -95,6 +95,7 @@ export class ChamberCommonService {
           fee,
           chargesReportFee,
           reportSerialMode: dto.reportSerialMode,
+          paymentMode: dto.paymentMode,
           description: dto.description ?? null,
           descriptionBN: dto.descriptionBN ?? null,
           advanceBookingDays: dto.advanceBookingDays ?? 30,
@@ -120,6 +121,7 @@ export class ChamberCommonService {
             fee: chamber.fee,
             chargesReportFee: chamber.chargesReportFee,
             reportSerialMode: chamber.reportSerialMode,
+            paymentMode: chamber.paymentMode,
             advanceBookingDays: chamber.advanceBookingDays,
             isActive: chamber.isActive,
           })),
@@ -180,6 +182,7 @@ export class ChamberCommonService {
           dto.fee,
           dto.chargesReportFee,
           dto.reportSerialMode,
+          dto.paymentMode,
           dto.feeRules,
         ].includes(null as never)
       ) {

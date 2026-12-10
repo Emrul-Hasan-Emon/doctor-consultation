@@ -1,5 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { ChamberType, ReportSerialMode } from '../../../database/enums';
+import {
+  ChamberPaymentMode,
+  ChamberType,
+  ReportSerialMode,
+} from '../../../database/enums';
 import { FeeRuleDto } from './fee-rule.dto';
 import { ChamberRefDto } from './chamber-ref.dto';
 
@@ -49,6 +53,7 @@ export class ChamberResourceDto {
   @ApiProperty() fee: number;
   @ApiProperty() chargesReportFee: boolean;
   @ApiProperty({ enum: ReportSerialMode }) reportSerialMode: ReportSerialMode;
+  @ApiProperty({ enum: ChamberPaymentMode }) paymentMode: ChamberPaymentMode;
   @ApiProperty({ type: [FeeRuleDto] }) feeRules: FeeRuleDto[];
   @ApiProperty({ type: String, nullable: true }) description: string | null;
   @ApiProperty({ type: String, nullable: true }) descriptionBN: string | null;
@@ -75,6 +80,7 @@ export class ChamberListItemDto {
   @ApiProperty({ type: String, nullable: true }) address: string | null;
   @ApiProperty() fee: number;
   @ApiProperty() chargesReportFee: boolean;
+  @ApiProperty({ enum: ChamberPaymentMode }) paymentMode: ChamberPaymentMode;
   @ApiProperty({ type: [FeeRuleDto] }) feeRules: FeeRuleDto[];
   @ApiProperty() isActive: boolean;
   @ApiProperty({ type: [Number] }) openDays: number[];

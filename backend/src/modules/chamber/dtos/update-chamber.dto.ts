@@ -13,7 +13,11 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { ChamberType, ReportSerialMode } from '../../../database/enums';
+import {
+  ChamberPaymentMode,
+  ChamberType,
+  ReportSerialMode,
+} from '../../../database/enums';
 import { FeeRuleDto } from './fee-rule.dto';
 
 /** Basic info only. The schedule changes through PUT /:id/schedule. Send null to clear a nullable field. */
@@ -93,6 +97,16 @@ export class UpdateChamberDto {
   @IsOptional()
   @IsBoolean()
   chargesReportFee?: boolean;
+
+  @ApiPropertyOptional({
+    enum: ChamberPaymentMode,
+    default: ChamberPaymentMode.CASH_OR_ADVANCE,
+    description:
+      'CASH_ONLY: pay at the chamber. CASH_OR_ADVANCE: patients may pay online in advance too. ADVANCE_ONLY: patients must pay online to keep their booking.',
+  })
+  @IsOptional()
+  @IsEnum(ChamberPaymentMode)
+  paymentMode?: ChamberPaymentMode;
 
   @ApiPropertyOptional({ enum: ReportSerialMode })
   @IsOptional()

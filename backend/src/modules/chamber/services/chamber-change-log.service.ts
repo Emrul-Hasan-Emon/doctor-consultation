@@ -30,6 +30,7 @@ const TRACKED = [
   'fee',
   'chargesReportFee',
   'reportSerialMode',
+  'paymentMode',
   'description',
   'descriptionBN',
   'advanceBookingDays',

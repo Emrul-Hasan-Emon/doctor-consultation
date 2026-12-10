@@ -105,6 +105,7 @@ export class AdminChamberService {
       address: c.address,
       fee: c.fee,
       chargesReportFee: c.chargesReportFee,
+      paymentMode: c.paymentMode,
       feeRules: toFeeRules(feeRules.filter((r) => r.chamberId === c.id)),
       isActive: c.isActive,
       openDays: (openDays.get(c.id) ?? []).sort((a, b) => a - b),

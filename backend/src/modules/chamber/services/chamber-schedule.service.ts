@@ -431,6 +431,7 @@ export class ChamberScheduleService {
         fee: c.fee,
         chargesReportFee: c.chargesReportFee,
         reportSerialMode: c.reportSerialMode,
+        paymentMode: c.paymentMode,
         feeRules: toFeeRules(feeRules.filter((r) => r.chamberId === c.id)),
         description: c.description,
         descriptionBN: c.descriptionBN,
