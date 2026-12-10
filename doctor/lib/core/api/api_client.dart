@@ -29,24 +29,27 @@ class RawResponse {
 }
 
 /// Sends one request. Tests swap in a pretend server.
+///
+/// `body` is text (JSON) or bytes (an uploaded file), or null.
 typedef Transport = Future<RawResponse> Function(
   String method,
   Uri uri,
   Map<String, String> headers,
-  String? body,
+  Object? body,
 );
 
 Future<RawResponse> ioTransport(
   String method,
   Uri uri,
   Map<String, String> headers,
-  String? body,
+  Object? body,
 ) async {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
   try {
     final request = await client.openUrl(method, uri);
     headers.forEach(request.headers.set);
-    if (body != null) request.add(utf8.encode(body));
+    if (body is String) request.add(utf8.encode(body));
+    if (body is List<int>) request.add(body);
     final response = await request.close().timeout(const Duration(seconds: 30));
     final text = await response.transform(utf8.decoder).join();
     return RawResponse(response.statusCode, text);
@@ -118,6 +121,61 @@ class ApiClient {
       send('PUT', path, body: body ?? <String, Object?>{});
   Future<dynamic> delete(String path) => send('DELETE', path);
 
+  /// Sends one file as a multipart form, with optional text fields.
+  Future<dynamic> upload(
+    String path, {
+    required List<int> bytes,
+    required String filename,
+    Map<String, Object?> fields = const {},
+  }) async {
+    const boundary = '----doctorapp7d3f1c';
+    final head = StringBuffer();
+    for (final e in fields.entries) {
+      if (e.value == null) continue;
+      head.write('--$boundary\r\n');
+      head.write('Content-Disposition: form-data; name="${e.key}"\r\n\r\n');
+      head.write('${e.value}\r\n');
+    }
+    head.write('--$boundary\r\n');
+    head.write(
+      'Content-Disposition: form-data; name="file"; filename="$filename"\r\n',
+    );
+    head.write('Content-Type: application/octet-stream\r\n\r\n');
+    final body = <int>[
+      ...utf8.encode(head.toString()),
+      ...bytes,
+      ...utf8.encode('\r\n--$boundary--\r\n'),
+    ];
+    final type = 'multipart/form-data; boundary=$boundary';
+    var response = await _once(
+      'POST',
+      path,
+      null,
+      null,
+      true,
+      raw: body,
+      type: type,
+    );
+    if (response.status == 401 && hasSession) {
+      if (await _renew()) {
+        response = await _once(
+          'POST',
+          path,
+          null,
+          null,
+          true,
+          raw: body,
+          type: type,
+        );
+      }
+      if (response.status == 401) {
+        await forget();
+        onSignedOut?.call();
+      }
+    }
+    return _decode(response);
+  }
+
   Future<dynamic> send(
     String method,
     String path, {
@@ -143,8 +201,10 @@ class ApiClient {
     String path,
     Map<String, Object?>? query,
     Object? body,
-    bool signedIn,
-  ) {
+    bool signedIn, {
+    List<int>? raw,
+    String? type,
+  }) {
     final params = <String, String>{
       for (final e in (query ?? const <String, Object?>{}).entries)
         if (e.value != null && '${e.value}'.isNotEmpty) e.key: '${e.value}',
@@ -153,6 +213,7 @@ class ApiClient {
         .replace(queryParameters: params.isEmpty ? null : params);
     final headers = {
       'accept': 'application/json',
+      if (raw != null) 'content-type': type!,
       if (body != null) 'content-type': 'application/json',
       if (signedIn && _preferences.getString(_access) != null)
         'authorization': 'Bearer ${_preferences.getString(_access)}',
@@ -161,7 +222,7 @@ class ApiClient {
       method,
       uri,
       headers,
-      body == null ? null : jsonEncode(body),
+      raw ?? (body == null ? null : jsonEncode(body)),
     );
   }
 

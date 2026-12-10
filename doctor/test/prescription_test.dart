@@ -34,11 +34,11 @@ Future<RawResponse> server(
   String method,
   Uri uri,
   Map<String, String> headers,
-  String? body,
+  Object? body,
 ) async {
   final path = uri.path.replaceFirst('/api/', '');
   seen.add('$method $path');
-  if (body != null) bodies['$method $path'] = jsonDecode(body);
+  if (body != null) bodies['$method $path'] = jsonDecode(body as String);
   RawResponse ok(Object data) => RawResponse(200, jsonEncode(data));
   if (path == 'doctor/diagnosis/appointment/5') return ok(prescription());
   if (path == 'doctor/medicine/saved') return ok([]);
