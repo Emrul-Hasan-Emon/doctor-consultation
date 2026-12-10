@@ -5,6 +5,7 @@ import {
   ActorType,
   AppointmentCategory,
   AppointmentStatus,
+  PaymentStatus,
   VisitKind,
   WindowUnit,
 } from '../../enums';
@@ -80,6 +81,14 @@ export class Appointment extends AppBaseEntity {
   })
   category: AppointmentCategory;
 
+  /** A copy of the payment's status, for quick lists and filters. */
+  @Column({
+    type: 'enum',
+    enum: PaymentStatus,
+    default: PaymentStatus.DUE,
+  })
+  paymentStatus: PaymentStatus;
+
   @Column({ type: 'enum', enum: VisitKind, default: VisitKind.CONSULTATION })
   visitKind: VisitKind;
 
@@ -122,6 +131,10 @@ export class Appointment extends AppBaseEntity {
 
   @Column({ type: 'timestamptz', nullable: true })
   completedAt: Date | null;
+
+  /** When the patient was marked as arrived at the chamber, for the day's queue. */
+  @Column({ type: 'timestamptz', nullable: true })
+  arrivedAt: Date | null;
 
   @ManyToOne(() => Patient, (patient) => patient.appointments)
   @JoinColumn({ name: 'patientId' })
