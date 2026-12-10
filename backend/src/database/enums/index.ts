@@ -22,3 +22,4 @@ export * from './call.enum';
 export * from './chamber-change.enum';
 export * from './gender.enum';
 export * from './medical-document.enum';
+export * from './payment.enum';
