@@ -9,6 +9,8 @@ import { DoctorModule } from './modules/doctor/doctor.module';
 import { DoctorStaffModule } from './modules/doctor-staff/doctor-staff.module';
 import { PatientModule } from './modules/patient/patient.module';
 import { SpecialityModule } from './modules/speciality/speciality.module';
+import { PaymentModule } from './modules/payment/payment.module';
+import { PaymentGatewayModule } from './modules/payment-gateway/payment-gateway.module';
 import { HospitalModule } from './modules/hospital/hospital.module';
 import { GeoModule } from './modules/geo/geo.module';
 import { DegreeModule } from './modules/degree/degree.module';
@@ -38,6 +40,8 @@ import { MedicalRecordModule } from './modules/medical-record/medical-record.mod
     PatientModule,
     SpecialityModule,
     HospitalModule,
+    PaymentGatewayModule,
+    PaymentModule,
     GeoModule,
     DegreeModule,
     ChamberModule,
