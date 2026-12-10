@@ -115,7 +115,7 @@ export class AdminAppointmentService {
   }
 
   get(id: number): Promise<AppointmentDetailDto> {
-    return this.common.get(id);
+    return this.common.get(id, undefined, 'ADMIN');
   }
 
   quote(query: AdminFeeQuoteQueryDto): Promise<AppointmentQuoteDto> {
@@ -157,7 +157,9 @@ export class AdminAppointmentService {
     id: number,
     dto: UpdateAppointmentStatusDto,
   ): Promise<AppointmentDetailDto> {
-    await this.booking.changeStatus(toActor(actor), id, dto.status);
+    await this.booking.changeStatus(toActor(actor), id, dto.status, {
+      note: dto.note,
+    });
     return this.get(id);
   }
 }

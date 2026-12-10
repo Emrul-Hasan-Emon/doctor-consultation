@@ -153,6 +153,19 @@ export class DoctorAppointmentService {
   ): Promise<AppointmentDetailDto> {
     await this.booking.changeStatus(toActor(actor), id, dto.status, {
       restrictToDoctorId: doctorId,
+      note: dto.note,
+    });
+    return this.common.get(id, doctorId);
+  }
+
+  async markArrival(
+    actor: AuthActor,
+    doctorId: number,
+    id: number,
+    arrived: boolean,
+  ): Promise<AppointmentDetailDto> {
+    await this.booking.markArrival(toActor(actor), id, arrived, {
+      restrictToDoctorId: doctorId,
     });
     return this.common.get(id, doctorId);
   }

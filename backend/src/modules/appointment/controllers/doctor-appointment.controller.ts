@@ -25,6 +25,7 @@ import { Actor } from '../../auth/decorators/actor.decorator';
 import { DoctorPortalGuard } from '../../auth/guards/doctor-portal.guard';
 import type { AuthActor } from '../../auth/types/auth-actor';
 import {
+  AppointmentArrivalDto,
   CancelAppointmentDto,
   RescheduleAppointmentDto,
   UpdateAppointmentStatusDto,
@@ -142,6 +143,20 @@ export class DoctorAppointmentController {
     @Body() dto: CancelAppointmentDto,
   ) {
     return this.service.cancel(actor, own(actor), id, dto);
+  }
+
+  @Post(':id/arrival')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "Note that the patient has arrived, for today's queue",
+  })
+  @ApiOkResponse({ type: AppointmentDetailDto })
+  arrival(
+    @Actor() actor: AuthActor,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: AppointmentArrivalDto,
+  ) {
+    return this.service.markArrival(actor, own(actor), id, dto.arrived);
   }
 
   @Patch(':id/status')

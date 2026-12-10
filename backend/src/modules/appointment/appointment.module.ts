@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { PaymentModule } from '../payment/payment.module';
+import { AppointmentHoldService } from './services/appointment-hold.service';
 import { AdminAppointmentController } from './controllers/admin-appointment.controller';
 import { DoctorAppointmentController } from './controllers/doctor-appointment.controller';
 import { PatientAppointmentController } from './controllers/patient-appointment.controller';
@@ -11,6 +13,7 @@ import { DoctorAppointmentService } from './services/doctor-appointment.service'
 import { PatientAppointmentService } from './services/patient-appointment.service';
 
 @Module({
+  imports: [PaymentModule],
   controllers: [
     AdminAppointmentController,
     DoctorAppointmentController,
@@ -20,6 +23,7 @@ import { PatientAppointmentService } from './services/patient-appointment.servic
     AppointmentAvailabilityService,
     AppointmentFeeService,
     AppointmentBookingService,
+    AppointmentHoldService,
     AppointmentCommonService,
     AdminAppointmentService,
     DoctorAppointmentService,

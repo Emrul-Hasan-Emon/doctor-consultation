@@ -63,7 +63,7 @@ export class PatientAppointmentService {
 
   /** Someone else's appointment reads as missing. */
   async get(actor: AuthActor, id: number): Promise<AppointmentDetailDto> {
-    const found = await this.common.get(id);
+    const found = await this.common.get(id, undefined, 'PATIENT');
     if (found.patient.id !== actor.profileId) {
       throw new NotFoundException('Appointment not found');
     }
