@@ -1,5 +1,6 @@
 /** Responses of the backend's /api/doctor routes. */
 import type { AppointmentStatus, ChamberType, Ref } from "@/shared/lib/types";
+import type { PaymentView, PaymentStatus } from "@/shared/payments/types";
 import type { ListCounts } from "@/shared/appointments/visit";
 import type { VisitKind } from "@/shared/chamber/fee-rules";
 import type {
@@ -66,6 +67,7 @@ export interface DoctorProfile {
 }
 
 export interface DoctorAppointment {
+  paymentStatus: PaymentStatus;
   id: number;
   appointmentDate: string;
   slotNumber: number;
@@ -76,6 +78,8 @@ export interface DoctorAppointment {
   status: AppointmentStatus;
   category: "NEW" | "FOLLOW_UP";
   fee: number;
+  /** When the patient was noted as arrived at the chamber. */
+  arrivedAt: string | null;
   patient: Ref & { mobile: string };
   chamber: Ref & { chamberType: ChamberType; hospital: Ref | null };
 }
@@ -94,10 +98,12 @@ export interface DoctorAppointmentDetail extends DoctorAppointment {
   bookedByType: ActorType;
   /** Who booked it, as recorded at the time. */
   bookedByName: string | null;
+  payment: PaymentView | null;
   statusLog: {
     fromStatus: AppointmentStatus | null;
     toStatus: AppointmentStatus;
     actorType: ActorType;
+    actorName: string | null;
     reason: string | null;
     createdAt: string;
   }[];
