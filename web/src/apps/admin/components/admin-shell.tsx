@@ -21,6 +21,7 @@ import {
   Tags,
   UserCog,
   UserPlus,
+  Video,
   Users,
 } from "lucide-react";
 import { PortalShell, type NavGroup } from "@/shared/layout/portal-shell";
@@ -42,6 +43,7 @@ const nav = (
         icon: ClipboardList,
       },
       { label: "Schedules", href: "/admin/schedules", icon: CalendarDays },
+      { label: "Calls", href: "/admin/calls", icon: Video },
       { label: "Activity", href: "/admin/activity", icon: History },
     ],
   },

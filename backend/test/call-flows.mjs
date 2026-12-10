@@ -672,6 +672,37 @@ await check('no appointment has two live calls', async () => {
   );
 });
 
+section('Admin overview of all calls');
+await check(
+  'the admin sees live calls, lists them and ends a stuck one',
+  async () => {
+    // Make sure the visit has no live call, then start one.
+    await sql(
+      `UPDATE call_session SET status = 'MISSED', "endedAt" = now() WHERE "appointmentId" = $1 AND status IN ('RINGING','ANSWERED')`,
+      [visit.id],
+    );
+    const started = status(await callOf('AUDIO'), 201).session;
+    const overview = status(await A('GET', 'call/overview'), 200);
+    assert.ok(overview.live >= 1 && overview.today >= 1);
+    const list = status(await A('GET', 'call?status=RINGING'), 200);
+    const row = list.items.find((c) => c.id === started.id);
+    assert.ok(row, 'the live call is listed');
+    assert.ok(row.doctorName && row.patientName);
+    assert.equal(
+      status(await A('GET', `call?doctorId=${doctor.id + 9999}`), 200).meta
+        .total,
+      0,
+    );
+    const ended = status(await A('POST', `call/${started.id}/end`), 201);
+    assert.equal(ended.status, 'CANCELLED');
+    assert.equal(ended.endReason, 'ADMIN_ENDED');
+    status(await A('POST', `call/${started.id}/end`), 409);
+    status(await A('POST', 'call/99999999/end'), 404);
+    // A doctor cannot use the admin routes.
+    status(await call('GET', '/admin/call', doctor.token), 403);
+  },
+);
+
 await database.end();
 console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length) {

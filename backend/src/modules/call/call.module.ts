@@ -5,6 +5,7 @@ import { DoctorCallController } from './controllers/doctor-call.controller';
 import { PatientCallController } from './controllers/patient-call.controller';
 import { CALL_PROVIDER } from './providers/call-provider';
 import { LiveKitProvider } from './providers/livekit.provider';
+import { AdminCallService } from './services/admin-call.service';
 import { CallLogService } from './services/call-log.service';
 import { CallService } from './services/call.service';
 
@@ -19,6 +20,7 @@ import { CallService } from './services/call.service';
   providers: [
     CallService,
     CallLogService,
+    AdminCallService,
     { provide: CALL_PROVIDER, useClass: LiveKitProvider },
   ],
   exports: [CallService, CallLogService],

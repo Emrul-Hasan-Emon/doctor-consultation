@@ -29,6 +29,8 @@ export enum CallEndReason {
   RING_TIMEOUT = 'RING_TIMEOUT',
   /** The connection was lost and nobody came back. */
   DISCONNECTED = 'DISCONNECTED',
+  /** An admin ended a call that was stuck. */
+  ADMIN_ENDED = 'ADMIN_ENDED',
   ERROR = 'ERROR',
 }
 
