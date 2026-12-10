@@ -2,6 +2,8 @@
 
 Status: started. Structure, theme and English/Bangla are done; no sign-in or data yet.
 
+The work is split into small phases in the [doctor app roadmap](../doctor-app/roadmap.md).
+
 ## Planned approach
 - Follow the reference app's concepts: Flutter, GetX, Dio, EN/BN translations.
 - Reuse ideas only: auth interceptor with refresh, i18n structure, shared widgets.
