@@ -1,6 +1,7 @@
 /** Mirrors docs/api/admin-api-contract.md. Keep in sync with the backend. */
 import type { FeeRule } from "@/shared/chamber/fee-rules";
 import type { AppointmentStatus, ChamberType, Ref } from "@/shared/lib/types";
+import type { PaymentView, PaymentStatus } from "@/shared/payments/types";
 import type { ListCounts } from "@/shared/appointments/visit";
 import type { VisitKind } from "@/shared/chamber/fee-rules";
 import type {
@@ -37,11 +38,6 @@ export interface AdminMe {
   mobile: string;
   email: string | null;
   role?: AdminRole;
-}
-
-export interface AdminSettings {
-  clinicName: string;
-  callRingSeconds: number;
 }
 
 export interface AdminSettings {
@@ -375,6 +371,7 @@ export interface SlotInfo {
 }
 
 export interface AppointmentListItem {
+  paymentStatus: PaymentStatus;
   id: number;
   appointmentDate: string;
   slotNumber: number;
@@ -412,11 +409,13 @@ export interface AppointmentDetail extends AppointmentListItem {
   cancelReason: string | null;
   cancelledByType: ActorType | null;
   completedAt: string | null;
+  payment: PaymentView | null;
   statusLog: {
     fromStatus: AppointmentStatus | null;
     toStatus: AppointmentStatus;
     actorType: ActorType;
     actorId: number;
+    actorName: string | null;
     reason: string | null;
     createdAt: string;
   }[];
@@ -439,4 +438,19 @@ export interface DashboardSummary {
   };
   next7Days: number;
   recent: AppointmentListItem[];
+}
+
+export interface PaymentGateway {
+  id: number;
+  name: string;
+  /** Made by the server from the name; kept when renamed. */
+  slug: string;
+  iconPath: string | null;
+  iconUrl: string | null;
+  description: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  creatorName: string | null;
+  updaterName: string | null;
 }

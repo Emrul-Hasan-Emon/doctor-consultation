@@ -15,7 +15,9 @@ import { DescriptionList } from "@/shared/ui/description-list";
 import { ErrorState } from "@/shared/ui/empty-state";
 import { Field } from "@/shared/ui/field";
 import { Textarea } from "@/shared/ui/input";
-import { ConfirmDialog, Modal } from "@/shared/ui/modal";
+import { PaymentCard } from "@/shared/payments/payment-card";
+import { StatusChangeDialog } from "@/shared/appointments/status-change-dialog";
+import { Modal } from "@/shared/ui/modal";
 import { PageHeader } from "@/shared/ui/page-header";
 import { Spinner } from "@/shared/ui/spinner";
 import { useToast } from "@/shared/ui/toast";
@@ -148,7 +150,7 @@ function CancelModal({
 export function AppointmentDetailView({ id }: { id: number }) {
   const qc = useQueryClient();
   const toast = useToast();
-  const [confirm, setConfirm] = useState<"COMPLETED" | "NO_SHOW" | null>(null);
+  const [confirm, setConfirm] = useState<ChangeableStatus | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
 
@@ -159,12 +161,14 @@ export function AppointmentDetailView({ id }: { id: number }) {
   });
 
   const statusMutation = useMutation({
-    mutationFn: (status: ChangeableStatus) =>
+    mutationFn: (v: { status: ChangeableStatus; note: string }) =>
       api(`admin/appointment/${id}/status`, {
         method: "PATCH",
-        body: { status },
+        body: v.note
+          ? { status: v.status, note: v.note }
+          : { status: v.status },
       }),
-    onSuccess: async (_r, status) => {
+    onSuccess: async (_r, { status }) => {
       toast.success(CHANGE_DONE[status]);
       setConfirm(null);
       await Promise.all([
@@ -211,10 +215,7 @@ export function AppointmentDetailView({ id }: { id: number }) {
           <>
             <StatusBadge status={a.status} />
             {a.status === "PENDING" && (
-              <Button
-                loading={busy}
-                onClick={() => statusMutation.mutate("CONFIRMED")}
-              >
+              <Button loading={busy} onClick={() => setConfirm("CONFIRMED")}>
                 Confirm
               </Button>
             )}
@@ -222,7 +223,7 @@ export function AppointmentDetailView({ id }: { id: number }) {
               <Button
                 disabled={upcoming}
                 loading={busy}
-                onClick={() => statusMutation.mutate("IN_PROGRESS")}
+                onClick={() => setConfirm("IN_PROGRESS")}
               >
                 Start consultation
               </Button>
@@ -231,7 +232,7 @@ export function AppointmentDetailView({ id }: { id: number }) {
               <Button
                 variant="secondary"
                 loading={busy}
-                onClick={() => statusMutation.mutate("ON_HOLD")}
+                onClick={() => setConfirm("ON_HOLD")}
               >
                 Put on hold
               </Button>
@@ -240,7 +241,7 @@ export function AppointmentDetailView({ id }: { id: number }) {
               <Button
                 variant="secondary"
                 loading={busy}
-                onClick={() => statusMutation.mutate("IN_PROGRESS")}
+                onClick={() => setConfirm("IN_PROGRESS")}
               >
                 Resume
               </Button>
@@ -431,6 +432,23 @@ export function AppointmentDetailView({ id }: { id: number }) {
         />
       </div>
 
+      {a.payment && (
+        <div className="mt-6">
+          <PaymentCard
+            payment={a.payment}
+            appointmentId={id}
+            portal="admin"
+            api={api}
+            onChanged={() =>
+              Promise.all([
+                refetch(),
+                qc.invalidateQueries({ queryKey: ["payments"] }),
+              ])
+            }
+          />
+        </div>
+      )}
+
       <Card className="mt-6">
         <CardHeader title="Status history" />
         <CardBody>
@@ -452,8 +470,10 @@ export function AppointmentDetailView({ id }: { id: number }) {
                         : `${STATUS_LABEL[l.fromStatus]} to ${STATUS_LABEL[l.toStatus]}`}
                   </p>
                   <p className="text-xs text-zinc-500">
-                    {formatDateTime(l.createdAt)} by {ACTOR[l.actorType]} #
-                    {l.actorId}
+                    {formatDateTime(l.createdAt)} by{" "}
+                    {l.actorName
+                      ? `${l.actorName} (${ACTOR[l.actorType]})`
+                      : `${ACTOR[l.actorType]} #${l.actorId}`}
                   </p>
                   {l.reason && (
                     <p className="mt-1 text-sm text-zinc-700">{l.reason}</p>
@@ -477,21 +497,10 @@ export function AppointmentDetailView({ id }: { id: number }) {
         load={loadActivity}
       />
 
-      <ConfirmDialog
-        open={confirm !== null}
-        title={
-          confirm === "COMPLETED" ? "Mark as completed" : "Mark as no-show"
-        }
-        message={
-          confirm === "COMPLETED"
-            ? "The visit is recorded as done. The status cannot be changed afterwards."
-            : "The patient is recorded as not having turned up. The status cannot be changed afterwards."
-        }
-        confirmLabel={
-          confirm === "COMPLETED" ? "Mark completed" : "Mark no-show"
-        }
+      <StatusChangeDialog
+        status={confirm}
         loading={statusMutation.isPending}
-        onConfirm={() => confirm && statusMutation.mutate(confirm)}
+        onConfirm={(status, note) => statusMutation.mutate({ status, note })}
         onClose={() => setConfirm(null)}
       />
       {moveOpen && (
