@@ -38,6 +38,9 @@ const env = {
   PUBLIC_API_URL: `http://localhost:${PORT}`,
   API_URL: `http://localhost:${PORT}/api`,
   // Calls: tokens are signed locally, so no media service is needed here.
+  // Payments: signed callbacks, and unpaid advance bookings are swept every second.
+  PAYMENT_CALLBACK_SECRET: 'flow-payment-secret-flow-payment-secret',
+  PAYMENT_HOLD_SWEEP_SECONDS: '1',
   LIVEKIT_URL: 'wss://livekit.flows.test',
   LIVEKIT_API_KEY: 'flowkey',
   LIVEKIT_API_SECRET: 'flow-secret-flow-secret-flow-secret-1',
@@ -100,6 +103,8 @@ try {
   }
   // Both always run; either failing fails the whole run.
   code = 0;
+  // FLOW_FILES="payment-flows payment-gateway-flows" runs just those.
+  const only = process.env.FLOW_FILES?.split(/\s+/).filter(Boolean);
   for (const file of [
     'test/portal-flows.mjs',
     'test/booking-flows.mjs',
@@ -107,13 +112,18 @@ try {
     'test/patient-app-flows.mjs',
     'test/chamber-history-flows.mjs',
     'test/admin-team-flows.mjs',
-  ]) {
+    'test/payment-gateway-flows.mjs',
+    'test/payment-flows.mjs',
+  ].filter((f) => !only || only.some((o) => f.includes(o)))) {
     const tests = spawn(process.execPath, [file], {
       cwd: root,
       env,
       stdio: 'inherit',
     });
-    code ||= (await new Promise((resolve) => tests.on('exit', resolve))) ?? 1;
+    // Wait for every file, even after one has failed.
+    const finished =
+      (await new Promise((resolve) => tests.on('exit', resolve))) ?? 1;
+    code ||= finished;
   }
 } finally {
   if (api) {
