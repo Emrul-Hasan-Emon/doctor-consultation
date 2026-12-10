@@ -7,7 +7,6 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { In, LessThan } from 'typeorm';
 import { DatabaseService } from '../../../database/database.service';
 import { CallSession } from '../../../database/entities';
@@ -26,11 +25,11 @@ import type {
   CallSessionDto,
   IncomingCallDto,
 } from '../dtos/call.dto';
+import { SettingsService } from '../../settings/settings.service';
 import { CALL_PROVIDER } from '../providers/call-provider';
 import type { CallProvider } from '../providers/call-provider';
 
 const LIVE = [CallStatus.RINGING, CallStatus.ANSWERED];
-const DEFAULT_RING_SECONDS = 45;
 
 export const toSessionDto = (s: CallSession): CallSessionDto => ({
   id: s.id,
@@ -55,16 +54,11 @@ export const identityOf = (type: ActorType, id: number) =>
  */
 @Injectable()
 export class CallService {
-  private readonly ringSeconds: number;
-
   constructor(
     private readonly db: DatabaseService,
     @Inject(CALL_PROVIDER) private readonly provider: CallProvider,
-    config: ConfigService,
-  ) {
-    const configured = Number(config.get('CALL_RING_SECONDS'));
-    this.ringSeconds = configured > 0 ? configured : DEFAULT_RING_SECONDS;
-  }
+    private readonly settings: SettingsService,
+  ) {}
 
   /** The doctor calls the patient of an online consultation that is on. */
   async start(
@@ -104,6 +98,7 @@ export class CallService {
     }
 
     const now = new Date();
+    const ringSeconds = await this.settings.get('callRingSeconds');
     const session = await this.db.callSessionRepository.save(
       this.db.callSessionRepository.create({
         appointmentId,
@@ -115,7 +110,7 @@ export class CallService {
         initiatedByType: ActorType.DOCTOR,
         initiatedById: actor.profileId,
         initiatedAt: now,
-        ringingUntil: new Date(now.getTime() + this.ringSeconds * 1000),
+        ringingUntil: new Date(now.getTime() + ringSeconds * 1000),
       }),
     );
     await this.log(session, CallEventType.INITIATED, ActorType.DOCTOR, actor, {

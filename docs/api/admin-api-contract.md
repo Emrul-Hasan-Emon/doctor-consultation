@@ -160,3 +160,26 @@ Safeguards: you cannot switch off, demote or delete yourself (400), and the last
 ## Security headers
 
 The API sends helmet's headers and no `X-Powered-By`. `/api/docs` is off when `NODE_ENV=production` unless `SWAGGER_ENABLED=true`. The web app sends a CSP, `X-Frame-Options: DENY`, HSTS, `nosniff`, a referrer policy and a permissions policy (`next.config.ts`). `DB_SSL=true` now checks the server certificate; give `DB_SSL_CA` (path or PEM) for a private authority, or `DB_SSL_INSECURE=true` to skip the check on a private network.
+
+## Online calls `/api/admin/call`
+
+| Route | What it does |
+| --- | --- |
+| `GET /` | Page of all calls, newest first, with doctor and patient names. Query: `status`, `kind`, `doctorId`, `from`, `to` (Bangladesh days), `search`, `page`, `limit`. |
+| `GET /overview` | `live`, `today`, `answeredToday`, `missedToday`, `otherToday`, `talkSecondsToday`, `answerRate`. |
+| `POST /:id/end` | Ends a call that is ringing or in progress (end reason `ADMIN_ENDED`). 409 when it is over already. Audited. |
+| `GET /appointment/:id` | The log of one visit. |
+
+## Reports and exports `/api/admin/report`
+
+`GET appointments.csv`, `patients.csv`, `doctors.csv` and `activity.csv` take the same query as the matching list and return every matching row as UTF-8 CSV with a byte order mark (at most 20,000 rows; 400 asks to narrow the filters). Cells that start like a formula are prefixed with `'`.
+
+`GET appointments/summary?from&to&doctorId` (at most 366 days) returns `totals`, `byDoctor` and `byDay` with `total`, `completed`, `cancelled`, `noShow`, `open` and `fees` (fees of completed visits). `appointments/summary.csv` is the per-doctor table.
+
+## Bulk actions `/api/admin/bulk`
+
+`POST cancel-day` `{ doctorId, date, chamberId?, reason?, dryRun? }` cancels the doctor's PENDING, CONFIRMED and ON_HOLD bookings of that day, each through the normal cancel (history, payment refund). With `dryRun` it only lists them. Answers `matched`, `cancelled`, `items` and `failed`.
+
+## Settings `/api/admin/settings`
+
+`GET` (any admin) returns `clinicName` and `callRingSeconds`. `PATCH` (super admin) changes them: name 1 to 80 characters, ring time 15 to 120 seconds. Stored in `app_setting`; the environment value `CALL_RING_SECONDS` is only the default.

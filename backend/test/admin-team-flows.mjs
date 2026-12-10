@@ -302,6 +302,118 @@ await check('the visit summary counts by doctor and day', async () => {
   );
 });
 
+console.log('\nBulk actions');
+await check(
+  "a doctor's day can be previewed and cancelled in one go",
+  async () => {
+    const sample = await call(
+      'GET',
+      '/admin/appointment?limit=100&status=CONFIRMED',
+      superToken,
+    );
+    expect(sample, 200);
+    const visit = sample.data.items.find((a) => a.patient.mobile);
+    assert.ok(visit, 'the earlier flows leave an open booking');
+    const body = { doctorId: visit.doctor.id, date: visit.appointmentDate };
+    const preview = await call('POST', '/admin/bulk/cancel-day', superToken, {
+      ...body,
+      dryRun: true,
+    });
+    expect(preview, 201);
+    assert.equal(preview.data.dryRun, true);
+    assert.ok(preview.data.matched >= 1);
+    assert.equal(preview.data.cancelled, 0);
+    const still = await call(
+      'GET',
+      `/admin/appointment/${visit.id}`,
+      superToken,
+    );
+    assert.equal(still.data.status, 'CONFIRMED', 'a preview changes nothing');
+    const done = await call('POST', '/admin/bulk/cancel-day', superToken, {
+      ...body,
+      reason: 'Doctor is away',
+    });
+    expect(done, 201);
+    assert.equal(
+      done.data.cancelled + done.data.failed.length,
+      done.data.matched,
+    );
+    const after = await call(
+      'GET',
+      `/admin/appointment/${visit.id}`,
+      superToken,
+    );
+    assert.equal(after.data.status, 'CANCELLED');
+    const again = await call('POST', '/admin/bulk/cancel-day', superToken, {
+      ...body,
+      dryRun: true,
+    });
+    assert.equal(again.data.matched, done.data.failed.length);
+  },
+);
+await check('bulk cancel checks its input', async () => {
+  expect(
+    await call('POST', '/admin/bulk/cancel-day', superToken, {
+      doctorId: 99999999,
+      date: '2026-01-01',
+    }),
+    404,
+  );
+  expect(
+    await call('POST', '/admin/bulk/cancel-day', superToken, {
+      doctorId: 1,
+      date: 'tomorrow',
+    }),
+    400,
+  );
+});
+
+console.log('\nSettings');
+await check(
+  'settings have defaults, change, and are for super admins to edit',
+  async () => {
+    const before = await call('GET', '/admin/settings', superToken);
+    expect(before, 200);
+    assert.ok(before.data.clinicName && before.data.callRingSeconds >= 15);
+    const changed = await call('PATCH', '/admin/settings', superToken, {
+      clinicName: '  Test Clinic  ',
+      callRingSeconds: 30,
+    });
+    expect(changed, 200);
+    assert.equal(changed.data.clinicName, 'Test Clinic');
+    assert.equal(
+      (await call('GET', '/admin/settings', superToken)).data.callRingSeconds,
+      30,
+    );
+    expect(
+      await call('PATCH', '/admin/settings', superToken, {
+        callRingSeconds: 5,
+      }),
+      400,
+    );
+    expect(
+      await call('PATCH', '/admin/settings', superToken, { clinicName: '' }),
+      400,
+    );
+    // A plain admin can read but not change.
+    const plain = await call('POST', '/admin/admin-user', superToken, {
+      firstName: 'Plain',
+      mobile: '01712345677',
+      password: 'Plain-Pass-123',
+      role: 'ADMIN',
+    });
+    expect(plain, 201);
+    const t = (await login('01712345677', 'Plain-Pass-123')).data.accessToken;
+    expect(await call('GET', '/admin/settings', t), 200);
+    expect(
+      await call('PATCH', '/admin/settings', t, { clinicName: 'Hacked' }),
+      403,
+    );
+    await call('DELETE', `/admin/admin-user/${plain.data.id}`, superToken);
+    await call('PATCH', '/admin/settings', superToken, { callRingSeconds: 45 });
+  },
+);
+
 console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length) {
   console.log(failures.map((f) => `  - ${f}`).join('\n'));
