@@ -8,7 +8,12 @@ import {
 import { Actor } from '../auth/decorators/actor.decorator';
 import { AdminGuard } from '../auth/guards/admin.guard';
 import type { AuthActor } from '../auth/types/auth-actor';
-import { BulkCancelDto, BulkCancelResultDto } from './bulk.dto';
+import {
+  BulkCancelDto,
+  BulkCancelResultDto,
+  BulkSetActiveDto,
+  BulkSetActiveResultDto,
+} from './bulk.dto';
 import { BulkService } from './bulk.service';
 
 @ApiTags('Admin / Bulk actions')
@@ -26,5 +31,12 @@ export class BulkController {
   @ApiOkResponse({ type: BulkCancelResultDto })
   cancelDay(@Body() dto: BulkCancelDto, @Actor() actor: AuthActor) {
     return this.service.cancelDay(dto, actor);
+  }
+
+  @Post('set-active')
+  @ApiOperation({ summary: 'Switch up to 100 doctors or patients on or off' })
+  @ApiOkResponse({ type: BulkSetActiveResultDto })
+  setActive(@Body() dto: BulkSetActiveDto, @Actor() actor: AuthActor) {
+    return this.service.setActive(dto, actor);
   }
 }

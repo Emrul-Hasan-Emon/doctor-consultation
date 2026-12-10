@@ -703,6 +703,30 @@ await check(
   },
 );
 
+await check(
+  'a ringing call nobody opens is marked missed by the background sweep',
+  async () => {
+    await sql(
+      `UPDATE call_session SET status = 'MISSED', "endedAt" = now() WHERE "appointmentId" = $1 AND status IN ('RINGING','ANSWERED')`,
+      [visit.id],
+    );
+    const [row] = await sql(
+      `INSERT INTO call_session ("appointmentId","doctorId","patientId",kind,status,room,"initiatedByType","initiatedById","initiatedAt","ringingUntil") VALUES ($1,$2,$3,'AUDIO','RINGING','sweep-room','DOCTOR',$2,now() - interval '2 minutes',now() - interval '1 minute') RETURNING id`,
+      [visit.id, doctor.id, patient.id],
+    );
+    // Nobody asks about this visit: only the sweep (every 30 seconds) can close it.
+    let state = 'RINGING';
+    for (let i = 0; i < 40 && state === 'RINGING'; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      [{ status: state }] = await sql(
+        `SELECT status FROM call_session WHERE id = $1`,
+        [row.id],
+      );
+    }
+    assert.equal(state, 'MISSED');
+  },
+);
+
 await database.end();
 console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length) {

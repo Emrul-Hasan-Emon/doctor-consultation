@@ -1,7 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsBoolean,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -60,6 +64,37 @@ export class BulkCancelResultDto {
   matched: number;
   @ApiProperty() cancelled: number;
   @ApiProperty({ type: [BulkCancelItemDto] }) items: BulkCancelItemDto[];
+  @ApiProperty({ type: [BulkCancelFailureDto] })
+  failed: BulkCancelFailureDto[];
+}
+
+export const BULK_KINDS = ['doctor', 'patient'] as const;
+export type BulkKind = (typeof BULK_KINDS)[number];
+
+export class BulkSetActiveDto {
+  @ApiProperty({ enum: BULK_KINDS })
+  @IsIn(BULK_KINDS)
+  kind: BulkKind;
+
+  @ApiProperty({ type: [Number], description: 'At most 100 ids' })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @Type(() => Number)
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  ids: number[];
+
+  @ApiProperty({
+    description: 'true switches them on, false switches them off',
+  })
+  @IsBoolean()
+  isActive: boolean;
+}
+
+export class BulkSetActiveResultDto {
+  @ApiProperty() requested: number;
+  @ApiProperty() done: number;
   @ApiProperty({ type: [BulkCancelFailureDto] })
   failed: BulkCancelFailureDto[];
 }

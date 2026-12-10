@@ -180,6 +180,10 @@ The API sends helmet's headers and no `X-Powered-By`. `/api/docs` is off when `N
 
 `POST cancel-day` `{ doctorId, date, chamberId?, reason?, dryRun? }` cancels the doctor's PENDING, CONFIRMED and ON_HOLD bookings of that day, each through the normal cancel (history, payment refund). With `dryRun` it only lists them. Answers `matched`, `cancelled`, `items` and `failed`.
 
+`POST set-active` `{ kind: 'doctor' | 'patient', ids (1 to 100), isActive }` switches many on or off, each through the normal update (sign-in ends or returns). Answers `requested`, `done` and `failed`.
+
+Unanswered ringing calls are marked missed by a background sweep every 30 seconds, and the appointment table has indexes on `(chamberId, appointmentDate)` and `(appointmentDate, status)`.
+
 ## Settings `/api/admin/settings`
 
 `GET` (any admin) returns `clinicName` and `callRingSeconds`. `PATCH` (super admin) changes them: name 1 to 80 characters, ring time 15 to 120 seconds. Stored in `app_setting`; the environment value `CALL_RING_SECONDS` is only the default.

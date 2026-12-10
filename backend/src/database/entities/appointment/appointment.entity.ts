@@ -18,6 +18,8 @@ import type { PatientDetails } from '../../interfaces/prescription';
 @Index(['doctorId', 'appointmentDate', 'status'])
 @Index(['patientId', 'appointmentDate'])
 @Index(['chamberTurnId', 'appointmentDate'])
+@Index('IDX_appointment_chamber_date', ['chamberId', 'appointmentDate'])
+@Index('IDX_appointment_date_status', ['appointmentDate', 'status'])
 /**
  * Double-booking guard: one live appointment per slot of a list. Cancelled
  * rows are outside the index, so a cancelled slot can be booked again.

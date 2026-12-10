@@ -414,6 +414,72 @@ await check(
   },
 );
 
+console.log('\nSwitching many on or off');
+await check(
+  'doctors and patients are switched on and off in bulk, with failures reported',
+  async () => {
+    const doctors = (
+      await call('GET', '/admin/doctor?limit=2&isActive=true', superToken)
+    ).data.items;
+    assert.ok(doctors.length >= 1);
+    const ids = doctors.map((d) => d.id);
+    const off = await call('POST', '/admin/bulk/set-active', superToken, {
+      kind: 'doctor',
+      ids: [...ids, 99999999],
+      isActive: false,
+    });
+    expect(off, 201);
+    assert.equal(off.data.done, ids.length);
+    assert.equal(off.data.failed.length, 1);
+    assert.equal(off.data.failed[0].id, 99999999);
+    const listed = (await call('GET', `/admin/doctor/${ids[0]}`, superToken))
+      .data;
+    assert.equal(listed.isActive, false);
+    expect(
+      await call('POST', '/admin/bulk/set-active', superToken, {
+        kind: 'doctor',
+        ids,
+        isActive: true,
+      }),
+      201,
+    );
+    assert.equal(
+      (await call('GET', `/admin/doctor/${ids[0]}`, superToken)).data.isActive,
+      true,
+    );
+    const patient = (
+      await call('GET', '/admin/patient?limit=1&isActive=true', superToken)
+    ).data.items[0];
+    const p = await call('POST', '/admin/bulk/set-active', superToken, {
+      kind: 'patient',
+      ids: [patient.id],
+      isActive: false,
+    });
+    assert.equal(p.data.done, 1);
+    await call('POST', '/admin/bulk/set-active', superToken, {
+      kind: 'patient',
+      ids: [patient.id],
+      isActive: true,
+    });
+    expect(
+      await call('POST', '/admin/bulk/set-active', superToken, {
+        kind: 'doctor',
+        ids: [],
+        isActive: true,
+      }),
+      400,
+    );
+    expect(
+      await call('POST', '/admin/bulk/set-active', superToken, {
+        kind: 'nurse',
+        ids: [1],
+        isActive: true,
+      }),
+      400,
+    );
+  },
+);
+
 console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length) {
   console.log(failures.map((f) => `  - ${f}`).join('\n'));
