@@ -21,6 +21,8 @@ export const UPLOAD_FOLDERS = {
   patientPhoto: { path: 'patient/photo', access: 'public' },
   patientMedicalRecords: { path: 'patient/medical-records', access: 'private' },
   hospitalLogo: { path: 'hospital/logo', access: 'public' },
+  paymentProof: { path: 'payment/proof', access: 'private' },
+  paymentGatewayIcon: { path: 'payment-gateway/icon', access: 'public' },
 } as const;
 
 export type UploadFolder = keyof typeof UPLOAD_FOLDERS;
