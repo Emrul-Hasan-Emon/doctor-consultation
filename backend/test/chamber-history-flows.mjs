@@ -387,6 +387,151 @@ await check('summary counts staff and every status', async () => {
   assert.ok(detail.bookedByName);
 });
 
+section('Patient arrival for the queue');
+await check(
+  'arrival is noted for a waiting visit of today and can be undone',
+  async () => {
+    const doc = await newDoctor();
+    const room = await created('chamber', {
+      doctorId: doc.id,
+      chamberType: 'ONLINE',
+      days: everyDay(allDay),
+    });
+    const patient = await newPatient(doc);
+    const date = day(2);
+    const row = status(
+      await A('POST', 'appointment', {
+        patientId: patient.id,
+        doctorId: doc.id,
+        chamberId: room.id,
+        turnId: room.days[weekdayOf(date)].turns.filter((t) => t.isActive)[0]
+          .id,
+        date,
+      }),
+      201,
+    );
+    // Not today yet.
+    status(
+      await D('POST', `appointment/${row.id}/arrival`, doc.token, {
+        arrived: true,
+      }),
+      409,
+      /on the day/,
+    );
+    await sql(
+      'UPDATE appointment SET "appointmentDate" = $1, "slotNumber" = $2 WHERE id = $3',
+      [day(0), ++serial, row.id],
+    );
+    const marked = status(
+      await D('POST', `appointment/${row.id}/arrival`, doc.token, {
+        arrived: true,
+      }),
+      200,
+    );
+    assert.ok(marked.arrivedAt);
+    const again = status(
+      await D('POST', `appointment/${row.id}/arrival`, doc.token, {
+        arrived: true,
+      }),
+      200,
+    );
+    assert.equal(again.arrivedAt, marked.arrivedAt);
+    const listed = status(
+      await D('GET', `appointment?date=${day(0)}`, doc.token),
+      200,
+    );
+    assert.ok(listed.items.find((i) => i.id === row.id).arrivedAt);
+    const other = await newDoctor();
+    status(
+      await D('POST', `appointment/${row.id}/arrival`, other.token, {
+        arrived: false,
+      }),
+      404,
+    );
+    const undone = status(
+      await D('POST', `appointment/${row.id}/arrival`, doc.token, {
+        arrived: false,
+      }),
+      200,
+    );
+    assert.equal(undone.arrivedAt, null);
+    status(
+      await D('PATCH', `appointment/${row.id}/status`, doc.token, {
+        status: 'IN_PROGRESS',
+      }),
+      200,
+    );
+    status(
+      await D('POST', `appointment/${row.id}/arrival`, doc.token, {
+        arrived: true,
+      }),
+      409,
+      /waiting/,
+    );
+  },
+);
+
+section('Status history with notes');
+await check(
+  'each change keeps its note and who made it, for all three roles',
+  async () => {
+    const doc = await newDoctor();
+    const room = await created('chamber', {
+      doctorId: doc.id,
+      chamberType: 'ONLINE',
+      days: everyDay(allDay),
+    });
+    const patient = await newPatient(doc);
+    const date = day(2);
+    const row = status(
+      await A('POST', 'appointment', {
+        patientId: patient.id,
+        doctorId: doc.id,
+        chamberId: room.id,
+        turnId: room.days[weekdayOf(date)].turns.filter((t) => t.isActive)[0]
+          .id,
+        date,
+      }),
+      201,
+    );
+    await sql(
+      'UPDATE appointment SET "appointmentDate" = $1, "slotNumber" = $2 WHERE id = $3',
+      [day(0), ++serial, row.id],
+    );
+    status(
+      await D('PATCH', `appointment/${row.id}/status`, doc.token, {
+        status: 'IN_PROGRESS',
+        note: 'Came early',
+      }),
+      200,
+    );
+    status(
+      await A('PATCH', `appointment/${row.id}/status`, {
+        status: 'COMPLETED',
+        note: 'Closed by the office',
+      }),
+      200,
+    );
+    const token = await patientToken(patient);
+    const views = [
+      status(await A('GET', `appointment/${row.id}`), 200),
+      status(await D('GET', `appointment/${row.id}`, doc.token), 200),
+      status(await P('GET', `appointment/${row.id}`, token), 200),
+    ];
+    for (const v of views) {
+      const log = v.statusLog.filter((l) => l.fromStatus);
+      assert.deepEqual(
+        log.map((l) => [l.toStatus, l.reason, l.actorType]),
+        [
+          ['IN_PROGRESS', 'Came early', 'DOCTOR'],
+          ['COMPLETED', 'Closed by the office', 'ADMIN'],
+        ],
+      );
+      assert.ok(log.every((l) => l.actorName));
+    }
+  },
+);
+
 await database.end();
 console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length) {
