@@ -25,6 +25,7 @@ import {
   formatTime,
 } from "@/shared/lib/format";
 import { api, errorMessage } from "@/apps/patient/lib/api";
+import { PaymentCard } from "@/shared/payments/payment-card";
 import type { PatientAppointmentDetail } from "@/apps/patient/lib/types";
 
 function CancelModal({ id, onClose }: { id: number; onClose: () => void }) {
@@ -141,6 +142,15 @@ export function AppointmentDetailView({ id }: { id: number }) {
           />
         </CardBody>
       </Card>
+      {data.payment && (
+        <PaymentCard
+          payment={data.payment}
+          appointmentId={id}
+          portal="patient"
+          api={api}
+          onChanged={() => refetch()}
+        />
+      )}
       <Card>
         <CardHeader title="History" />
         <CardBody>
@@ -154,6 +164,7 @@ export function AppointmentDetailView({ id }: { id: number }) {
                 </span>
                 <span className="text-zinc-500">
                   {formatDateTime(l.createdAt)}
+                  {l.actorName && ` · ${l.actorName}`}
                 </span>
                 {l.reason && <span className="text-zinc-600">{l.reason}</span>}
               </li>

@@ -1,5 +1,6 @@
 /** Responses of the backend's /api/patient routes. */
 import type { AppointmentStatus, ChamberType, Ref } from "@/shared/lib/types";
+import type { PaymentView, PaymentStatus } from "@/shared/payments/types";
 import type { ListCounts } from "@/shared/appointments/visit";
 import type { VisitKind } from "@/shared/chamber/fee-rules";
 
@@ -66,6 +67,7 @@ export interface AvailabilityDay {
 }
 
 export interface PatientAppointment {
+  paymentStatus: PaymentStatus;
   id: number;
   appointmentDate: string;
   slotNumber: number;
@@ -87,9 +89,12 @@ export interface PatientAppointmentDetail extends PatientAppointment {
   };
   durationMinutes: number;
   cancelReason: string | null;
+  payment: PaymentView | null;
   statusLog: {
     fromStatus: AppointmentStatus | null;
     toStatus: AppointmentStatus;
+    actorType: "ADMIN" | "DOCTOR" | "DOCTOR_STAFF" | "PATIENT";
+    actorName: string | null;
     reason: string | null;
     createdAt: string;
   }[];
