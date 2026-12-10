@@ -17,12 +17,19 @@ import {
   AppointmentListItemDto,
   AppointmentTodayDto,
 } from '../dtos/appointment-response.dto';
+import {
+  PaymentViewer,
+  PaymentViewService,
+} from '../../payment/services/payment-view.service';
 import { normTime } from './appointment-availability.service';
 
 /** Appointment reads shared by the role services. */
 @Injectable()
 export class AppointmentCommonService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly paymentViews: PaymentViewService,
+  ) {}
 
   /** Appointments of one date by status, for one doctor or for everyone. */
   /** Appointments by status on one date, or on every date when none is given. */
@@ -143,7 +150,11 @@ export class AppointmentCommonService {
   }
 
   /** One appointment; with `doctorId`, only if it is that doctor's. */
-  async get(id: number, doctorId?: number): Promise<AppointmentDetailDto> {
+  async get(
+    id: number,
+    doctorId?: number,
+    viewer: PaymentViewer = 'DOCTOR',
+  ): Promise<AppointmentDetailDto> {
     const qb = this.baseQuery().andWhere('a.id = :id', { id });
     if (doctorId) qb.andWhere('a.doctorId = :doctorId', { doctorId });
     const a = await qb.getOne();
@@ -159,6 +170,7 @@ export class AppointmentCommonService {
       }),
     ]);
     const item = toListItem(a);
+    const payment = await this.paymentViews.forAppointment(a, viewer);
     return {
       ...item,
       chamber: {
@@ -177,11 +189,13 @@ export class AppointmentCommonService {
       cancelReason: a.cancelReason,
       cancelledByType: a.cancelledByType,
       completedAt: a.completedAt,
+      payment,
       statusLog: logs.map((l) => ({
         fromStatus: l.fromStatus,
         toStatus: l.toStatus,
         actorType: l.actorType,
         actorId: l.actorId,
+        actorName: l.creatorName,
         reason: l.reason,
         createdAt: l.createdAt,
       })),
@@ -265,6 +279,8 @@ export function toListItem(a: Appointment): AppointmentListItemDto {
     },
     bookedByType: a.bookedByType,
     bookedByName: a.creatorName,
+    paymentStatus: a.paymentStatus,
+    arrivedAt: a.arrivedAt,
     createdAt: a.createdAt,
   };
 }

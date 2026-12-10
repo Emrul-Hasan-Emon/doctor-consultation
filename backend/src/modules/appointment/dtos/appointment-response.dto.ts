@@ -1,10 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { PageMeta } from '../../shared/dto/paginated';
+import { PaymentViewDto } from '../../payment/dtos/payment.dto';
 import {
   ActorType,
   AppointmentCategory,
   AppointmentStatus,
   ChamberType,
+  PaymentStatus,
   VisitKind,
   WindowUnit,
 } from '../../../database/enums';
@@ -103,6 +105,14 @@ export class AppointmentListItemDto {
     description: 'Name of whoever booked it, as recorded at the time',
   })
   bookedByName: string | null;
+  @ApiProperty({ enum: PaymentStatus })
+  paymentStatus: PaymentStatus;
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description: 'When the patient was noted as arrived, for the day queue',
+  })
+  arrivedAt: Date | null;
   @ApiProperty() createdAt: Date;
 }
 
@@ -133,6 +143,12 @@ export class AppointmentStatusLogDto {
   @ApiProperty({ enum: AppointmentStatus }) toStatus: AppointmentStatus;
   @ApiProperty({ enum: ActorType }) actorType: ActorType;
   @ApiProperty() actorId: number;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Who made the change',
+  })
+  actorName: string | null;
   @ApiProperty({ nullable: true, type: String }) reason: string | null;
   @ApiProperty() createdAt: Date;
 }
@@ -157,6 +173,12 @@ export class AppointmentDetailDto extends AppointmentListItemDto {
   @ApiProperty({ nullable: true, type: Date }) completedAt: Date | null;
   @ApiProperty({ type: [AppointmentStatusLogDto] })
   statusLog: AppointmentStatusLogDto[];
+  @ApiProperty({
+    type: PaymentViewDto,
+    nullable: true,
+    description: 'The payment of this appointment, with its history',
+  })
+  payment: PaymentViewDto | null;
 }
 
 export class AppointmentTodayDto {

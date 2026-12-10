@@ -47,6 +47,7 @@ import {
   usesReportList,
 } from './appointment-availability.service';
 import { AppointmentFeeService, Priced } from './appointment-fee.service';
+import { PaymentCoreService } from '../../payment/services/payment-core.service';
 import { FeeQuote, stillCovers } from '../../chamber/utils/fee-plan';
 
 export interface BookingActor {
@@ -79,6 +80,10 @@ export interface BookingOptions {
   /** Doctor and patient actors pass the doctor they are allowed to touch. */
   restrictToDoctorId?: number;
   now?: Date;
+  /** The cancel is the end of an unpaid advance booking's time. */
+  paymentExpired?: boolean;
+  /** A note kept with a status change in the history. */
+  note?: string | null;
   /** Joins the caller's transaction for a status change. */
   manager?: EntityManager;
 }
@@ -123,6 +128,7 @@ export class AppointmentBookingService {
     private readonly db: DatabaseService,
     private readonly audit: AuditService,
     private readonly fees: AppointmentFeeService,
+    private readonly payments: PaymentCoreService,
   ) {}
 
   /** Books one slot in a single transaction. Returns the new appointment id. */
@@ -248,6 +254,7 @@ export class AppointmentBookingService {
     appointment.slotEndTime = slot.endTime;
     appointment.durationMinutes = turn.slotDurationMinutes;
     await repo.save(appointment);
+    await this.payments.syncFee(m, appointment);
 
     const note = `Moved from ${from.date} ${from.slotStartTime.slice(0, 5)}`;
     const reason = input.reason?.trim();
@@ -356,20 +363,27 @@ export class AppointmentBookingService {
     reason: string | null,
     opts: BookingOptions = {},
   ): Promise<void> {
-    return this.transition(actor, appointmentId, opts, (a) => {
-      const refused = moveError(
-        a.status,
-        AppointmentStatus.CANCELLED,
-        actor.type,
-      );
-      if (refused) throw new ConflictException(refused);
-      a.status = AppointmentStatus.CANCELLED;
-      a.cancelledAt = new Date();
-      a.cancelledByType = actor.type;
-      a.cancelledById = actor.id;
-      a.cancelReason = reason;
-      return reason;
-    });
+    return this.transition(
+      actor,
+      appointmentId,
+      opts,
+      (a) => {
+        const refused = moveError(
+          a.status,
+          AppointmentStatus.CANCELLED,
+          actor.type,
+        );
+        if (refused) throw new ConflictException(refused);
+        a.status = AppointmentStatus.CANCELLED;
+        a.cancelledAt = new Date();
+        a.cancelledByType = actor.type;
+        a.cancelledById = actor.id;
+        a.cancelReason = reason;
+        return reason;
+      },
+      (m, a) =>
+        this.payments.onCancelled(m, a, actor, opts.paymentExpired === true),
+    );
   }
 
   /**
@@ -405,7 +419,52 @@ export class AppointmentBookingService {
       }
       a.status = status;
       if (status === AppointmentStatus.COMPLETED) a.completedAt = new Date();
-      return null;
+      return opts.note?.trim() || null;
+    });
+  }
+
+  /**
+   * Marks a patient as arrived (or takes it back). Only for a waiting
+   * appointment of today; it is a note for the queue, not a status change.
+   */
+  async markArrival(
+    actor: BookingActor,
+    appointmentId: number,
+    arrived: boolean,
+    opts: BookingOptions = {},
+  ): Promise<void> {
+    await this.db.transaction(async (m) => {
+      const repo = m.getRepository(Appointment);
+      const appointment = await repo
+        .createQueryBuilder('a')
+        .setLock('pessimistic_write')
+        .where('a.id = :id', { id: appointmentId })
+        .getOne();
+      if (
+        !appointment ||
+        (opts.restrictToDoctorId !== undefined &&
+          appointment.doctorId !== opts.restrictToDoctorId)
+      ) {
+        throw new NotFoundException('Appointment not found');
+      }
+      if (
+        appointment.status !== AppointmentStatus.PENDING &&
+        appointment.status !== AppointmentStatus.CONFIRMED
+      ) {
+        throw new ConflictException(
+          'Arrival can only be noted for an appointment that is waiting',
+        );
+      }
+      if (appointment.appointmentDate !== todayDhaka(opts.now ?? new Date())) {
+        throw new ConflictException('Arrival can only be noted on the day');
+      }
+      const next = arrived ? (appointment.arrivedAt ?? new Date()) : null;
+      if (next?.getTime() === appointment.arrivedAt?.getTime()) return;
+      appointment.arrivedAt = next;
+      await repo.save(appointment);
+      await this.writeAudit(m, actor, appointment, 'appointment.arrival', {
+        arrived,
+      });
     });
   }
 
@@ -414,6 +473,7 @@ export class AppointmentBookingService {
     appointmentId: number,
     opts: BookingOptions,
     apply: (a: Appointment) => string | null,
+    after?: (m: EntityManager, a: Appointment) => Promise<void>,
   ): Promise<void> {
     const run = async (m: EntityManager) => {
       const repo = m.getRepository(Appointment);
@@ -432,6 +492,7 @@ export class AppointmentBookingService {
       const fromStatus = appointment.status;
       const reason = apply(appointment);
       await repo.save(appointment);
+      await after?.(m, appointment);
       await this.writeLog(
         m,
         actor,
@@ -658,6 +719,7 @@ export class AppointmentBookingService {
         bookedById: actor.id,
       }),
     );
+    await this.payments.createFor(m, appointment, chamber, actor, now);
     await this.writeLog(m, actor, appointment.id, null, status, null);
     await this.writeAudit(m, actor, appointment, 'appointment.create', {
       patientId,

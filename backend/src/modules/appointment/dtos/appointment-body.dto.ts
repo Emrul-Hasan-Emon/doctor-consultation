@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
   IsIn,
   IsInt,
@@ -98,4 +99,21 @@ export class UpdateAppointmentStatusDto {
   })
   @IsIn(CHANGEABLE)
   status: (typeof CHANGEABLE)[number];
+
+  @ApiPropertyOptional({
+    maxLength: 255,
+    description: 'A note kept with this change in the status history',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  note?: string;
+}
+
+export class AppointmentArrivalDto {
+  @ApiProperty({
+    description: 'true: the patient has arrived; false: take it back',
+  })
+  @IsBoolean()
+  arrived: boolean;
 }
