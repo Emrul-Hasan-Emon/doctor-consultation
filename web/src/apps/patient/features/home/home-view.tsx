@@ -27,6 +27,7 @@ import {
 } from "@/apps/patient/lib/queries";
 import type { PatientAppointment } from "@/apps/patient/lib/types";
 import { T, useT } from "@/shared/i18n/translate";
+import { JoinCard } from "@/apps/patient/features/doctors/join-card";
 
 export function HomeView() {
   const t = useT();
@@ -56,6 +57,7 @@ export function HomeView() {
           </Link>
         }
       />
+      <JoinCard />
       <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr]">
         <Card>
           <CardHeader
