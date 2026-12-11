@@ -6,6 +6,7 @@ import { Button } from "@/shared/ui/button";
 import { Field } from "@/shared/ui/field";
 import { Input } from "@/shared/ui/input";
 import { api, errorMessage } from "@/apps/patient/lib/api";
+import { T, useT } from "@/shared/i18n/translate";
 
 interface Sent {
   sent: boolean;
@@ -18,6 +19,7 @@ const HOME = "/patient";
 
 /** Two steps: ask for a code, then enter it. */
 export function CodeForm() {
+  const t = useT();
   const router = useRouter();
   const next = useSearchParams().get("next");
   const [mobile, setMobile] = useState("");
@@ -95,8 +97,13 @@ export function CodeForm() {
   return (
     <form onSubmit={verify} className="mt-6 flex flex-col gap-4">
       <p className="text-sm text-zinc-600">
-        If {mobile} is registered, a code was sent to it. It is valid for{" "}
-        {Math.round(sent.expiresInSeconds / 60)} minutes.
+        {t(
+          "If {mobile} is registered, a code was sent to it. It is valid for {minutes} minutes.",
+          {
+            mobile,
+            minutes: Math.round(sent.expiresInSeconds / 60),
+          },
+        )}
       </p>
       <Field label="6 digit code" required>
         <Input
@@ -131,7 +138,7 @@ export function CodeForm() {
             setError(null);
           }}
         >
-          Change number
+          <T>Change number</T>
         </button>
         <button
           type="button"
@@ -139,7 +146,7 @@ export function CodeForm() {
           className="font-semibold text-teal-700 hover:underline disabled:text-zinc-400"
           onClick={() => ask()}
         >
-          Send again
+          <T>Send again</T>
         </button>
       </div>
     </form>

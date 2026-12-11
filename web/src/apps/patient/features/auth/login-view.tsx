@@ -1,5 +1,6 @@
 import { CalendarCheck, Stethoscope, Wallet } from "lucide-react";
 import { SignInScreen } from "@/shared/auth/sign-in-screen";
+import { LanguageSwitch } from "@/shared/i18n/language-switch";
 import { CodeForm } from "./code-form";
 
 const FEATURES = [
@@ -31,7 +32,12 @@ export function LoginView() {
       help="Not registered yet? Ask your doctor's clinic to add your mobile number."
       endpoint="/patient/api/auth/login"
       home="/patient"
-      form={<CodeForm />}
+      form={
+        <>
+          <LanguageSwitch className="mt-4" />
+          <CodeForm />
+        </>
+      }
     />
   );
 }
