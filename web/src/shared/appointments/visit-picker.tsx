@@ -12,6 +12,7 @@ import {
   VISIT_LABEL,
   type AppointmentQuote,
 } from "./visit";
+import { T, useT } from "@/shared/i18n/translate";
 
 export interface QuoteArgs {
   /** The portal's own API client. */
@@ -55,6 +56,7 @@ interface Props extends Omit<QuoteArgs, "date"> {
 
 /** Asks which type of visit this is, showing what each would cost. */
 export function VisitPicker({ date, value, onChange, ...args }: Props) {
+  const t = useT();
   const today = todayDhaka();
   const now = useVisitQuote({ ...args, date: today });
   const then = useVisitQuote({ ...args, date: date ?? today });
@@ -88,12 +90,18 @@ export function VisitPicker({ date, value, onChange, ...args }: Props) {
               )}
             >
               <span className="flex justify-between gap-3 font-semibold">
-                <span>{VISIT_LABEL[kind]}</span>
-                {quote && <span>{feeText(quote)}</span>}
+                <span>
+                  <T>{VISIT_LABEL[kind]}</T>
+                </span>
+                {quote && (
+                  <span>
+                    <T>{feeText(quote)}</T>
+                  </span>
+                )}
               </span>
               {quote && (
                 <span className="mt-1 block text-xs text-zinc-500">
-                  {feeReason(quote, kind)}
+                  <T>{feeReason(quote, kind)}</T>
                 </span>
               )}
             </button>
@@ -107,10 +115,10 @@ export function VisitPicker({ date, value, onChange, ...args }: Props) {
       ) : (
         <p className="text-xs text-zinc-500">
           {args.portal !== "patient" && !args.patientId
-            ? "Select a patient to see the fees."
+            ? t("Select a patient to see the fees.")
             : then.data
-              ? `${last ? `Last completed consultation here: ${formatDate(last.date)}.` : "No completed consultation here yet."} Fees for ${date ? formatDate(date) : "today"}.`
-              : "Loading fees..."}
+              ? `${last ? t("Last completed consultation here: {date}.", { date: formatDate(last.date) }) : t("No completed consultation here yet.")} ${t("Fees for {date}.", { date: date ? formatDate(date) : t("today") })}`
+              : t("Loading fees...")}
         </p>
       )}
     </div>
