@@ -1,17 +1,17 @@
 "use client";
 
-import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Avatar } from "@/shared/ui/avatar";
-import { Card, CardBody, CardHeader } from "@/shared/ui/card";
+import { Card, CardBody } from "@/shared/ui/card";
 import { DescriptionList } from "@/shared/ui/description-list";
-import { EmptyState, ErrorState } from "@/shared/ui/empty-state";
+import { ErrorState } from "@/shared/ui/empty-state";
 import { PageHeader } from "@/shared/ui/page-header";
 import { Spinner } from "@/shared/ui/spinner";
-import { bilingual, formatDate } from "@/shared/lib/format";
+import { bilingual } from "@/shared/lib/format";
 import { api, errorMessage } from "@/apps/patient/lib/api";
-import type { PatientDoctor, PrescriptionItem } from "@/apps/patient/lib/types";
-import { T, useT } from "@/shared/i18n/translate";
+import type { PatientDoctor } from "@/apps/patient/lib/types";
+import { useT } from "@/shared/i18n/translate";
+import { DoctorHistory } from "@/apps/patient/features/doctors/doctor-history";
 
 /** One of the patient's doctors: who they are, and what they wrote for you. */
 export function DoctorDetailView({ id }: { id: number }) {
@@ -19,13 +19,6 @@ export function DoctorDetailView({ id }: { id: number }) {
   const doctor = useQuery({
     queryKey: ["doctor", id],
     queryFn: () => api<PatientDoctor>(`patient/doctor/${id}`),
-  });
-  const rx = useQuery({
-    queryKey: ["prescriptions", "doctor", id],
-    queryFn: () =>
-      api<{ items: PrescriptionItem[] }>("patient/prescription", {
-        query: { doctorId: id, limit: 20 },
-      }),
   });
 
   if (doctor.isLoading) return <Spinner />;
@@ -81,31 +74,7 @@ export function DoctorDetailView({ id }: { id: number }) {
           </div>
         </CardBody>
       </Card>
-      <Card>
-        <CardHeader title="Prescriptions from this doctor" />
-        {!rx.data?.items.length ? (
-          <EmptyState title="No prescriptions yet" />
-        ) : (
-          <ul className="divide-y divide-zinc-100">
-            {rx.data.items.map((p) => (
-              <li key={p.id}>
-                <Link
-                  href={`/patient/prescriptions/${p.id}`}
-                  className="flex items-center justify-between px-5 py-3 text-sm hover:bg-zinc-50"
-                >
-                  <span className="font-semibold text-teal-700">
-                    <T>Prescription</T>
-                    {p.sequence > 1 ? ` ${p.sequence}` : ""}
-                  </span>
-                  <span className="text-xs text-zinc-500">
-                    {formatDate(p.appointmentDate)}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+      <DoctorHistory doctorId={id} />
     </>
   );
 }
