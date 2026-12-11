@@ -126,8 +126,12 @@ class _PaymentsPageState extends State<PaymentsPage> {
     );
   }
 
-  Widget _chips(List<String?> values, String? current, String Function(String?) text,
-      void Function(String?) onPick) {
+  Widget _chips(
+    List<String?> values,
+    String? current,
+    String Function(String?) text,
+    void Function(String?) onPick,
+  ) {
     return SizedBox(
       height: 44,
       child: ListView(
