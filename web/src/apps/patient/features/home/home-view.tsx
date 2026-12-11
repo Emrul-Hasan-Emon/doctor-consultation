@@ -10,7 +10,6 @@ import { EmptyState } from "@/shared/ui/empty-state";
 import { PageHeader } from "@/shared/ui/page-header";
 import { Spinner } from "@/shared/ui/spinner";
 import { StatusBadge } from "@/shared/ui/status-badge";
-import { serialText } from "@/shared/appointments/visit";
 import {
   bilingual,
   formatDate,
@@ -19,6 +18,7 @@ import {
 } from "@/shared/lib/format";
 import type { Paginated } from "@/shared/lib/types";
 import { Place } from "@/apps/patient/components/place";
+import { Serial } from "@/apps/patient/components/serial";
 import { api } from "@/apps/patient/lib/api";
 import {
   useCurrentDoctor,
@@ -26,8 +26,10 @@ import {
   useSession,
 } from "@/apps/patient/lib/queries";
 import type { PatientAppointment } from "@/apps/patient/lib/types";
+import { T, useT } from "@/shared/i18n/translate";
 
 export function HomeView() {
+  const t = useT();
   const { data: profile } = useProfile();
   const { data: session } = useSession();
   const { data: doctor } = useCurrentDoctor(!!session?.doctorId);
@@ -43,7 +45,7 @@ export function HomeView() {
   return (
     <>
       <PageHeader
-        title={profile ? `Hello, ${profile.name}` : "Hello"}
+        title={profile ? `${t("Hello")}, ${profile.name}` : t("Hello")}
         description="Your doctor and your next visits."
         actions={
           <Link href="/patient/appointments/new">
@@ -63,7 +65,7 @@ export function HomeView() {
                 href="/patient/doctors"
                 className="text-[13px] font-semibold text-teal-700 hover:underline"
               >
-                Change
+                <T>Change</T>
               </Link>
             }
           />
@@ -100,7 +102,7 @@ export function HomeView() {
                 href="/patient/appointments"
                 className="text-[13px] font-semibold text-teal-700 hover:underline"
               >
-                All
+                <T>All</T>
               </Link>
             }
           />
@@ -124,7 +126,7 @@ export function HomeView() {
                       {formatTime(a.slotStartTime)}
                     </span>
                     <span className="block text-xs text-zinc-500">
-                      <Place chamber={a.chamber} /> · {serialText(a)}
+                      <Place chamber={a.chamber} /> · <Serial a={a} />
                     </span>
                   </span>
                   <StatusBadge status={a.status} />

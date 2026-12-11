@@ -11,7 +11,6 @@ import { PageHeader } from "@/shared/ui/page-header";
 import { Pagination } from "@/shared/ui/pagination";
 import { StatusBadge } from "@/shared/ui/status-badge";
 import { Tabs } from "@/shared/ui/tabs";
-import { serialText } from "@/shared/appointments/visit";
 import { VISIT_LABEL } from "@/shared/appointments/visit";
 import {
   bilingual,
@@ -22,9 +21,11 @@ import {
 } from "@/shared/lib/format";
 import type { Paginated } from "@/shared/lib/types";
 import { Place } from "@/apps/patient/components/place";
+import { Serial } from "@/apps/patient/components/serial";
 import { api, errorMessage } from "@/apps/patient/lib/api";
 import type { PatientAppointment } from "@/apps/patient/lib/types";
 import { useRouter } from "next/navigation";
+import { T } from "@/shared/i18n/translate";
 
 const TABS = [
   { key: "upcoming", label: "Upcoming" },
@@ -49,14 +50,14 @@ const columns: Column<PatientAppointment>[] = [
           {formatDate(a.appointmentDate)}
         </span>
         <span className="block text-xs text-zinc-500">
-          {formatTime(a.slotStartTime)}, {serialText(a)}
+          {formatTime(a.slotStartTime)}, <Serial a={a} />
         </span>
       </Link>
     ),
   },
   { header: "Doctor", cell: (a) => bilingual(a.doctor.name, a.doctor.nameBN) },
   { header: "Where", cell: (a) => <Place chamber={a.chamber} /> },
-  { header: "Visit", cell: (a) => VISIT_LABEL[a.visitKind] },
+  { header: "Visit", cell: (a) => <T>{VISIT_LABEL[a.visitKind]}</T> },
   { header: "Fee", cell: (a) => formatMoney(a.fee) },
   { header: "Status", cell: (a) => <StatusBadge status={a.status} /> },
 ];
