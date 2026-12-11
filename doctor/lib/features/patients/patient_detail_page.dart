@@ -3,11 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../core/api/api_client.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/widgets/async_body.dart';
 import '../appointments/appointment_detail_page.dart';
 import '../appointments/appointment_parts.dart';
 import '../appointments/booking_page.dart';
+import '../documents/documents_panel.dart';
 
 class PatientDetailPage extends StatelessWidget {
   const PatientDetailPage({super.key, required this.patient});
@@ -96,10 +96,7 @@ class PatientDetailPage extends StatelessWidget {
               },
             ),
           ),
-          const SizedBox(height: 4),
-          const Center(
-            child: Text('', style: TextStyle(color: AppColors.textMuted)),
-          ),
+          DocumentsPanel(patientId: patient['id'] as int),
         ],
       ),
     );

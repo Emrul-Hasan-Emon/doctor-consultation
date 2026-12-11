@@ -8,7 +8,9 @@ import '../../core/widgets/async_body.dart';
 import '../../core/widgets/confirm.dart';
 import '../../core/widgets/status_chip.dart';
 import '../calls/call_card.dart';
+import '../documents/documents_panel.dart';
 import '../payments/payment_card.dart';
+import '../prescription/prescriptions_panel.dart';
 import 'appointment_parts.dart';
 import '../prescription/prescription_page.dart';
 import 'reschedule_page.dart';
@@ -192,6 +194,15 @@ class _AppointmentDetailPageState extends State<AppointmentDetailPage> {
                   InfoRow('patient.mobile'.tr, '${patient['mobile'] ?? ''}'),
                 ],
               ),
+              if (status == 'IN_PROGRESS' ||
+                  status == 'ON_HOLD' ||
+                  status == 'COMPLETED')
+                PrescriptionsPanel(
+                  key: ValueKey('rx$_version'),
+                  appointmentId: widget.id,
+                  written: true,
+                ),
+              DocumentsPanel(appointmentId: widget.id, canAdd: true),
               SectionCard(
                 title: 'appt.history'.tr,
                 children: [

@@ -18,9 +18,17 @@ const itemKinds = <(String kind, String key)>[
 /// Writes the prescription of one visit: findings, medicines, follow-up.
 /// A draft is saved as a whole; a completed one can only be read.
 class PrescriptionPage extends StatefulWidget {
-  const PrescriptionPage({super.key, required this.appointmentId});
+  const PrescriptionPage({
+    super.key,
+    required this.appointmentId,
+    this.sequence,
+  });
 
   final int appointmentId;
+
+  /// Reads this finished prescription of the visit; none opens or continues
+  /// the latest.
+  final int? sequence;
 
   @override
   State<PrescriptionPage> createState() => _PrescriptionPageState();
@@ -33,13 +41,24 @@ class _PrescriptionPageState extends State<PrescriptionPage> {
   Widget build(BuildContext context) {
     final api = Get.find<ApiClient>();
     return Scaffold(
-      appBar: AppBar(title: Text('rx.title'.tr)),
+      appBar: AppBar(
+        title: Text(
+          (widget.sequence ?? 1) > 1
+              ? '${'rx.title'.tr} ${widget.sequence}'
+              : 'rx.title'.tr,
+        ),
+      ),
       body: AsyncBody<Json>(
         key: ValueKey(_version),
         // Opening is safe to repeat: it returns the draft that exists.
-        load: () async => await api.post(
-          'doctor/diagnosis/appointment/${widget.appointmentId}',
-        ) as Json,
+        load: () async => widget.sequence != null
+            ? await api.get(
+                'doctor/diagnosis/appointment/${widget.appointmentId}',
+                query: {'sequence': widget.sequence},
+              ) as Json
+            : await api.post(
+                'doctor/diagnosis/appointment/${widget.appointmentId}',
+              ) as Json,
         builder: (context, p, reload) => _Editor(
           prescription: p,
           onCompleted: () => setState(() => _version++),
