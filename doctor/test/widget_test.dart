@@ -415,6 +415,9 @@ void main() {
     await start(tester);
     expect(find.text('ABC123'), findsOneWidget);
     expect(find.text('Your unique code'), findsOneWidget);
+    expect(find.text('Book appointment'), findsOneWidget);
+    expect(find.text('Add patient'), findsOneWidget);
+    expect(find.text('Staff'), findsOneWidget);
     expect(
       seen.any((s) => s.startsWith('GET doctor/appointment') && s != ''),
       isTrue,
@@ -425,6 +428,7 @@ void main() {
     expect(find.text('41'), findsOneWidget);
 
     await tester.ensureVisible(find.text('No show'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('No show'));
     await tester.pumpAndSettle();
     expect(find.text('No show'), findsWidgets);

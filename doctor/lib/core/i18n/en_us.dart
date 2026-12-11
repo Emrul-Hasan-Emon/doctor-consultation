@@ -233,6 +233,7 @@ const enUs = <String, String>{
   'dash.patients': 'Patients',
   'dash.chambers': 'Chambers',
   'dash.next7': 'Next 7 days',
+  'dash.staff': 'Staff',
   'dash.today': 'Today',
   'dash.noneToday': 'No appointments today',
   'dash.upcoming': 'Upcoming',

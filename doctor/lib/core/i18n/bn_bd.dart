@@ -232,6 +232,7 @@ const bnBd = <String, String>{
   'dash.patients': 'রোগী',
   'dash.chambers': 'চেম্বার',
   'dash.next7': 'আগামী ৭ দিন',
+  'dash.staff': 'সহকারী',
   'dash.today': 'আজ',
   'dash.noneToday': 'আজ কোনো অ্যাপয়েন্টমেন্ট নেই',
   'dash.upcoming': 'আসন্ন',

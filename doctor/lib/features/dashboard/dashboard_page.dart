@@ -9,6 +9,8 @@ import '../../core/widgets/async_body.dart';
 import '../appointments/appointment_detail_page.dart';
 import '../appointments/appointment_parts.dart';
 import '../appointments/appointments_page.dart';
+import '../appointments/booking_page.dart';
+import '../patients/add_patient_page.dart';
 
 /// The statuses of the "Consultations by status" list, in the web's order:
 /// the status, the key in the summary's all-time counts, an icon.
@@ -107,6 +109,31 @@ class DashboardPage extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(8, 8, 8, 24),
           children: [
             _CodeCard(code: data['accessKey'] as String?),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      await Get.to<bool>(() => const BookingPage());
+                      await reload();
+                    },
+                    icon: const Icon(Icons.event_available_outlined),
+                    label: Text('booking.title'.tr),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      await Get.to<void>(() => const AddPatientPage());
+                      await reload();
+                    },
+                    icon: const Icon(Icons.person_add_alt),
+                    label: Text('patient.add'.tr),
+                  ),
+                ],
+              ),
+            ),
             Row(
               children: [
                 stat('dash.toSee'.tr, waiting),
@@ -118,9 +145,10 @@ class DashboardPage extends StatelessWidget {
               children: [
                 stat('dash.patients'.tr, data['patients']),
                 stat('dash.chambers'.tr, data['chambers']),
-                stat('dash.next7'.tr, data['next7Days']),
+                stat('dash.staff'.tr, data['staff']),
               ],
             ),
+            Row(children: [stat('dash.next7'.tr, data['next7Days'])]),
             _heading(context, 'dash.today'.tr),
             if (todays.isEmpty) _none('dash.noneToday'.tr),
             for (final a in todays) _tile(a, reload, showDate: false),
