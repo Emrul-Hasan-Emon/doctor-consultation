@@ -9,6 +9,7 @@ import 'package:doctor_app/core/i18n/en_us.dart';
 import 'package:doctor_app/core/i18n/language_controller.dart';
 import 'package:doctor_app/core/session/session_controller.dart';
 import 'package:doctor_app/features/appointments/appointment_detail_page.dart';
+import 'package:doctor_app/features/prescription/prescription_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -251,11 +252,14 @@ Future<RawResponse> server(
           'completedAt': '2026-12-10T05:00:00.000Z',
         },
       ]);
+    case 'doctor/diagnosis/10/pdf':
+      return ok({'url': 'https://files.example/rx-10.pdf'});
     case 'doctor/diagnosis/appointment/1':
+      final finished = uri.queryParameters['sequence'] == '1';
       return ok({
-        'id': 11,
-        'sequence': 2,
-        'status': 'DRAFT',
+        'id': finished ? 10 : 11,
+        'sequence': finished ? 1 : 2,
+        'status': finished ? 'COMPLETED' : 'DRAFT',
         'items': [],
         'medicines': [],
         'appointment': {
@@ -640,6 +644,20 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(seen, contains('POST doctor/diagnosis/appointment/1/another'));
+  });
+
+  testWidgets('a finished prescription can be opened as a PDF', (tester) async {
+    await start(tester);
+    unawaited(
+      Get.to<void>(() => const PrescriptionPage(appointmentId: 1, sequence: 1)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open PDF'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(seen, contains('POST doctor/diagnosis/10/pdf'));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('signing out returns to the sign in screen', (tester) async {

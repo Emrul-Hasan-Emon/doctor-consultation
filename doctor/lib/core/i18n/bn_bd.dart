@@ -430,6 +430,8 @@ const bnBd = <String, String>{
   'rx.leaveAsk': 'সংরক্ষণ না করে বের হবেন?',
   'rx.discard': 'বের হন',
   'rx.completedState': 'সম্পন্ন',
+  'rx.pdf': 'পিডিএফ খুলুন',
+  'rx.pdfCannotOpen': 'এই ফোনে পিডিএফ খোলা যায়নি',
   'rx.draft': 'খসড়া',
   'rx.followUp': 'ফলো-আপ',
   'rx.followUpDays': 'কত দিন পর আসবেন',

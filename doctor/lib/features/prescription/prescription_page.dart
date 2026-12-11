@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/session/session_controller.dart';
@@ -119,6 +120,27 @@ class _EditorState extends State<_Editor> {
       'followUpComment': comment.isEmpty ? null : comment,
       'patientDetails': ?details,
     };
+  }
+
+  /// Asks the server for the PDF and opens it, where it can be shared or
+  /// printed.
+  Future<void> _openPdf() async {
+    setState(() => _busy = true);
+    try {
+      final res = await _api.post('doctor/diagnosis/$_id/pdf') as Json;
+      final url = '${res['url']}';
+      final full = url.startsWith('http') ? url : '${_api.baseUrl}$url';
+      if (!await launchUrl(
+        Uri.parse(full),
+        mode: LaunchMode.externalApplication,
+      )) {
+        showError('rx.pdfCannotOpen'.tr);
+      }
+    } catch (e) {
+      showError(e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<bool> _save() async {
@@ -243,6 +265,17 @@ class _EditorState extends State<_Editor> {
             _done ? 'rx.completedState'.tr : 'rx.draft'.tr,
             style: const TextStyle(color: AppColors.textMuted),
           ),
+          if (_done) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: _busy ? null : _openPdf,
+                icon: const Icon(Icons.picture_as_pdf_outlined),
+                label: Text('rx.pdf'.tr),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           for (final (kind, key) in itemKinds) ...[
             Row(

@@ -432,6 +432,8 @@ const enUs = <String, String>{
   'rx.leaveAsk': 'Leave without saving?',
   'rx.discard': 'Leave',
   'rx.completedState': 'Completed',
+  'rx.pdf': 'Open PDF',
+  'rx.pdfCannotOpen': 'The PDF could not be opened on this phone',
   'rx.draft': 'Draft',
   'rx.followUp': 'Follow-up',
   'rx.followUpDays': 'Come back after (days)',
