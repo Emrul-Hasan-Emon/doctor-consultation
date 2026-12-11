@@ -161,10 +161,7 @@ Future<RawResponse> server(
     case 'doctor/patient-request/9/approve':
       return ok({});
     case 'doctor/chamber':
-      return ok({
-        'items': [chamberJson],
-        'meta': {'page': 1, 'limit': 100, 'total': 1, 'totalPages': 1},
-      });
+      return ok([chamberJson]);
     case 'doctor/chamber/5':
       return ok(chamberJson);
     case 'doctor/chamber/5/changes':
