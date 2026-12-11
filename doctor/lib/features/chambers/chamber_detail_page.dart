@@ -19,7 +19,7 @@ String _within(Json r) {
   return '${fmtMoney(r['fee'] as num?)} ${'chamber.within.lower'.tr} $v $unit';
 }
 
-String _rulesText(List<Json> rules, String kind) =>
+String feeRulesText(List<Json> rules, String kind) =>
     rules.where((r) => r['kind'] == kind).map(_within).join(', ');
 
 /// One chamber: facts, fees, weekly hours, its bookings and recent changes.
@@ -73,9 +73,9 @@ class _ChamberDetailPageState extends State<ChamberDetailPage> {
         builder: (context, c, reload) {
           _reload = reload;
           final rules = ((c['feeRules'] as List?) ?? const []).cast<Json>();
-          final follow = _rulesText(rules, 'CONSULTATION');
+          final follow = feeRulesText(rules, 'CONSULTATION');
           final report = c['chargesReportFee'] == true
-              ? _rulesText(rules, 'REPORT')
+              ? feeRulesText(rules, 'REPORT')
               : 'chamber.free'.tr;
           final days = toDrafts(c['days'] as List?);
           final hospital = c['hospital'] as Json?;
