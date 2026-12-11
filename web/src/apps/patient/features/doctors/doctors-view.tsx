@@ -1,7 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { useState } from "react";
 import { Avatar } from "@/shared/ui/avatar";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -12,18 +19,46 @@ import { Spinner } from "@/shared/ui/spinner";
 import { FormError } from "@/shared/forms/form-error";
 import { bilingual } from "@/shared/lib/format";
 import { api, errorMessage } from "@/apps/patient/lib/api";
+import { JoinCard } from "@/apps/patient/features/doctors/join-card";
 import { useSession } from "@/apps/patient/lib/queries";
+import { SearchInput } from "@/shared/ui/search-input";
+import { Select } from "@/shared/ui/input";
+import type { Ref } from "@/shared/lib/types";
 import type { PatientDoctor } from "@/apps/patient/lib/types";
+import { T, useT } from "@/shared/i18n/translate";
 
 /** The doctors a patient can book with; choosing one sets who they act with. */
 export function DoctorsView() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { data: session } = useSession();
-  const { data, error, isLoading, refetch } = useQuery({
-    queryKey: ["doctors"],
-    queryFn: () => api<PatientDoctor[]>("patient/doctor"),
+  const t = useT();
+  const [search, setSearch] = useState("");
+  const [specialityId, setSpecialityId] = useState("");
+  const specialities = useQuery({
+    queryKey: ["specialities", "mine"],
+    queryFn: () => api<Ref[]>("patient/speciality/mine"),
   });
+  const list = useInfiniteQuery({
+    queryKey: ["doctors", search, specialityId],
+    initialPageParam: undefined as number | undefined,
+    queryFn: ({ pageParam }) =>
+      api<{ items: PatientDoctor[]; nextCursor: number | null }>(
+        "patient/doctor/browse",
+        {
+          query: {
+            search: search || undefined,
+            specialityId: specialityId || undefined,
+            cursor: pageParam,
+            limit: 20,
+          },
+        },
+      ),
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+  const { error, isLoading, refetch } = list;
+  const data = list.data?.pages.flatMap((p) => p.items);
+  const filtered = !!search || !!specialityId;
 
   const choose = useMutation({
     mutationFn: async (doctorId: number) => {
@@ -50,13 +85,42 @@ export function DoctorsView() {
         title="My doctor"
         description="Choose the doctor you want to book with."
       />
+      <JoinCard />
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div className="min-w-56 flex-1">
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder={t("Search doctors")}
+          />
+        </div>
+        {!!specialities.data?.length && (
+          <Select
+            aria-label={t("Speciality")}
+            className="w-56"
+            value={specialityId}
+            onChange={(e) => setSpecialityId(e.target.value)}
+          >
+            <option value="">{t("All specialities")}</option>
+            {specialities.data.map((s) => (
+              <option key={s.id} value={s.id}>
+                {bilingual(s.name, s.nameBN)}
+              </option>
+            ))}
+          </Select>
+        )}
+      </div>
       {isLoading && <Spinner />}
       {error && <ErrorState message={errorMessage(error)} onRetry={refetch} />}
       {data?.length === 0 && (
         <Card>
           <EmptyState
-            title="No doctor yet"
-            description="Ask your clinic to link you to a doctor."
+            title={filtered ? "No doctor found" : "No doctor yet"}
+            description={
+              filtered
+                ? "Try another name or speciality."
+                : "Ask your clinic to link you to a doctor."
+            }
           />
         </Card>
       )}
@@ -73,9 +137,12 @@ export function DoctorsView() {
                   className="size-14 text-base"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="font-bold text-zinc-900">
+                  <Link
+                    href={`/patient/doctors/${d.id}`}
+                    className="font-bold text-zinc-900 hover:text-teal-700"
+                  >
                     {bilingual(d.name, d.nameBN)}
-                  </p>
+                  </Link>
                   <p className="text-sm text-zinc-500">
                     {d.specialities.map((s) => s.name).join(", ")}
                   </p>
@@ -88,7 +155,11 @@ export function DoctorsView() {
                     </p>
                   )}
                   <div className="mt-3 flex items-center gap-2">
-                    {current ? (
+                    {!d.canBook && !current ? (
+                      <span className="text-[13px] text-zinc-500">
+                        <T>This doctor is not taking new bookings.</T>
+                      </span>
+                    ) : current ? (
                       <Badge tone="teal">Your doctor now</Badge>
                     ) : (
                       <Button
