@@ -23,7 +23,13 @@ const _statuses = [
 
 /// Today, upcoming, past and all appointments, with a search and a filter.
 class AppointmentsPage extends StatefulWidget {
-  const AppointmentsPage({super.key});
+  const AppointmentsPage({super.key, this.initialStatus, this.initialTab});
+
+  /// Opens with this status already chosen, on the All tab.
+  final String? initialStatus;
+
+  /// The tab to open on: 0 Today, 1 Upcoming, 2 Past, 3 All.
+  final int? initialTab;
 
   @override
   State<AppointmentsPage> createState() => _AppointmentsPageState();
@@ -33,7 +39,7 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
   final _search = TextEditingController();
   Timer? _debounce;
   String _text = '';
-  String? _status;
+  late String? _status = widget.initialStatus;
   var _version = 0;
 
   @override
@@ -62,6 +68,7 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
     const tabs = ['today', 'upcoming', 'past', 'all'];
     return DefaultTabController(
       length: tabs.length,
+      initialIndex: widget.initialTab ?? (widget.initialStatus == null ? 0 : 3),
       child: Scaffold(
         floatingActionButton: FloatingActionButton.extended(
           onPressed: () async {
