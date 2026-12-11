@@ -7,7 +7,7 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import { FileText, ImageIcon, Trash2, Upload } from "lucide-react";
+import { FileText, ImageIcon, Pencil, Trash2, Upload } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
 import { EmptyState, ErrorState } from "@/shared/ui/empty-state";
@@ -23,6 +23,7 @@ import {
 import { api, errorMessage } from "@/apps/patient/lib/api";
 import type { BagItem } from "@/apps/patient/lib/types";
 import { T, useT } from "@/shared/i18n/translate";
+import { EditDocumentModal } from "@/apps/patient/features/documents/edit-document-modal";
 
 const MB = 1024 * 1024;
 const size = (bytes: number) =>
@@ -37,6 +38,7 @@ export function DocumentsView() {
   const queryClient = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
   const [removing, setRemoving] = useState<MedicalDocument | null>(null);
+  const [editing, setEditing] = useState<MedicalDocument | null>(null);
 
   const list = useInfiniteQuery({
     queryKey: ["bag"],
@@ -190,6 +192,14 @@ export function DocumentsView() {
                   <Button
                     variant="ghost"
                     size="sm"
+                    aria-label="Edit document"
+                    onClick={() => setEditing(d)}
+                  >
+                    <Pencil className="size-4" aria-hidden />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     aria-label="Remove document"
                     onClick={() => setRemoving(d)}
                   >
@@ -211,6 +221,9 @@ export function DocumentsView() {
             </div>
           )}
         </Card>
+      )}
+      {editing && (
+        <EditDocumentModal doc={editing} onClose={() => setEditing(null)} />
       )}
       {removing && (
         <Modal
