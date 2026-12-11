@@ -16,6 +16,28 @@ class ChambersPage extends StatefulWidget {
   State<ChambersPage> createState() => _ChambersPageState();
 }
 
+List<Json> _rules(Json c) =>
+    ((c['feeRules'] as List?) ?? const []).cast<Json>();
+
+/// The weekdays with hours, as the web lists them. The server sends the weekly
+/// `days`, not a ready list of open days.
+String _openDays(Json c) {
+  final open = <String>[];
+  for (final d in ((c['days'] as List?) ?? const []).cast<Json>()) {
+    final turns = ((d['turns'] as List?) ?? const []).cast<Json>();
+    final weekday = d['weekday'] as int;
+    if (d['isOff'] != true &&
+        turns.any((t) => t['isActive'] != false) &&
+        weekday >= 0 &&
+        weekday < weekdayKeys.length) {
+      open.add(weekday.toString());
+    }
+  }
+  open.sort((a, b) => int.parse(a).compareTo(int.parse(b)));
+  if (open.isEmpty) return 'chamber.noHours'.tr;
+  return [for (final w in open) weekdayKeys[int.parse(w)].tr].join(', ');
+}
+
 class _ChambersPageState extends State<ChambersPage> {
   Future<void> Function()? _reload;
 
@@ -75,17 +97,25 @@ class _ChambersPageState extends State<ChambersPage> {
                           'pay.mode.${c['paymentMode']}'.tr,
                         ),
                       InfoRow(
-                        'chamber.days'.tr,
-                        [
-                          for (final d
-                              in ((c['openDays'] as List?) ?? const [])
-                                  .cast<int>())
-                            if (d >= 0 && d < weekdayKeys.length)
-                              weekdayKeys[d].tr,
-                        ].join(', '),
+                        'chamber.followUps'.tr,
+                        feeRulesText(_rules(c), 'CONSULTATION').isEmpty
+                            ? 'chamber.noFollowUpFee'.tr
+                            : feeRulesText(_rules(c), 'CONSULTATION'),
                       ),
+                      InfoRow(
+                        'chamber.report'.tr,
+                        c['chargesReportFee'] == true
+                            ? feeRulesText(_rules(c), 'REPORT')
+                            : 'chamber.free'.tr,
+                      ),
+                      InfoRow('chamber.days'.tr, _openDays(c)),
                       InfoRow('chamber.address'.tr, '${c['address'] ?? ''}'),
-                      if (c['isActive'] == false) Text('chamber.inactive'.tr),
+                      InfoRow(
+                        'chamber.statusLabel'.tr,
+                        c['isActive'] == false
+                            ? 'chamber.inactive'.tr
+                            : 'chamber.active'.tr,
+                      ),
                     ],
                   ),
                 ),

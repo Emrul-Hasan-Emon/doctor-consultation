@@ -219,6 +219,7 @@ const bnBd = <String, String>{
   'chamber.ONLINE': 'অনলাইন',
   'chamber.type': 'ধরন',
   'chamber.days': 'খোলা দিন',
+  'chamber.noHours': 'এখনো সময় নেই',
   'chamber.address': 'ঠিকানা',
   'chamber.none': 'এখনো কোনো চেম্বার নেই',
   'chamber.inactive': 'সক্রিয় নয়',

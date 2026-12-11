@@ -220,6 +220,7 @@ const enUs = <String, String>{
   'chamber.ONLINE': 'Online',
   'chamber.type': 'Type',
   'chamber.days': 'Open days',
+  'chamber.noHours': 'No hours yet',
   'chamber.address': 'Address',
   'chamber.none': 'No chambers yet',
   'chamber.inactive': 'Not active',
