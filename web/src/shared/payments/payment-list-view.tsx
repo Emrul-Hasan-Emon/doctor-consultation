@@ -20,6 +20,7 @@ import {
   type PaymentMethod,
   type PaymentStatus,
 } from "./types";
+import { T } from "@/shared/i18n/translate";
 
 /**
  * The payments of a portal. It only shows and filters: a payment is opened and
@@ -77,7 +78,7 @@ export function PaymentListView({
             {formatDate(r.appointmentDate)}
           </span>
           <span className="block text-xs text-zinc-500">
-            {formatTime(r.slotStartTime)}, serial {r.slotNumber}
+            {formatTime(r.slotStartTime)}, <T>serial</T> {r.slotNumber}
           </span>
         </span>
       ),
@@ -104,14 +105,16 @@ export function PaymentListView({
       : [{ header: "Doctor", cell: (r: PaymentListItem) => r.doctorName }]),
     {
       header: "Where",
-      cell: (r) => (r.chamberType === "ONLINE" ? "Online" : r.chamberName),
+      cell: (r) => (
+        <T>{r.chamberType === "ONLINE" ? "Online" : r.chamberName}</T>
+      ),
     },
     { header: "Amount", cell: (r) => formatMoney(r.amount) },
     {
       header: "Method",
       cell: (r) => (
         <span>
-          {r.method ? PAYMENT_METHOD_LABEL[r.method] : "–"}
+          <T>{r.method ? PAYMENT_METHOD_LABEL[r.method] : "–"}</T>
           {r.gatewayName && (
             <span className="block text-xs text-zinc-500">{r.gatewayName}</span>
           )}
@@ -150,10 +153,12 @@ export function PaymentListView({
             value={status}
             onChange={(e) => p.set({ status: e.target.value })}
           >
-            <option value="">All statuses</option>
+            <option value="">
+              <T>All statuses</T>
+            </option>
             {(Object.keys(PAYMENT_STATUS_LABEL) as PaymentStatus[]).map((s) => (
               <option key={s} value={s}>
-                {PAYMENT_STATUS_LABEL[s]}
+                <T>{PAYMENT_STATUS_LABEL[s]}</T>
               </option>
             ))}
           </Select>
@@ -163,10 +168,12 @@ export function PaymentListView({
             value={method}
             onChange={(e) => p.set({ method: e.target.value })}
           >
-            <option value="">All methods</option>
+            <option value="">
+              <T>All methods</T>
+            </option>
             {(Object.keys(PAYMENT_METHOD_LABEL) as PaymentMethod[]).map((m) => (
               <option key={m} value={m}>
-                {PAYMENT_METHOD_LABEL[m]}
+                <T>{PAYMENT_METHOD_LABEL[m]}</T>
               </option>
             ))}
           </Select>
@@ -186,7 +193,7 @@ export function PaymentListView({
             </Select>
           )}
           <label className="flex items-center gap-2 text-sm text-zinc-600">
-            From
+            <T>From</T>
             <Input
               type="date"
               aria-label="Appointment date from"
@@ -196,7 +203,7 @@ export function PaymentListView({
             />
           </label>
           <label className="flex items-center gap-2 text-sm text-zinc-600">
-            To
+            <T>To</T>
             <Input
               type="date"
               aria-label="Appointment date to"

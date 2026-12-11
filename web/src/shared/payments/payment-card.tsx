@@ -30,6 +30,7 @@ import {
   type PaymentLog,
   type PaymentView,
 } from "./types";
+import { T, useT } from "@/shared/i18n/translate";
 
 type Portal = "admin" | "doctor" | "patient";
 
@@ -60,6 +61,7 @@ export function PaymentCard({
   api: Api;
   onChanged: () => void | Promise<unknown>;
 }) {
+  const t = useT();
   const [dialog, setDialog] = useState<"paid" | "revert" | "pay" | null>(null);
   const payer = Object.entries(payment.payerInfo ?? {}).filter(
     ([key, value]) => key !== "type" && value,
@@ -74,7 +76,9 @@ export function PaymentCard({
       <PanelCard
         icon={CircleDollarSign}
         title="Payment"
-        description={`${formatMoney(payment.amount)} for this appointment`}
+        description={t("{amount} for this appointment", {
+          amount: formatMoney(payment.amount),
+        })}
         actions={
           <>
             {payment.canPayOnline && (
@@ -108,9 +112,11 @@ export function PaymentCard({
             <PaymentStatusBadge status={payment.status} />
           </Fact>
           <Fact label="Method">
-            {payment.method
-              ? PAYMENT_METHOD_LABEL[payment.method]
-              : "Not chosen yet"}
+            <T>
+              {payment.method
+                ? PAYMENT_METHOD_LABEL[payment.method]
+                : "Not chosen yet"}
+            </T>
           </Fact>
           <Fact label="Gateway">{payment.gateway?.name ?? "–"}</Fact>
           <Fact label="Paid on">
@@ -133,14 +139,17 @@ export function PaymentCard({
             className="mt-4 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900"
           >
             <Clock className="size-4 shrink-0" aria-hidden />
-            {portal === "patient" ? "Pay by " : "The patient has until "}
-            {formatDateTime(payment.holdExpiresAt)} or the booking is cancelled
-            and the slot is released.
+            {t(
+              portal === "patient"
+                ? "Pay by {time} or the booking is cancelled and the slot is released."
+                : "The patient has until {time} or the booking is cancelled and the slot is released.",
+              { time: formatDateTime(payment.holdExpiresAt) },
+            )}
           </p>
         )}
 
         <h3 className="mt-6 text-[13px] font-bold uppercase tracking-wide text-zinc-500">
-          Payment history
+          <T>Payment history</T>
         </h3>
         <ol className="mt-3 space-y-4 border-l border-zinc-200 pl-5">
           {payment.history.map((log) => (
@@ -200,13 +209,16 @@ function Fact({
 }) {
   return (
     <div>
-      <dt className="text-xs font-semibold text-zinc-500">{label}</dt>
+      <dt className="text-xs font-semibold text-zinc-500">
+        <T>{label}</T>
+      </dt>
       <dd className="mt-0.5 font-medium text-zinc-900">{children}</dd>
     </div>
   );
 }
 
 function LogRow({ log }: { log: PaymentLog }) {
+  const t = useT();
   const changed =
     log.previousStatus && log.previousStatus !== log.currentStatus;
   return (
@@ -216,10 +228,10 @@ function LogRow({ log }: { log: PaymentLog }) {
         className="absolute -left-[26px] top-1.5 size-2.5 rounded-full bg-teal-600"
       />
       <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-zinc-900">
-        {PAYMENT_EVENT_LABEL[log.event]}
+        <T>{PAYMENT_EVENT_LABEL[log.event]}</T>
         {changed && log.previousStatus && (
           <span className="flex items-center gap-1 text-xs text-zinc-500">
-            <PaymentStatusBadge status={log.previousStatus} /> to
+            <PaymentStatusBadge status={log.previousStatus} /> <T>to</T>
             <PaymentStatusBadge status={log.currentStatus} />
           </span>
         )}
@@ -228,12 +240,16 @@ function LogRow({ log }: { log: PaymentLog }) {
       <p className="text-xs text-zinc-500">
         {formatDateTime(log.createdAt)}
         {log.actorName
-          ? ` by ${log.actorName}`
+          ? ` ${t("by")} ${log.actorName}`
           : log.actorType === null
-            ? " by the system"
+            ? ` ${t("by the system")}`
             : ""}
       </p>
-      {log.notes && <p className="mt-1 text-sm text-zinc-700">{log.notes}</p>}
+      {log.notes && (
+        <p className="mt-1 text-sm text-zinc-700">
+          <T>{log.notes}</T>
+        </p>
+      )}
       {log.attachmentUrl && (
         <a
           href={log.attachmentUrl}
@@ -242,13 +258,13 @@ function LogRow({ log }: { log: PaymentLog }) {
           className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-teal-700 hover:underline"
         >
           <Paperclip className="size-3.5" aria-hidden />
-          Attachment
+          <T>Attachment</T>
         </a>
       )}
       {(log.payload || log.response) && (
         <details className="mt-1 text-xs text-zinc-600">
           <summary className="cursor-pointer font-semibold">
-            Gateway data
+            <T>Gateway data</T>
           </summary>
           {log.payload && (
             <pre className="mt-1 overflow-x-auto rounded bg-zinc-50 p-2">
@@ -435,6 +451,7 @@ function PayDialog({
   onClose: () => void;
   onDone: () => void | Promise<unknown>;
 }) {
+  const t = useT();
   const toast = useToast();
   const [gatewayId, setGatewayId] = useState<number | null>(null);
   const [method, setMethod] = useState<OnlineMethod>("MFS");
@@ -481,8 +498,8 @@ function PayDialog({
         body: { reference: started?.reference, outcome },
       }),
     onSuccess: async (_r, outcome) => {
-      if (outcome === "SUCCESS") toast.success("Payment received");
-      else toast.error("The payment failed. You can try again.");
+      if (outcome === "SUCCESS") toast.success(t("Payment received"));
+      else toast.error(t("The payment failed. You can try again."));
       await onDone();
     },
   });
@@ -492,9 +509,13 @@ function PayDialog({
       {started ? (
         <div className="space-y-4">
           <p className="rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-sm text-violet-900">
-            <strong>{started.gateway.name}</strong> is a test gateway: no money
-            moves. Choose how this payment of {formatMoney(started.amount)}{" "}
-            ends.
+            {t(
+              "{gateway} is a test gateway: no money moves. Choose how this payment of {amount} ends.",
+              {
+                gateway: started.gateway.name,
+                amount: formatMoney(started.amount),
+              },
+            )}
           </p>
           <FormError error={finish.error} />
           <div className="flex flex-wrap justify-end gap-2">
@@ -518,8 +539,10 @@ function PayDialog({
       ) : (
         <div className="space-y-5">
           <p className="text-sm text-zinc-600">
-            Pay {formatMoney(amount)} for this appointment. Choose a gateway and
-            tell us who is paying.
+            {t(
+              "Pay {amount} for this appointment. Choose a gateway and tell us who is paying.",
+              { amount: formatMoney(amount) },
+            )}
           </p>
           {gateways.isLoading ? (
             <Spinner />
@@ -527,13 +550,15 @@ function PayDialog({
             <FormError error={gateways.error} />
           ) : !gateways.data?.length ? (
             <p className="text-sm text-zinc-500">
-              No payment gateway is available right now. Please pay at the
-              chamber.
+              <T>
+                No payment gateway is available right now. Please pay at the
+                chamber.
+              </T>
             </p>
           ) : (
             <fieldset className="grid gap-2 sm:grid-cols-2">
               <legend className="mb-2 text-[13px] font-semibold text-zinc-700">
-                Payment gateway
+                <T>Payment gateway</T>
               </legend>
               {gateways.data.map((g) => (
                 <label
@@ -583,9 +608,9 @@ function PayDialog({
                     setTouched(false);
                   }}
                 >
-                  <option value="MFS">Mobile wallet</option>
-                  <option value="BANK">Bank account</option>
-                  <option value="CARD">Card</option>
+                  <option value="MFS">{t("Mobile wallet")}</option>
+                  <option value="BANK">{t("Bank account")}</option>
+                  <option value="CARD">{t("Card")}</option>
                 </Select>
               </Field>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -627,13 +652,13 @@ function PayDialog({
               onClick={() => {
                 setTouched(true);
                 if (!gatewayId) {
-                  toast.error("Choose a payment gateway");
+                  toast.error(t("Choose a payment gateway"));
                   return;
                 }
                 if (!missing.length) start.mutate();
               }}
             >
-              Pay {formatMoney(amount)}
+              {t("Pay {amount}", { amount: formatMoney(amount) })}
             </Button>
           </div>
         </div>
