@@ -15,7 +15,7 @@ import { StatusBadge, STATUS_LABEL } from "@/shared/ui/status-badge";
 import { useToast } from "@/shared/ui/toast";
 import { FormError } from "@/shared/forms/form-error";
 import { isOpen } from "@/shared/appointments/status";
-import { serialText, VISIT_LABEL } from "@/shared/appointments/visit";
+import { VISIT_LABEL } from "@/shared/appointments/visit";
 import { chamberLabel } from "@/shared/lib/chamber";
 import {
   bilingual,
@@ -25,10 +25,17 @@ import {
   formatTime,
 } from "@/shared/lib/format";
 import { api, errorMessage } from "@/apps/patient/lib/api";
+import { Serial } from "@/apps/patient/components/serial";
 import { PaymentCard } from "@/shared/payments/payment-card";
+import {
+  AppointmentDocuments,
+  AppointmentPrescriptions,
+} from "@/apps/patient/features/appointments/appointment-extras";
 import type { PatientAppointmentDetail } from "@/apps/patient/lib/types";
+import { T, useT } from "@/shared/i18n/translate";
 
 function CancelModal({ id, onClose }: { id: number; onClose: () => void }) {
+  const t = useT();
   const toast = useToast();
   const queryClient = useQueryClient();
   const [reason, setReason] = useState("");
@@ -39,7 +46,7 @@ function CancelModal({ id, onClose }: { id: number; onClose: () => void }) {
         body: reason.trim() ? { reason: reason.trim() } : {},
       }),
     onSuccess: async () => {
-      toast.success("Appointment cancelled");
+      toast.success(t("Appointment cancelled"));
       await Promise.all(
         ["appointments", "appointment", "availability"].map((key) =>
           queryClient.invalidateQueries({ queryKey: [key] }),
@@ -52,7 +59,9 @@ function CancelModal({ id, onClose }: { id: number; onClose: () => void }) {
     <Modal open title="Cancel appointment" onClose={onClose} size="sm">
       <div className="space-y-4">
         <p className="text-sm text-zinc-600">
-          Your serial becomes free for someone else. This cannot be undone.
+          <T>
+            Your serial becomes free for someone else. This cannot be undone.
+          </T>
         </p>
         <Field label="Reason (optional)">
           <Textarea
@@ -80,6 +89,7 @@ function CancelModal({ id, onClose }: { id: number; onClose: () => void }) {
 }
 
 export function AppointmentDetailView({ id }: { id: number }) {
+  const t = useT();
   const [cancelling, setCancelling] = useState(false);
   const { data, error, isLoading, refetch } = useQuery({
     queryKey: ["appointment", id],
@@ -93,7 +103,9 @@ export function AppointmentDetailView({ id }: { id: number }) {
   return (
     <>
       <PageHeader
-        title={`Appointment on ${formatDate(data.appointmentDate)}`}
+        title={t("Appointment on {date}", {
+          date: formatDate(data.appointmentDate),
+        })}
         back={{ href: "/patient/appointments", label: "My appointments" }}
         actions={
           isOpen(data.status) && (
@@ -105,7 +117,9 @@ export function AppointmentDetailView({ id }: { id: number }) {
       />
       {data.status === "PENDING" && (
         <p className="mb-5 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          The clinic has not confirmed this yet. Your serial is held for you.
+          <T>
+            The clinic has not confirmed this yet. Your serial is held for you.
+          </T>
         </p>
       )}
       <Card className="mb-6">
@@ -125,10 +139,10 @@ export function AppointmentDetailView({ id }: { id: number }) {
                 label: "Time",
                 value: `${formatTime(data.slotStartTime)} to ${formatTime(data.slotEndTime)}`,
               },
-              { label: "Serial", value: serialText(data) },
-              { label: "Type", value: VISIT_LABEL[data.visitKind] },
+              { label: "Serial", value: <Serial a={data} /> },
+              { label: "Type", value: <T>{VISIT_LABEL[data.visitKind]}</T> },
               { label: "Fee", value: formatMoney(data.fee) },
-              { label: "Chamber", value: chamberLabel(data.chamber) },
+              { label: "Chamber", value: <T>{chamberLabel(data.chamber)}</T> },
               {
                 label: "Address",
                 value: data.chamber.address
@@ -151,6 +165,10 @@ export function AppointmentDetailView({ id }: { id: number }) {
           onChanged={() => refetch()}
         />
       )}
+      <div className="mb-6 space-y-6">
+        <AppointmentPrescriptions id={id} />
+        <AppointmentDocuments id={id} canShare={isOpen(data.status)} />
+      </div>
       <Card>
         <CardHeader title="History" />
         <CardBody>
@@ -159,8 +177,10 @@ export function AppointmentDetailView({ id }: { id: number }) {
               <li key={i} className="flex flex-wrap gap-x-3">
                 <span className="font-semibold text-zinc-800">
                   {l.fromStatus === null
-                    ? `Requested (${STATUS_LABEL[l.toStatus]})`
-                    : STATUS_LABEL[l.toStatus]}
+                    ? t("Requested ({status})", {
+                        status: t(STATUS_LABEL[l.toStatus]),
+                      })
+                    : t(STATUS_LABEL[l.toStatus])}
                 </span>
                 <span className="text-zinc-500">
                   {formatDateTime(l.createdAt)}
