@@ -35,7 +35,9 @@ class _MedicinesPageState extends State<MedicinesPage> {
   }
 
   Future<void> _edit(Json saved) async {
-    final line = await Get.to<Json>(() => MedicineLinePage(line: saved));
+    final line = await Get.to<Json>(
+      () => MedicineLinePage(line: saved, usualOnly: true),
+    );
     if (line != null) await _save(line);
   }
 

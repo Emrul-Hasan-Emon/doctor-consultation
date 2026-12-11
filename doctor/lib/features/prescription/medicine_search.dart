@@ -138,9 +138,17 @@ class _MedicineSearchPageState extends State<MedicineSearchPage> {
 
 /// Fills in how a medicine is taken. Pops with the finished line.
 class MedicineLinePage extends StatefulWidget {
-  const MedicineLinePage({super.key, required this.line});
+  const MedicineLinePage({
+    super.key,
+    required this.line,
+    this.usualOnly = false,
+  });
 
   final Json line;
+
+  /// Only the usual frequency, duration and instruction can change: for a
+  /// medicine on the doctor's own list, as on the web.
+  final bool usualOnly;
 
   @override
   State<MedicineLinePage> createState() => _MedicineLinePageState();
@@ -164,7 +172,7 @@ class _MedicineLinePageState extends State<MedicineLinePage> {
   }
 
   void _done() {
-    final name = _name.text.trim();
+    final name = widget.usualOnly ? _s('brandName') : _name.text.trim();
     if (name.isEmpty) {
       showError('common.required'.tr);
       return;
@@ -175,7 +183,7 @@ class _MedicineLinePageState extends State<MedicineLinePage> {
       result: {
         ...widget.line,
         'brandName': name,
-        'dosage': text(_dosage),
+        'dosage': widget.usualOnly ? widget.line['dosage'] : text(_dosage),
         'frequency': text(_frequency),
         'duration': text(_duration),
         'instruction': text(_instruction),
@@ -193,16 +201,23 @@ class _MedicineLinePageState extends State<MedicineLinePage> {
       ),
     );
     return Scaffold(
-      appBar: AppBar(title: Text('rx.medicineLine'.tr)),
+      appBar: AppBar(
+        title: Text(widget.usualOnly ? _s('brandName') : 'rx.medicineLine'.tr),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          field(_name, 'rx.medicineName'),
-          field(_dosage, 'rx.dosage'),
+          if (!widget.usualOnly) ...[
+            field(_name, 'rx.medicineName'),
+            field(_dosage, 'rx.dosage'),
+          ],
           field(_frequency, 'rx.frequency'),
           field(_duration, 'rx.duration'),
           field(_instruction, 'rx.instruction'),
-          FilledButton(onPressed: _done, child: Text('rx.add'.tr)),
+          FilledButton(
+            onPressed: _done,
+            child: Text(widget.usualOnly ? 'common.save'.tr : 'rx.add'.tr),
+          ),
         ],
       ),
     );
