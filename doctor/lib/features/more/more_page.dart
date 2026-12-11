@@ -2,27 +2,48 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../app/routes.dart';
+import '../../core/api/api_client.dart';
 import '../../core/session/session_controller.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/widgets/coming_soon.dart';
 import '../../core/widgets/confirm.dart';
 import '../../core/widgets/language_switch.dart';
 import 'activity_page.dart';
 import '../payments/payments_page.dart';
 import 'chambers_page.dart';
+import '../patients/join_requests_page.dart';
+import '../prescription/medicines_page.dart';
+import '../queue/queue_page.dart';
 import 'profile_page.dart';
 import 'schedule_page.dart';
 import 'server_dialog.dart';
 import 'staff_page.dart';
 
 /// Everything that is not used many times a day.
-class MorePage extends StatelessWidget {
+class MorePage extends StatefulWidget {
   const MorePage({super.key});
+
+  @override
+  State<MorePage> createState() => _MorePageState();
+}
+
+class _MorePageState extends State<MorePage> {
+  // Bumped when a screen closes, so the join request count is read again.
+  var _version = 0;
 
   @override
   Widget build(BuildContext context) {
     final session = Get.find<SessionController>();
     final items = <({String key, IconData icon, Widget Function() page})>[
+      (
+        key: 'queue.title',
+        icon: Icons.format_list_numbered,
+        page: () => const QueuePage(),
+      ),
+      (
+        key: 'join.title',
+        icon: Icons.person_add_alt_outlined,
+        page: () => const JoinRequestsPage(),
+      ),
       (
         key: 'more.profile',
         icon: Icons.person_outline,
@@ -57,10 +78,7 @@ class MorePage extends StatelessWidget {
       (
         key: 'more.medicines',
         icon: Icons.medication_outlined,
-        page: () => Scaffold(
-          appBar: AppBar(title: Text('more.medicines'.tr)),
-          body: const ComingSoon(icon: Icons.medication_outlined),
-        ),
+        page: () => const MedicinesPage(),
       ),
     ];
     return ListView(
@@ -80,8 +98,18 @@ class MorePage extends StatelessWidget {
                 ListTile(
                   leading: Icon(item.icon, color: AppColors.brand),
                   title: Text(item.key.tr),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Get.to<void>(item.page),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (item.key == 'join.title')
+                        _WaitingCount(key: ValueKey(_version)),
+                      const Icon(Icons.chevron_right),
+                    ],
+                  ),
+                  onTap: () async {
+                    await Get.to<void>(item.page);
+                    if (mounted) setState(() => _version++);
+                  },
                 ),
             ],
           ),
@@ -121,6 +149,48 @@ class MorePage extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// How many patients are waiting to be let in. Shows nothing when there are
+/// none, or when the count cannot be read.
+class _WaitingCount extends StatefulWidget {
+  const _WaitingCount({super.key});
+
+  @override
+  State<_WaitingCount> createState() => _WaitingCountState();
+}
+
+class _WaitingCountState extends State<_WaitingCount> {
+  int _count = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final page = await Get.find<ApiClient>().get(
+        'doctor/patient-request',
+        query: {'approval': 'PENDING', 'limit': 1},
+      ) as Json;
+      final total = (page['meta'] as Json)['total'] as int;
+      if (mounted) setState(() => _count = total);
+    } catch (_) {
+      // The badge is a hint; the screen itself reports real errors.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_count == 0) return const SizedBox.shrink();
+    return Badge(
+      label: Text('$_count'),
+      backgroundColor: AppColors.brand,
+      child: const SizedBox(width: 12),
     );
   }
 }
