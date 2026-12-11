@@ -25,6 +25,8 @@ import {
   weekdayName,
 } from "@/shared/lib/format";
 import { api, errorMessage } from "@/apps/patient/lib/api";
+import { DocumentPicker } from "@/apps/patient/features/documents/document-picker";
+import type { MedicalDocument } from "@/shared/documents/documents-panel";
 import type {
   AvailabilityDay,
   PatientAppointmentDetail,
@@ -99,12 +101,26 @@ export function BookingView() {
   const quote = useVisitQuote({ ...quoteArgs, date: date ?? todayDhaka() });
   const price = visitKind && quote.data ? quoteOf(quote.data, visitKind) : null;
 
+  const [docs, setDocs] = useState<MedicalDocument[]>([]);
   const book = useMutation({
-    mutationFn: () =>
-      api<PatientAppointmentDetail>("patient/appointment", {
-        method: "POST",
-        body: { chamberId, turnId, date, visitKind },
-      }),
+    mutationFn: async () => {
+      const appointment = await api<PatientAppointmentDetail>(
+        "patient/appointment",
+        { method: "POST", body: { chamberId, turnId, date, visitKind } },
+      );
+      // The booking stands even if sharing a document fails.
+      if (docs.length > 0) {
+        try {
+          await api(`patient/document/appointment/${appointment.id}`, {
+            method: "PUT",
+            body: { documentIds: docs.map((d) => d.id) },
+          });
+        } catch (e) {
+          toast.error(errorMessage(e));
+        }
+      }
+      return appointment;
+    },
     onSuccess: async (appointment) => {
       toast.success(t("Request sent. The clinic will confirm it."));
       await Promise.all(
@@ -252,6 +268,7 @@ export function BookingView() {
             </fieldset>
           )}
 
+          {visitKind && <DocumentPicker value={docs} onChange={setDocs} />}
           <FormError error={book.error} />
           {price && !price.allowed && (
             <p role="alert" className="text-sm text-amber-700">
