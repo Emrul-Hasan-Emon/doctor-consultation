@@ -1,5 +1,9 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:printing/printing.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api/api_client.dart';
@@ -124,6 +128,35 @@ class _EditorState extends State<_Editor> {
 
   /// Asks the server for the PDF and opens it, where it can be shared or
   /// printed.
+  /// Fetches the PDF and sends it to the phone's print dialog.
+  Future<void> _print() async {
+    setState(() => _busy = true);
+    try {
+      final res = await _api.post('doctor/diagnosis/$_id/pdf') as Json;
+      final url = '${res['url']}';
+      final full = url.startsWith('http') ? url : '${_api.baseUrl}$url';
+      final client = HttpClient();
+      try {
+        final reply = await (await client.getUrl(Uri.parse(full))).close();
+        if (reply.statusCode != 200) throw 'rx.pdfCannotOpen'.tr;
+        final bytes = await reply.fold<List<int>>(
+          <int>[],
+          (all, chunk) => all..addAll(chunk),
+        );
+        await Printing.layoutPdf(
+          name: 'prescription-$_id.pdf',
+          onLayout: (_) async => Uint8List.fromList(bytes),
+        );
+      } finally {
+        client.close();
+      }
+    } catch (e) {
+      showError(e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _openPdf() async {
     setState(() => _busy = true);
     try {
@@ -269,10 +302,20 @@ class _EditorState extends State<_Editor> {
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                onPressed: _busy ? null : _openPdf,
-                icon: const Icon(Icons.picture_as_pdf_outlined),
-                label: Text('rx.pdf'.tr),
+              child: Wrap(
+                spacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : _openPdf,
+                    icon: const Icon(Icons.picture_as_pdf_outlined),
+                    label: Text('rx.pdf'.tr),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : _print,
+                    icon: const Icon(Icons.print_outlined),
+                    label: Text('rx.print'.tr),
+                  ),
+                ],
               ),
             ),
           ],
