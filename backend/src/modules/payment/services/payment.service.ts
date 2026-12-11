@@ -147,6 +147,9 @@ export class PaymentService {
     if (a.status === AppointmentStatus.CANCELLED) {
       throw new ConflictException('The appointment is cancelled');
     }
+    // A due payment has received no money, even after a failed online try,
+    // so cash can still settle it. Only paid online payments are locked.
+    if (payment.status === PaymentStatus.DUE) return;
     if (payment.method !== null && payment.method !== PaymentMethod.CASH) {
       throw new ConflictException(
         'This is an online payment: it cannot be changed by hand',

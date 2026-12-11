@@ -72,8 +72,6 @@ export class PaymentViewService {
       })),
     );
     const open = OPEN.includes(appointment.status);
-    const manual =
-      payment.method === null || payment.method === PaymentMethod.CASH;
     return {
       id: payment.id,
       amount: payment.amount,
@@ -103,7 +101,7 @@ export class PaymentViewService {
       canManage:
         viewer !== 'PATIENT' &&
         appointment.status !== AppointmentStatus.CANCELLED &&
-        ((payment.status === PaymentStatus.DUE && manual) ||
+        (payment.status === PaymentStatus.DUE ||
           (payment.status === PaymentStatus.PAID &&
             payment.method === PaymentMethod.CASH &&
             payment.amount > 0)),
