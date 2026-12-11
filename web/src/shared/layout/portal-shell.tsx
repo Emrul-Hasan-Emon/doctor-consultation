@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Avatar } from "@/shared/ui/avatar";
 import { cn } from "@/shared/lib/cn";
+import { T } from "@/shared/i18n/translate";
 import { useDhakaDate } from "@/shared/lib/use-dhaka-now";
 
 export interface NavGroup {
@@ -73,10 +74,10 @@ function Sidebar({
         </span>
         <span className="leading-tight">
           <span className="block text-[15px] font-bold tracking-tight text-white">
-            {brand ?? "Doctor Consultation"}
+            <T>{brand ?? "Doctor Consultation"}</T>
           </span>
           <span className="block text-[10px] font-bold uppercase tracking-[0.18em] text-teal-300/80">
-            {title}
+            <T>{title}</T>
           </span>
         </span>
       </Link>
@@ -84,7 +85,7 @@ function Sidebar({
         {nav.map(({ group, items }) => (
           <div key={group} className="mt-5 first:mt-1">
             <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-white/35">
-              {group}
+              <T>{group}</T>
             </p>
             <div className="space-y-0.5">
               {items.map(({ label, href, icon: Icon, badge }) => {
@@ -106,7 +107,9 @@ function Sidebar({
                       className={cn("size-[18px]", active && "text-teal-300")}
                       aria-hidden
                     />
-                    <span className="flex-1">{label}</span>
+                    <span className="flex-1">
+                      <T>{label}</T>
+                    </span>
                     {!!badge && (
                       <span className="rounded-full bg-teal-300 px-2 text-[11px] font-bold text-ink-900">
                         {badge}
@@ -227,10 +230,10 @@ export function PortalShell({
           </button>
           <div className="min-w-0 flex-1 leading-tight">
             <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-              {current?.group ?? portal.title}
+              <T>{current?.group ?? portal.title}</T>
             </p>
             <p className="truncate text-sm font-bold text-zinc-900">
-              {current?.label ?? portal.title}
+              <T>{current?.label ?? portal.title}</T>
             </p>
           </div>
           {today && (

@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import { HeartPulse, ShieldCheck, type LucideIcon } from "lucide-react";
 import { LoginForm, type LoginTarget } from "@/shared/auth/login-form";
+import { T, Tr } from "@/shared/i18n/translate";
 
 interface Props extends LoginTarget {
   /** Headline of the side panel; `accent` is its highlighted last word. */
@@ -49,9 +50,9 @@ export function SignInScreen({
         </div>
         <div className="relative max-w-lg">
           <h2 className="text-4xl font-bold leading-[1.15] tracking-tight xl:text-5xl">
-            {headline}{" "}
+            <T>{headline}</T>{" "}
             <span className="bg-linear-to-r from-teal-200 to-emerald-300 bg-clip-text text-transparent">
-              {accent}
+              <T>{accent}</T>
             </span>
           </h2>
           <ul className="mt-10 space-y-5">
@@ -61,8 +62,12 @@ export function SignInScreen({
                   <Icon className="size-5 text-teal-300" aria-hidden />
                 </span>
                 <span>
-                  <span className="block font-bold">{title}</span>
-                  <span className="block text-sm text-white/60">{text}</span>
+                  <span className="block font-bold">
+                    <T>{title}</T>
+                  </span>
+                  <span className="block text-sm text-white/60">
+                    <T>{text}</T>
+                  </span>
                 </span>
               </li>
             ))}
@@ -70,7 +75,7 @@ export function SignInScreen({
         </div>
         <p className="relative flex items-center gap-2 text-[13px] text-white/50">
           <ShieldCheck className="size-4" aria-hidden />
-          {footnote}
+          <T>{footnote}</T>
         </p>
       </section>
 
@@ -80,9 +85,11 @@ export function SignInScreen({
             <HeartPulse className="size-6" aria-hidden />
           </span>
           <h1 className="text-3xl font-bold tracking-tight text-zinc-900">
-            Welcome back
+            <T>Welcome back</T>
           </h1>
-          <p className="mt-2 text-sm text-zinc-500">{subtitle}</p>
+          <p className="mt-2 text-sm text-zinc-500">
+            <T>{subtitle}</T>
+          </p>
           <div className="mt-2">
             <Suspense>
               {form ?? (
@@ -90,7 +97,11 @@ export function SignInScreen({
               )}
             </Suspense>
           </div>
-          {help && <p className="mt-4 text-[13px] text-zinc-500">{help}</p>}
+          {help && (
+            <p className="mt-4 text-[13px] text-zinc-500">
+              <Tr>{help}</Tr>
+            </p>
+          )}
         </div>
       </section>
     </main>
