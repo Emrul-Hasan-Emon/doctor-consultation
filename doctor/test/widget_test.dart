@@ -62,7 +62,6 @@ final chamberJson = <String, Object?>{
   ],
   'advanceBookingDays': 30,
   'isActive': true,
-  'openDays': [0],
   'days': [
     {
       'weekday': 0,
