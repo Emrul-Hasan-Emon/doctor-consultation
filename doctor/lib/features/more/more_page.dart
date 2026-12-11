@@ -12,7 +12,6 @@ import '../payments/payments_page.dart';
 import 'chambers_page.dart';
 import '../patients/join_requests_page.dart';
 import '../prescription/medicines_page.dart';
-import '../queue/queue_page.dart';
 import 'profile_page.dart';
 import 'schedule_page.dart';
 import 'server_dialog.dart';
@@ -34,11 +33,6 @@ class _MorePageState extends State<MorePage> {
   Widget build(BuildContext context) {
     final session = Get.find<SessionController>();
     final items = <({String key, IconData icon, Widget Function() page})>[
-      (
-        key: 'queue.title',
-        icon: Icons.format_list_numbered,
-        page: () => const QueuePage(),
-      ),
       (
         key: 'join.title',
         icon: Icons.person_add_alt_outlined,

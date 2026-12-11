@@ -126,7 +126,6 @@ class _QueuePageState extends State<QueuePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('queue.title'.tr)),
       body: AsyncBody<List<Json>>(
         load: () async {
           final data = await _api.get(

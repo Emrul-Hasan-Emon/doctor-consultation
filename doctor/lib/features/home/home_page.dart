@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../appointments/appointments_page.dart';
 import '../dashboard/dashboard_page.dart';
 import '../patients/patients_page.dart';
+import '../queue/queue_page.dart';
 import '../more/more_page.dart';
 
 /// The frame of the signed-in app: a title and the bottom bar.
@@ -27,6 +28,12 @@ class _HomePageState extends State<HomePage> {
       icon: Icons.event_note_outlined,
       selected: Icons.event_note,
       page: AppointmentsPage(),
+    ),
+    (
+      key: 'queue.title',
+      icon: Icons.format_list_numbered,
+      selected: Icons.format_list_numbered,
+      page: QueuePage(),
     ),
     (
       key: 'nav.patients',
