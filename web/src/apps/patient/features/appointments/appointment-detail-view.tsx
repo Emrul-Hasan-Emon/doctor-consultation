@@ -31,7 +31,11 @@ import {
   AppointmentDocuments,
   AppointmentPrescriptions,
 } from "@/apps/patient/features/appointments/appointment-extras";
-import type { PatientAppointmentDetail } from "@/apps/patient/lib/types";
+import type {
+  PatientAppointmentDetail,
+  PatientDoctor,
+} from "@/apps/patient/lib/types";
+import { Avatar } from "@/shared/ui/avatar";
 import { T, useT } from "@/shared/i18n/translate";
 
 function CancelModal({ id, onClose }: { id: number; onClose: () => void }) {
@@ -85,6 +89,52 @@ function CancelModal({ id, onClose }: { id: number; onClose: () => void }) {
         </div>
       </div>
     </Modal>
+  );
+}
+
+/** Who the visit is with: picture, specialities, degrees and experience. */
+function DoctorDetails({ doctorId }: { doctorId: number }) {
+  const t = useT();
+  const { data: d } = useQuery({
+    queryKey: ["doctor", doctorId],
+    queryFn: () => api<PatientDoctor>(`patient/doctor/${doctorId}`),
+  });
+  if (!d) return null;
+  return (
+    <Card className="mb-6">
+      <CardHeader title="Doctor details" />
+      <CardBody className="flex gap-4">
+        <Avatar name={d.name} src={d.profilePicUrl} className="size-16" />
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold text-zinc-900">
+            {bilingual(d.name, d.nameBN)}
+          </p>
+          <p className="text-sm text-zinc-600">
+            {d.specialities.map((s) => s.name).join(", ")}
+          </p>
+          <p className="text-xs text-zinc-500">
+            {d.degrees.map((x) => x.name).join(", ")}
+          </p>
+          <DescriptionList
+            items={[
+              {
+                label: "Working at",
+                value: d.workingAt
+                  ? bilingual(d.workingAt, d.workingAtBN)
+                  : null,
+              },
+              {
+                label: "Experience",
+                value:
+                  d.experience === null
+                    ? null
+                    : t("{n} years", { n: d.experience }),
+              },
+            ]}
+          />
+        </div>
+      </CardBody>
+    </Card>
   );
 }
 
@@ -144,6 +194,15 @@ export function AppointmentDetailView({ id }: { id: number }) {
               { label: "Fee", value: formatMoney(data.fee) },
               { label: "Chamber", value: <T>{chamberLabel(data.chamber)}</T> },
               {
+                label: "Hospital",
+                value: data.chamber.hospital
+                  ? bilingual(
+                      data.chamber.hospital.name,
+                      data.chamber.hospital.nameBN,
+                    )
+                  : null,
+              },
+              {
                 label: "Address",
                 value: data.chamber.address
                   ? bilingual(data.chamber.address, data.chamber.addressBN)
@@ -156,6 +215,7 @@ export function AppointmentDetailView({ id }: { id: number }) {
           />
         </CardBody>
       </Card>
+      <DoctorDetails doctorId={data.doctor.id} />
       {data.payment && (
         <PaymentCard
           payment={data.payment}

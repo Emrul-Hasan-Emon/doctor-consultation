@@ -161,6 +161,8 @@ export const WEB: Record<string, string> = {
   "{n} years": "{n} বছর",
   "No doctor yet": "এখনো কোনো ডাক্তার নেই",
   "No doctor has this key": "এই কী-এর কোনো ডাক্তার নেই",
+  Documents: "ডকুমেন্ট",
+  "Load more": "আরও দেখুন",
   "No doctor found": "কোনো ডাক্তার পাওয়া যায়নি",
   "Try another name or speciality.": "অন্য নাম বা বিশেষত্ব চেষ্টা করুন।",
   "All specialities": "সব বিশেষত্ব",
