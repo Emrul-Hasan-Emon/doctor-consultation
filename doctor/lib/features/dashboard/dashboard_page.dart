@@ -6,6 +6,7 @@ import '../../core/api/api_client.dart';
 import '../../core/format/format.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/async_body.dart';
+import '../more/staff_page.dart';
 import '../appointments/appointment_detail_page.dart';
 import '../appointments/appointment_parts.dart';
 import '../appointments/appointments_page.dart';
@@ -73,34 +74,42 @@ class DashboardPage extends StatelessWidget {
         final todays = (data['appointments'] as List).cast<Json>();
         final remaining = (data['remaining'] as List).cast<Json>();
         final remainingTotal = data['remainingTotal'] as int;
-        Widget stat(String label, Object? value) => Expanded(
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-              child: Column(
-                children: [
-                  Text(
-                    '$value',
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.brand,
+        Widget stat(String label, Object? value, {VoidCallback? onTap}) =>
+            Expanded(
+              child: Card(
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: onTap,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 14,
+                      horizontal: 8,
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          '$value',
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.brand,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          label,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textMuted,
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
-          ),
-        );
+            );
         final waiting =
             (today['confirmed'] as int) +
             (today['inProgress'] as int) +
@@ -145,7 +154,11 @@ class DashboardPage extends StatelessWidget {
               children: [
                 stat('dash.patients'.tr, data['patients']),
                 stat('dash.chambers'.tr, data['chambers']),
-                stat('dash.staff'.tr, data['staff']),
+                stat(
+                  'dash.staff'.tr,
+                  data['staff'],
+                  onTap: () => Get.to<void>(() => const StaffPage()),
+                ),
               ],
             ),
             Row(children: [stat('dash.next7'.tr, data['next7Days'])]),
