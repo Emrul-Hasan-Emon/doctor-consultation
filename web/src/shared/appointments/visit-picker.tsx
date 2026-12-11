@@ -65,7 +65,7 @@ export function VisitPicker({ date, value, onChange, ...args }: Props) {
     <div className="flex flex-col gap-2">
       <div
         role="radiogroup"
-        aria-label="Type of visit"
+        aria-label={t("Type of visit")}
         className="grid gap-3 sm:grid-cols-2"
       >
         {(["CONSULTATION", "REPORT"] as const).map((kind) => {
@@ -101,7 +101,26 @@ export function VisitPicker({ date, value, onChange, ...args }: Props) {
               </span>
               {quote && (
                 <span className="mt-1 block text-xs text-zinc-500">
-                  <T>{feeReason(quote, kind)}</T>
+                  {quote.allowed && quote.window ? (
+                    <T
+                      vars={{
+                        n: quote.window.value,
+                        unit: t(
+                          quote.window.unit === "DAY"
+                            ? quote.window.value === 1
+                              ? "day"
+                              : "days"
+                            : quote.window.value === 1
+                              ? "month"
+                              : "months",
+                        ),
+                      }}
+                    >
+                      {"Within {n} {unit} of the last consultation"}
+                    </T>
+                  ) : (
+                    <T>{feeReason(quote, kind)}</T>
+                  )}
                 </span>
               )}
             </button>

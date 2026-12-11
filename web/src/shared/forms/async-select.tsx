@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronDown, X } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
+import { useT } from "@/shared/i18n/translate";
 
 export interface Option {
   id: number;
@@ -118,6 +119,7 @@ export function AsyncSelect({
   invalid,
   clearable,
 }: SingleProps) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const debounced = useDebounced(search);
@@ -148,7 +150,7 @@ export function AsyncSelect({
           {clearable && value && !disabled && (
             <span
               role="button"
-              aria-label="Clear"
+              aria-label={t("Clear")}
               onClick={(e) => {
                 e.stopPropagation();
                 onChange(null);
@@ -168,7 +170,7 @@ export function AsyncSelect({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Type to search"
-            aria-label="Search options"
+            aria-label={t("Search options")}
             className="mt-1 h-9 w-full rounded-md border border-zinc-300 bg-white px-3 text-sm focus:border-teal-600 focus:outline-none"
           />
           <Dropdown
@@ -203,6 +205,7 @@ export function AsyncMultiSelect({
   disabled,
   invalid,
 }: MultiProps) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const debounced = useDebounced(search);
@@ -260,7 +263,7 @@ export function AsyncMultiSelect({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Type to search"
-            aria-label="Search options"
+            aria-label={t("Search options")}
             className="mt-1 h-9 w-full rounded-md border border-zinc-300 bg-white px-3 text-sm focus:border-teal-600 focus:outline-none"
           />
           <Dropdown

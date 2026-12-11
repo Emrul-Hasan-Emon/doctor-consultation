@@ -4,11 +4,11 @@ import { useSyncExternalStore } from "react";
 
 const subscribe = () => () => {};
 
-function useDhaka(options: Intl.DateTimeFormatOptions) {
+function useDhaka(options: Intl.DateTimeFormatOptions, locale = "en-GB") {
   return useSyncExternalStore(
     subscribe,
     () =>
-      new Intl.DateTimeFormat("en-GB", {
+      new Intl.DateTimeFormat(locale, {
         timeZone: "Asia/Dhaka",
         ...options,
       }).format(new Date()),
@@ -18,8 +18,8 @@ function useDhaka(options: Intl.DateTimeFormatOptions) {
 }
 
 /** "Saturday 28 November" in Dhaka, empty until mounted. */
-export const useDhakaDate = () =>
-  useDhaka({ weekday: "long", day: "numeric", month: "long" });
+export const useDhakaDate = (locale?: string) =>
+  useDhaka({ weekday: "long", day: "numeric", month: "long" }, locale);
 
 /** "Good morning" and so on, by the hour in Dhaka. */
 export function useGreeting() {

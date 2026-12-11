@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/shared/lib/cn";
-import { useLanguage } from "./translate";
+import { useLanguage, useT } from "./translate";
 
 const OPTIONS = [
   { lang: "en", label: "English" },
@@ -11,10 +11,11 @@ const OPTIONS = [
 /** Two buttons: English and Bangla. */
 export function LanguageSwitch({ className }: { className?: string }) {
   const { lang, setLang } = useLanguage();
+  const t = useT();
   return (
     <div
       role="group"
-      aria-label="Language"
+      aria-label={t("Language")}
       className={cn(
         "inline-flex rounded-lg border border-zinc-200 bg-white p-0.5 text-xs font-semibold",
         className,

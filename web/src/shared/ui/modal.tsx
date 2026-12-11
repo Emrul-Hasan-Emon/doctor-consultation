@@ -4,7 +4,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { Button } from "./button";
 import { cn } from "@/shared/lib/cn";
-import { T } from "@/shared/i18n/translate";
+import { T, useT } from "@/shared/i18n/translate";
 
 interface ModalProps {
   open: boolean;
@@ -24,6 +24,7 @@ export function Modal({
   children,
   size = "md",
 }: ModalProps) {
+  const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -51,7 +52,7 @@ export function Modal({
             </h2>
             <button
               onClick={onClose}
-              aria-label="Close"
+              aria-label={t("Close")}
               className="rounded p-1 text-zinc-500 hover:bg-zinc-100"
             >
               <X className="size-4" />

@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { Avatar } from "@/shared/ui/avatar";
 import { cn } from "@/shared/lib/cn";
-import { T } from "@/shared/i18n/translate";
+import { T, useLanguage, useT } from "@/shared/i18n/translate";
 import { useDhakaDate } from "@/shared/lib/use-dhaka-now";
 
 export interface NavGroup {
@@ -62,6 +62,7 @@ function Sidebar({
   onNavigate?: () => void;
   onLogout: () => void;
 }) {
+  const t = useT();
   return (
     <div className="flex h-full flex-col bg-linear-to-b from-ink-800 to-ink-900">
       <Link
@@ -81,7 +82,7 @@ function Sidebar({
           </span>
         </span>
       </Link>
-      <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 pb-4">
+      <nav aria-label={t("Main")} className="flex-1 overflow-y-auto px-3 pb-4">
         {nav.map(({ group, items }) => (
           <div key={group} className="mt-5 first:mt-1">
             <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-white/35">
@@ -139,7 +140,7 @@ function Sidebar({
             <Link
               href={user.href}
               onClick={onNavigate}
-              aria-label="My account"
+              aria-label={t("My account")}
               className="flex min-w-0 flex-1 items-center gap-3 rounded-md hover:opacity-80"
             >
               {who}
@@ -150,8 +151,8 @@ function Sidebar({
         })()}
         <button
           onClick={onLogout}
-          aria-label="Log out"
-          title="Log out"
+          aria-label={t("Log out")}
+          title={t("Log out")}
           className="cursor-pointer rounded-md p-2 text-white/50 hover:bg-white/10 hover:text-white"
         >
           <LogOut className="size-4" aria-hidden />
@@ -171,10 +172,12 @@ export function PortalShell({
   action?: ReactNode;
   children: ReactNode;
 }) {
+  const t = useT();
   const pathname = usePathname();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const today = useDhakaDate();
+  const { lang } = useLanguage();
+  const today = useDhakaDate(lang === "bn" ? "bn-BD-u-nu-latn" : "en-GB");
   const [menuOpen, setMenuOpen] = useState(false);
 
   async function logout() {
@@ -197,7 +200,7 @@ export function PortalShell({
       {menuOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <button
-            aria-label="Close menu"
+            aria-label={t("Close menu")}
             onClick={() => setMenuOpen(false)}
             className="absolute inset-0 bg-ink-900/50 backdrop-blur-sm"
           />
@@ -209,7 +212,7 @@ export function PortalShell({
               onNavigate={() => setMenuOpen(false)}
             />
             <button
-              aria-label="Close menu"
+              aria-label={t("Close menu")}
               onClick={() => setMenuOpen(false)}
               className="absolute right-3 top-3 rounded-md p-2 text-white/60 hover:bg-white/10"
             >
@@ -222,7 +225,7 @@ export function PortalShell({
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="print:hidden sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-zinc-200/80 bg-white/80 px-4 backdrop-blur-md md:px-8">
           <button
-            aria-label="Open menu"
+            aria-label={t("Open menu")}
             onClick={() => setMenuOpen(true)}
             className="-ml-1 rounded-md p-2 text-zinc-600 hover:bg-zinc-100 lg:hidden"
           >

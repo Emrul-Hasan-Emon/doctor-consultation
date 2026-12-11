@@ -160,7 +160,7 @@ export function AppointmentDocuments({
                     <Button
                       variant="ghost"
                       size="sm"
-                      aria-label="Stop sharing"
+                      aria-label={t("Stop sharing")}
                       loading={unshare.isPending && unshare.variables === d.id}
                       onClick={() => unshare.mutate(d.id)}
                     >

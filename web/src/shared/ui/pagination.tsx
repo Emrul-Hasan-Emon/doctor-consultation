@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { PageMeta } from "@/shared/lib/types";
 import { Button } from "./button";
-import { T } from "@/shared/i18n/translate";
+import { T, useT } from "@/shared/i18n/translate";
 
 export function Pagination({
   meta,
@@ -10,6 +10,7 @@ export function Pagination({
   meta: PageMeta;
   onPage: (page: number) => void;
 }) {
+  const t = useT();
   if (meta.total === 0) return null;
   const from = (meta.page - 1) * meta.limit + 1;
   const to = Math.min(meta.page * meta.limit, meta.total);
@@ -26,7 +27,7 @@ export function Pagination({
           variant="secondary"
           disabled={meta.page <= 1}
           onClick={() => onPage(meta.page - 1)}
-          aria-label="Previous page"
+          aria-label={t("Previous page")}
         >
           <ChevronLeft className="size-4" />
         </Button>
@@ -40,7 +41,7 @@ export function Pagination({
           variant="secondary"
           disabled={meta.page >= meta.totalPages}
           onClick={() => onPage(meta.page + 1)}
-          aria-label="Next page"
+          aria-label={t("Next page")}
         >
           <ChevronRight className="size-4" />
         </Button>

@@ -192,7 +192,7 @@ export function DocumentsView() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    aria-label="Edit document"
+                    aria-label={t("Edit document")}
                     onClick={() => setEditing(d)}
                   >
                     <Pencil className="size-4" aria-hidden />
@@ -200,7 +200,7 @@ export function DocumentsView() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    aria-label="Remove document"
+                    aria-label={t("Remove document")}
                     onClick={() => setRemoving(d)}
                   >
                     <Trash2 className="size-4" aria-hidden />

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/shared/lib/cn";
 import { EmptyState, ErrorState } from "./empty-state";
 import { Spinner } from "./spinner";
-import { T } from "@/shared/i18n/translate";
+import { T, useT } from "@/shared/i18n/translate";
 
 export interface Column<T> {
   header: string;
@@ -37,6 +37,7 @@ export function DataTable<T>({
   onRowClick,
   selection,
 }: Props<T>) {
+  const t = useT();
   if (error) return <ErrorState message={error} onRetry={onRetry} />;
   if (loading && !rows) return <Spinner />;
   if (!rows?.length)
@@ -57,7 +58,7 @@ export function DataTable<T>({
               <th scope="col" className="w-10 py-3 pl-5">
                 <input
                   type="checkbox"
-                  aria-label="Select all on this page"
+                  aria-label={t("Select all on this page")}
                   className="size-4 cursor-pointer accent-teal-600"
                   checked={rows.every((r) => selection.selected.has(rowKey(r)))}
                   onChange={(e) => {
@@ -102,7 +103,7 @@ export function DataTable<T>({
                 >
                   <input
                     type="checkbox"
-                    aria-label="Select row"
+                    aria-label={t("Select row")}
                     className="size-4 cursor-pointer accent-teal-600"
                     checked={selection.selected.has(rowKey(row))}
                     onChange={(e) => {
