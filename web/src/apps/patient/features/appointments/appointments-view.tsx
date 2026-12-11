@@ -26,8 +26,11 @@ import { api, errorMessage } from "@/apps/patient/lib/api";
 import type { PatientAppointment } from "@/apps/patient/lib/types";
 import { useRouter } from "next/navigation";
 import { T } from "@/shared/i18n/translate";
+import { StatusChips } from "@/apps/patient/components/status-chips";
+import type { AppointmentStatus } from "@/shared/lib/types";
 
 const TABS = [
+  { key: "all", label: "All" },
   { key: "upcoming", label: "Upcoming" },
   { key: "past", label: "Past" },
 ];
@@ -64,12 +67,18 @@ const columns: Column<PatientAppointment>[] = [
 
 export function AppointmentsView() {
   const router = useRouter();
-  const [tab, setTab] = useState("upcoming");
+  const [tab, setTab] = useState("all");
+  const [status, setStatus] = useState<AppointmentStatus | null>(null);
   const [page, setPage] = useState(1);
   const query = {
     page,
     limit: 15,
-    ...(tab === "upcoming" ? { from: todayDhaka() } : { to: yesterday() }),
+    ...(status ? { status } : {}),
+    ...(tab === "upcoming"
+      ? { from: todayDhaka() }
+      : tab === "past"
+        ? { to: yesterday() }
+        : {}),
   };
   const { data, error, isFetching, refetch } = useQuery({
     queryKey: ["appointments", query],
@@ -100,6 +109,13 @@ export function AppointmentsView() {
           setPage(1);
         }}
       />
+      <StatusChips
+        value={status}
+        onChange={(s) => {
+          setStatus(s);
+          setPage(1);
+        }}
+      />
       <Card className="overflow-hidden">
         <DataTable
           columns={columns}
@@ -112,7 +128,9 @@ export function AppointmentsView() {
             title:
               tab === "upcoming"
                 ? "No upcoming appointments"
-                : "No past appointments",
+                : tab === "past"
+                  ? "No past appointments"
+                  : "No appointments",
           }}
           onRowClick={(a) => router.push(`/patient/appointments/${a.id}`)}
         />
