@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   CalendarPlus,
   ClipboardList,
+  FileText,
+  FolderOpen,
   Home,
   Receipt,
   Stethoscope,
@@ -12,6 +14,8 @@ import {
 } from "lucide-react";
 import { PortalShell, type NavGroup } from "@/shared/layout/portal-shell";
 import { Spinner } from "@/shared/ui/spinner";
+import { LanguageSwitch } from "@/shared/i18n/language-switch";
+import { CallWatcher } from "@/apps/patient/features/calls/call-watcher";
 import { useProfile, useSession } from "@/apps/patient/lib/queries";
 
 const NAV: NavGroup[] = [
@@ -30,6 +34,12 @@ const NAV: NavGroup[] = [
         icon: CalendarPlus,
       },
       { label: "Payments", href: "/patient/payments", icon: Receipt },
+      {
+        label: "Prescriptions",
+        href: "/patient/prescriptions",
+        icon: FileText,
+      },
+      { label: "My documents", href: "/patient/documents", icon: FolderOpen },
     ],
   },
   {
@@ -54,6 +64,14 @@ export function PatientShell({ children }: { children: ReactNode }) {
     if (mustChoose && !onChoice) router.replace("/patient/doctors");
   }, [mustChoose, onChoice, router]);
 
+  // A new patient gives their name first.
+  const incomplete = !!profile && !profile.profileComplete;
+  const onProfile = pathname === "/patient/profile";
+  useEffect(() => {
+    if (incomplete && !mustChoose && !onProfile)
+      router.replace("/patient/profile");
+  }, [incomplete, mustChoose, onProfile, router]);
+
   return (
     <PortalShell
       home="/patient"
@@ -64,8 +82,10 @@ export function PatientShell({ children }: { children: ReactNode }) {
         detail: session?.mobile,
       }}
       logoutEndpoint="/patient/api/auth/logout"
+      action={<LanguageSwitch />}
     >
       {mustChoose && !onChoice ? <Spinner /> : children}
+      <CallWatcher />
     </PortalShell>
   );
 }
