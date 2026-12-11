@@ -48,11 +48,10 @@ class _ChambersPageState extends State<ChambersPage> {
       ),
       body: AsyncBody<List<Json>>(
         load: () async {
-          final data = await Get.find<ApiClient>().get(
-            'doctor/chamber',
-            query: {'limit': 100},
-          ) as Json;
-          return (data['items'] as List).cast<Json>();
+          // The server answers with the plain list, not a page.
+          final data =
+              await Get.find<ApiClient>().get('doctor/chamber') as List;
+          return data.cast<Json>();
         },
         builder: (context, items, reload) {
           _reload = reload;
