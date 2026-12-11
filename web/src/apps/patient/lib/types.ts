@@ -18,10 +18,20 @@ export interface PatientProfile {
   name: string;
   nameBN: string | null;
   mobile: string;
+  profilePicUrl: string | null;
   division: string | null;
   district: string | null;
+  divisionId: number | null;
+  districtId: number | null;
   address: string | null;
   addressBN: string | null;
+  gender: "MALE" | "FEMALE" | "OTHER" | null;
+  dateOfBirth: string | null;
+  age: number | null;
+  heightCm: number | null;
+  weightKg: number | null;
+  bloodGroup: string | null;
+  profileComplete: boolean;
 }
 
 export interface PatientDoctor {
@@ -36,6 +46,8 @@ export interface PatientDoctor {
   experience: number | null;
   biography: string | null;
   biographyBN: string | null;
+  /** False when the doctor takes no new bookings. */
+  canBook: boolean;
 }
 
 export interface PatientChamber {
@@ -98,4 +110,45 @@ export interface PatientAppointmentDetail extends PatientAppointment {
     reason: string | null;
     createdAt: string;
   }[];
+}
+
+/** One line of the patient's prescription list. */
+export interface PrescriptionItem {
+  id: number;
+  appointmentId: number;
+  /** 1 for the first prescription of a visit. */
+  sequence: number;
+  doctorId: number;
+  doctorName: string;
+  doctorNameBN: string | null;
+  doctorPicUrl: string | null;
+  appointmentDate: string;
+  completedAt: string | null;
+  followUpDate: string | null;
+}
+
+/** One thing in the patient's bag: a file they added or a prescription. */
+export interface BagItem {
+  source: "DOCUMENT" | "PRESCRIPTION";
+  at: string;
+  document?: import("@/shared/documents/documents-panel").MedicalDocument;
+  prescription?: {
+    id: number;
+    sequence: number;
+    appointmentId: number;
+    appointmentDate: string;
+    doctorId: number;
+    doctorName: string;
+    doctorNameBN: string | null;
+    doctorPicUrl: string | null;
+    completedAt: string | null;
+  };
+}
+
+/** A request to join a doctor that is waiting or was refused. */
+export interface MyRequest {
+  id: number;
+  doctor: Ref;
+  approval: "PENDING" | "APPROVED" | "REJECTED";
+  requestedAt: string;
 }
