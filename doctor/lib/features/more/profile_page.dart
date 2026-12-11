@@ -156,12 +156,33 @@ class _KeyCard extends StatelessWidget {
   }
 }
 
-/// Profile picture and the signature printed on prescriptions.
-class _Images extends StatelessWidget {
+/// A picture chosen or removed, not saved yet.
+class _Change {
+  _Change({this.bytes, this.name, this.remove = false});
+
+  final Uint8List? bytes;
+  final String? name;
+  final bool remove;
+}
+
+/// Profile picture and the signature printed on prescriptions. A change waits
+/// until "Save images" is pressed, as on the web.
+class _Images extends StatefulWidget {
   const _Images({required this.profile, required this.onChanged});
 
   final Json profile;
   final Future<void> Function() onChanged;
+
+  @override
+  State<_Images> createState() => _ImagesState();
+}
+
+class _ImagesState extends State<_Images> {
+  static const _photoPath = 'doctor/doctor/profile-pic';
+  static const _signaturePath = 'doctor/doctor/signature';
+
+  final _changes = <String, _Change>{};
+  var _saving = false;
 
   Future<void> _pick(String path) async {
     final picked = await FilePicker.pickFiles(
@@ -175,26 +196,50 @@ class _Images extends StatelessWidget {
       showError('profile.imageBig'.tr);
       return;
     }
-    try {
-      await Get.find<ApiClient>().upload(path, bytes: bytes, filename: f.name);
-      showDone('profile.imagesSaved'.tr);
-      await onChanged();
-    } catch (e) {
-      showError(e);
-    }
+    setState(() => _changes[path] = _Change(bytes: bytes, name: f.name));
   }
 
-  Future<void> _remove(String path) async {
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    final api = Get.find<ApiClient>();
     try {
-      await Get.find<ApiClient>().delete(path);
+      // Each one leaves the pending list as soon as it is saved, so a failure
+      // keeps only what is left.
+      for (final path in [..._changes.keys]) {
+        final c = _changes[path]!;
+        if (c.bytes != null) {
+          await api.upload(path, bytes: c.bytes!, filename: c.name!);
+        } else if (c.remove) {
+          await api.delete(path);
+        }
+        _changes.remove(path);
+      }
       showDone('profile.imagesSaved'.tr);
-      await onChanged();
+      await widget.onChanged();
     } catch (e) {
       showError(e);
+      await widget.onChanged();
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
   Widget _one(String label, String? url, String path, {bool wide = false}) {
+    final change = _changes[path];
+    final shown = change?.remove == true ? null : url;
+    final Widget picture;
+    if (change?.bytes != null) {
+      picture = Image.memory(change!.bytes!, fit: BoxFit.contain);
+    } else if (shown == null) {
+      picture = const Icon(Icons.image_outlined, color: AppColors.textMuted);
+    } else {
+      picture = Image.network(
+        _imageUrl(shown),
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined),
+      );
+    }
+    final hasImage = change?.bytes != null || shown != null;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(
@@ -209,27 +254,29 @@ class _Images extends StatelessWidget {
               border: Border.all(color: const Color(0xFFE4E4E7)),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: url == null
-                ? const Icon(Icons.image_outlined, color: AppColors.textMuted)
-                : Image.network(
-                    _imageUrl(url),
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) =>
-                        const Icon(Icons.broken_image_outlined),
-                  ),
+            child: picture,
           ),
           Wrap(
             spacing: 8,
             children: [
               TextButton(
-                onPressed: () => _pick(path),
+                onPressed: _saving ? null : () => _pick(path),
                 child: Text(
-                  url == null ? 'profile.upload'.tr : 'profile.change'.tr,
+                  hasImage ? 'profile.change'.tr : 'profile.upload'.tr,
                 ),
               ),
-              if (url != null)
+              if (hasImage)
                 TextButton(
-                  onPressed: () => _remove(path),
+                  onPressed: _saving
+                      ? null
+                      : () => setState(() {
+                          // Undo a pick; otherwise remove what is saved.
+                          if (change?.bytes != null) {
+                            _changes.remove(path);
+                          } else {
+                            _changes[path] = _Change(remove: true);
+                          }
+                        }),
                   child: Text(
                     'profile.removeImage'.tr,
                     style: const TextStyle(color: AppColors.danger),
@@ -254,18 +301,29 @@ class _Images extends StatelessWidget {
         const SizedBox(height: 8),
         _one(
           'profile.picture'.tr,
-          profile['profilePicUrl'] as String?,
-          'doctor/doctor/profile-pic',
+          widget.profile['profilePicUrl'] as String?,
+          _photoPath,
         ),
         _one(
           'profile.signature'.tr,
-          profile['signatureUrl'] as String?,
-          'doctor/doctor/signature',
+          widget.profile['signatureUrl'] as String?,
+          _signaturePath,
           wide: true,
         ),
         Text(
           'profile.imageNote'.tr,
           style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+        ),
+        const SizedBox(height: 8),
+        FilledButton(
+          onPressed: _changes.isEmpty || _saving ? null : _save,
+          child: _saving
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text('profile.saveImages'.tr),
         ),
       ],
     );
