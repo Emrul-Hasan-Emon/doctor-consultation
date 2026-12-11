@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -20,7 +22,12 @@ class PaymentsPage extends StatefulWidget {
 class _PaymentsPageState extends State<PaymentsPage> {
   final _items = <Json>[];
   final _scroll = ScrollController();
+  Timer? _debounce;
+  var _search = '';
   String? _status;
+  String? _method;
+  String? _from;
+  String? _to;
   var _page = 0;
   var _pages = 1;
   var _loading = false;
@@ -37,6 +44,7 @@ class _PaymentsPageState extends State<PaymentsPage> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _scroll.dispose();
     super.dispose();
   }
@@ -57,7 +65,15 @@ class _PaymentsPageState extends State<PaymentsPage> {
     try {
       final data = await Get.find<ApiClient>().get(
         'doctor/payment',
-        query: {'status': _status, 'page': _page + 1, 'limit': 20},
+        query: {
+          'search': _search,
+          'status': _status,
+          'method': _method,
+          'from': _from,
+          'to': _to,
+          'page': _page + 1,
+          'limit': 20,
+        },
       ) as Json;
       final meta = data['meta'] as Json;
       if (!mounted) return;
@@ -78,28 +94,117 @@ class _PaymentsPageState extends State<PaymentsPage> {
     _refresh();
   }
 
+  Future<void> _pickDate({required bool from}) async {
+    final now = DateTime.now();
+    final at = await showDatePicker(
+      context: context,
+      initialDate: now,
+      firstDate: DateTime(now.year - 5),
+      lastDate: DateTime(now.year + 2),
+    );
+    if (at == null) return;
+    final text =
+        '${at.year}-${at.month.toString().padLeft(2, '0')}-'
+        '${at.day.toString().padLeft(2, '0')}';
+    setState(() => from ? _from = text : _to = text);
+    _loading = false;
+    await _refresh();
+  }
+
+  Widget _dateButton({required bool from}) {
+    final value = from ? _from : _to;
+    final label = from ? 'pay.from'.tr : 'pay.to'.tr;
+    return Expanded(
+      child: OutlinedButton.icon(
+        onPressed: () => _pickDate(from: from),
+        icon: const Icon(Icons.event, size: 18),
+        label: Text(
+          value == null ? label : '$label ${fmtDate(value)}',
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    );
+  }
+
+  Widget _chips(List<String?> values, String? current, String Function(String?) text,
+      void Function(String?) onPick) {
+    return SizedBox(
+      height: 44,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+        children: [
+          for (final v in values)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: Text(text(v)),
+                selected: current == v,
+                onSelected: (_) => onPick(v),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text('pay.list'.tr)),
       body: Column(
         children: [
-          SizedBox(
-            height: 52,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: TextField(
+              decoration: InputDecoration(
+                hintText: 'pay.search'.tr,
+                prefixIcon: const Icon(Icons.search),
+                isDense: true,
+              ),
+              onChanged: (v) {
+                _debounce?.cancel();
+                _debounce = Timer(const Duration(milliseconds: 350), () {
+                  _search = v.trim();
+                  _loading = false;
+                  _refresh();
+                });
+              },
+            ),
+          ),
+          _chips(
+            const [null, 'DUE', 'PAID', 'REFUND_DUE'],
+            _status,
+            (s) => s == null ? 'pay.all'.tr : 'pay.status.$s'.tr,
+            _filter,
+          ),
+          _chips(
+            const [null, 'CASH', 'MFS', 'BANK', 'CARD'],
+            _method,
+            (m) => m == null ? 'pay.allMethods'.tr : 'pay.method.$m'.tr,
+            (m) {
+              setState(() => _method = m);
+              _refresh();
+            },
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+            child: Row(
               children: [
-                for (final s in const [null, 'DUE', 'PAID', 'REFUND_DUE'])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(
-                        s == null ? 'pay.all'.tr : 'pay.status.$s'.tr,
-                      ),
-                      selected: _status == s,
-                      onSelected: (_) => _filter(s),
-                    ),
+                _dateButton(from: true),
+                const SizedBox(width: 8),
+                _dateButton(from: false),
+                if (_from != null || _to != null)
+                  IconButton(
+                    tooltip: 'pay.clearDates'.tr,
+                    icon: const Icon(Icons.close),
+                    onPressed: () {
+                      setState(() {
+                        _from = null;
+                        _to = null;
+                      });
+                      _refresh();
+                    },
                   ),
               ],
             ),
