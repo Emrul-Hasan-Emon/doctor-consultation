@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
+import { T } from "@/shared/i18n/translate";
 
 interface Props {
   title: string;
@@ -18,16 +19,18 @@ export function PageHeader({ title, description, actions, back }: Props) {
           className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-zinc-500 hover:text-teal-700"
         >
           <ArrowLeft className="size-3.5" aria-hidden />
-          {back.label}
+          <T>{back.label}</T>
         </Link>
       )}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[26px] font-bold leading-tight tracking-tight text-zinc-900">
-            {title}
+            <T>{title}</T>
           </h1>
           {description && (
-            <p className="mt-1.5 text-sm text-zinc-500">{description}</p>
+            <p className="mt-1.5 text-sm text-zinc-500">
+              <T>{description}</T>
+            </p>
           )}
         </div>
         {actions && (

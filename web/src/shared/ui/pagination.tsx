@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { PageMeta } from "@/shared/lib/types";
 import { Button } from "./button";
+import { T } from "@/shared/i18n/translate";
 
 export function Pagination({
   meta,
@@ -15,7 +16,9 @@ export function Pagination({
   return (
     <div className="flex items-center justify-between gap-3 border-t border-zinc-100 px-5 py-3.5 text-[13px] font-medium text-zinc-500">
       <span>
-        {from}-{to} of {meta.total}
+        <T vars={{ from, to, total: meta.total }}>
+          {"{from}-{to} of {total}"}
+        </T>
       </span>
       <div className="flex items-center gap-2">
         <Button
@@ -28,7 +31,9 @@ export function Pagination({
           <ChevronLeft className="size-4" />
         </Button>
         <span>
-          Page {meta.page} of {meta.totalPages}
+          <T vars={{ page: meta.page, pages: meta.totalPages }}>
+            {"Page {page} of {pages}"}
+          </T>
         </span>
         <Button
           size="sm"

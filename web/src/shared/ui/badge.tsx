@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "@/shared/lib/cn";
+import { Tr } from "@/shared/i18n/translate";
 
 export type Tone =
   "gray" | "green" | "red" | "amber" | "blue" | "teal" | "violet";
@@ -29,7 +30,7 @@ export function Badge({
       )}
     >
       <span aria-hidden className="size-1.5 rounded-full bg-current" />
-      {children}
+      <Tr>{children}</Tr>
     </span>
   );
 }

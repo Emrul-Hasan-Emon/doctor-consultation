@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/shared/lib/cn";
 import { EmptyState, ErrorState } from "./empty-state";
 import { Spinner } from "./spinner";
+import { T } from "@/shared/i18n/translate";
 
 export interface Column<T> {
   header: string;
@@ -79,7 +80,7 @@ export function DataTable<T>({
                   c.className,
                 )}
               >
-                {c.header}
+                <T>{c.header}</T>
               </th>
             ))}
           </tr>

@@ -1,6 +1,7 @@
 import type { ButtonHTMLAttributes } from "react";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
+import { Tr } from "@/shared/i18n/translate";
 
 type Variant = "primary" | "secondary" | "danger" | "ghost";
 type Size = "sm" | "md";
@@ -49,7 +50,7 @@ export function Button({
       {...rest}
     >
       {loading && <Loader2 className="size-4 animate-spin" aria-hidden />}
-      {children}
+      <Tr>{children}</Tr>
     </button>
   );
 }

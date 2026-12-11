@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { cn } from "@/shared/lib/cn";
+import { T } from "@/shared/i18n/translate";
 
 export interface TabItem {
   key: string;
@@ -36,7 +37,7 @@ export function Tabs({
               : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800",
           )}
         >
-          {t.label}
+          <T>{t.label}</T>
           {t.count !== undefined && (
             <span className="ml-2 rounded-full bg-zinc-500/15 px-1.5 text-[11px]">
               {t.count}

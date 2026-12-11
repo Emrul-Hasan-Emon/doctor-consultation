@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
+import { T } from "@/shared/i18n/translate";
 
 /** A card for a tab or a group of facts: icon tile, title, actions. */
 export function PanelCard({
@@ -37,10 +38,12 @@ export function PanelCard({
           )}
           <div className="min-w-0">
             <h2 className="text-[15px] font-bold tracking-tight text-zinc-900">
-              {title}
+              <T>{title}</T>
             </h2>
             {description && (
-              <p className="mt-0.5 text-[13px] text-zinc-500">{description}</p>
+              <p className="mt-0.5 text-[13px] text-zinc-500">
+                <T>{description}</T>
+              </p>
             )}
           </div>
         </div>

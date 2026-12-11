@@ -1,4 +1,5 @@
 import { Loader2 } from "lucide-react";
+import { T } from "@/shared/i18n/translate";
 
 export function Spinner({ label = "Loading" }: { label?: string }) {
   return (
@@ -7,7 +8,7 @@ export function Spinner({ label = "Loading" }: { label?: string }) {
       className="flex items-center justify-center gap-2 py-12 text-sm font-medium text-zinc-500"
     >
       <Loader2 className="size-5 animate-spin text-teal-600" aria-hidden />
-      {label}
+      <T>{label}</T>
     </div>
   );
 }

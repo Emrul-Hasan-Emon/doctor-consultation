@@ -4,6 +4,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { Button } from "./button";
 import { cn } from "@/shared/lib/cn";
+import { T } from "@/shared/i18n/translate";
 
 interface ModalProps {
   open: boolean;
@@ -45,7 +46,9 @@ export function Modal({
       {open && (
         <div>
           <header className="flex items-center justify-between border-b border-zinc-100 px-6 py-4">
-            <h2 className="text-base font-bold tracking-tight">{title}</h2>
+            <h2 className="text-base font-bold tracking-tight">
+              <T>{title}</T>
+            </h2>
             <button
               onClick={onClose}
               aria-label="Close"

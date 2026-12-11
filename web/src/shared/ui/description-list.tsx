@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { T } from "@/shared/i18n/translate";
 
 /** Label/value grid for detail pages. Empty values show a dash. */
 export function DescriptionList({
@@ -11,7 +12,7 @@ export function DescriptionList({
       {items.map((i) => (
         <div key={i.label}>
           <dt className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
-            {i.label}
+            <T>{i.label}</T>
           </dt>
           <dd className="mt-1.5 text-sm font-medium text-zinc-900">
             {i.value || <span className="text-zinc-400">-</span>}
