@@ -358,11 +358,11 @@ void main() {
     );
   });
 
-  testWidgets('a saved session opens the app with the four tabs', (
+  testWidgets('a saved session opens the app with the five tabs', (
     tester,
   ) async {
     await start(tester);
-    for (final label in ['Dashboard', 'Appointments', 'Patients', 'More']) {
+    for (final label in ['Dashboard', 'Appointments', "Today's queue", 'Patients', 'More']) {
       expect(inBar(label), findsOneWidget);
     }
     expect(find.text('3'), findsOneWidget);
@@ -437,9 +437,7 @@ void main() {
 
   testWidgets('the queue shows who is seen, waiting and held', (tester) async {
     await start(tester);
-    await tester.tap(inBar('More'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text("Today's queue"));
+    await tester.tap(inBar("Today's queue"));
     await tester.pumpAndSettle();
     expect(find.text('Seeing Sam'), findsOneWidget);
     expect(find.text('Waiting Wen'), findsOneWidget);
@@ -476,6 +474,34 @@ void main() {
     expect(seen, contains('DELETE doctor/medicine/saved/7'));
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('a saved medicine edits only its usual way', (tester) async {
+    await start(tester);
+    await tester.tap(inBar('More'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Medicines'), 200);
+    await tester.ensureVisible(find.text('Medicines'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Medicines'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Napa'));
+    await tester.pumpAndSettle();
+    expect(find.text('Medicine'), findsNothing);
+    expect(find.text('How often'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(seen, contains('POST doctor/medicine/saved'));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('the dashboard staff card opens the staff list', (tester) async {
+    await start(tester);
+    await tester.tap(find.text('Staff'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AppBar), findsWidgets);
+    expect(seen.any((r) => r.contains('doctor/doctor-staff')), isTrue);
   });
 
   testWidgets('a join request can be accepted', (tester) async {
@@ -648,6 +674,7 @@ void main() {
       Get.to<void>(() => const PrescriptionPage(appointmentId: 1, sequence: 1)),
     );
     await tester.pumpAndSettle();
+    expect(find.text('Print'), findsOneWidget);
     await tester.tap(find.text('Open PDF'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
