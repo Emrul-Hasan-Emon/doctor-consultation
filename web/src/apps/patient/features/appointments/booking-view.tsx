@@ -30,6 +30,7 @@ import type {
   PatientAppointmentDetail,
   PatientChamber,
 } from "@/apps/patient/lib/types";
+import { T, useT } from "@/shared/i18n/translate";
 
 /** The API answers at most 31 days at a time. */
 const MAX_DAYS = 30;
@@ -56,6 +57,7 @@ const choice = (selected: boolean) =>
   );
 
 export function BookingView() {
+  const t = useT();
   const router = useRouter();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -82,13 +84,13 @@ export function BookingView() {
     },
     enabled: !!chamber,
   });
-  const free = (t: AvailabilityDay["turns"][number]) =>
-    listOf(t, visitKind).remaining > 0;
+  const free = (item: AvailabilityDay["turns"][number]) =>
+    listOf(item, visitKind).remaining > 0;
   const openDays = availability.data?.days.filter(
     (d) => d.isOpen && d.turns.some(free),
   );
   const day = openDays?.find((d) => d.date === date);
-  const turn = day?.turns.find((t) => t.turnId === turnId && free(t));
+  const turn = day?.turns.find((x) => x.turnId === turnId && free(x));
   const quoteArgs = {
     api,
     portal: "patient" as const,
@@ -104,7 +106,7 @@ export function BookingView() {
         body: { chamberId, turnId, date, visitKind },
       }),
     onSuccess: async (appointment) => {
-      toast.success("Request sent. The clinic will confirm it.");
+      toast.success(t("Request sent. The clinic will confirm it."));
       await Promise.all(
         ["appointments", "availability", "fee-quote"].map((key) =>
           queryClient.invalidateQueries({ queryKey: [key] }),
@@ -140,7 +142,7 @@ export function BookingView() {
                 setTurnId(null);
               }}
             >
-              <option value="">Select chamber</option>
+              <option value="">{t("Select chamber")}</option>
               {chambers.data?.map((c) => (
                 <option key={c.id} value={c.id}>
                   {optionLabel(c)}
@@ -156,7 +158,9 @@ export function BookingView() {
 
           {chamber && (
             <fieldset>
-              <legend className="mb-2 text-sm font-semibold">Visit type</legend>
+              <legend className="mb-2 text-sm font-semibold">
+                <T>Visit type</T>
+              </legend>
               <VisitPicker
                 {...quoteArgs}
                 date={date}
@@ -168,7 +172,9 @@ export function BookingView() {
 
           {chamber && visitKind && (
             <fieldset>
-              <legend className="mb-2 text-sm font-semibold">Date</legend>
+              <legend className="mb-2 text-sm font-semibold">
+                <T>Date</T>
+              </legend>
               {availability.isLoading && <Spinner />}
               {availability.error && (
                 <p role="alert" className="text-sm text-red-600">
@@ -177,7 +183,7 @@ export function BookingView() {
               )}
               {openDays?.length === 0 && (
                 <p className="text-sm text-zinc-500">
-                  No free place in the booking window of this chamber.
+                  <T>No free place in the booking window of this chamber.</T>
                 </p>
               )}
               <div className="flex flex-wrap gap-2">
@@ -197,7 +203,7 @@ export function BookingView() {
                       {formatDate(d.date)}
                     </span>
                     <span className="block text-xs text-zinc-500">
-                      {weekdayName(d.weekday)}
+                      <T>{weekdayName(d.weekday)}</T>
                     </span>
                   </button>
                 ))}
@@ -207,29 +213,38 @@ export function BookingView() {
 
           {visitKind && day && (
             <fieldset>
-              <legend className="mb-2 text-sm font-semibold">Turn</legend>
+              <legend className="mb-2 text-sm font-semibold">
+                <T>Turn</T>
+              </legend>
               <div className="flex flex-wrap gap-2">
-                {day.turns.map((t) => (
+                {day.turns.map((turnItem) => (
                   <button
-                    key={t.turnId}
+                    key={turnItem.turnId}
                     type="button"
-                    disabled={!free(t)}
-                    aria-pressed={t.turnId === turnId}
+                    disabled={!free(turnItem)}
+                    aria-pressed={turnItem.turnId === turnId}
                     className={cn(
-                      choice(t.turnId === turnId),
+                      choice(turnItem.turnId === turnId),
                       "disabled:cursor-not-allowed disabled:opacity-50",
                     )}
-                    onClick={() => setTurnId(t.turnId)}
+                    onClick={() => setTurnId(turnItem.turnId)}
                   >
                     <span className="block font-semibold">
-                      {formatTime(t.startTime)} to {formatTime(t.endTime)}
+                      {t("{from} to {to}", {
+                        from: formatTime(turnItem.startTime),
+                        to: formatTime(turnItem.endTime),
+                      })}
                     </span>
                     <span className="block text-xs text-zinc-500">
-                      {listOf(t, visitKind).remaining} of{" "}
-                      {listOf(t, visitKind).capacity}{" "}
-                      {visitKind === "REPORT" && t.report
-                        ? "report serials free"
-                        : "free"}
+                      {t(
+                        visitKind === "REPORT" && turnItem.report
+                          ? "{left} of {total} report serials free"
+                          : "{left} of {total} free",
+                        {
+                          left: listOf(turnItem, visitKind).remaining,
+                          total: listOf(turnItem, visitKind).capacity,
+                        },
+                      )}
                     </span>
                   </button>
                 ))}
@@ -246,7 +261,10 @@ export function BookingView() {
           <div className="flex items-center justify-end gap-4">
             {turn && price?.allowed && (
               <p className="text-sm text-zinc-600">
-                Fee: <span className="font-semibold">{feeText(price)}</span>
+                <T>Fee</T>:{" "}
+                <span className="font-semibold">
+                  <T>{feeText(price)}</T>
+                </span>
               </p>
             )}
             <Button
