@@ -18,6 +18,7 @@ class JoinRequestsPage extends StatefulWidget {
 class _JoinRequestsPageState extends State<JoinRequestsPage> {
   final _api = Get.find<ApiClient>();
   var _filter = 'PENDING';
+  var _page = 1;
   var _busy = false;
   Future<void> Function()? _reload;
 
@@ -54,21 +55,33 @@ class _JoinRequestsPageState extends State<JoinRequestsPage> {
                 ),
               ],
               selected: {_filter},
-              onSelectionChanged: (v) => setState(() => _filter = v.first),
+              onSelectionChanged: (v) => setState(() {
+                _filter = v.first;
+                _page = 1;
+              }),
             ),
           ),
           Expanded(
-            child: AsyncBody<List<Json>>(
-              key: ValueKey(_filter),
+            child: AsyncBody<Json>(
+              key: ValueKey('$_filter-$_page'),
               load: () async {
                 final data = await _api.get(
                   'doctor/patient-request',
-                  query: {'approval': _filter, 'limit': 100},
+                  query: {'approval': _filter, 'page': _page, 'limit': 10},
                 ) as Json;
-                return (data['items'] as List).cast<Json>();
+                return data;
               },
-              builder: (context, items, reload) {
+              builder: (context, data, reload) {
                 _reload = reload;
+                final items = (data['items'] as List).cast<Json>();
+                final pages =
+                    ((data['meta'] as Json?)?['totalPages'] as int?) ?? 1;
+                if (items.isEmpty && _page > 1) {
+                  // The last one on this page was answered: step back.
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) setState(() => _page = pages < 1 ? 1 : pages);
+                  });
+                }
                 if (items.isEmpty) {
                   return ListView(
                     children: [
@@ -144,6 +157,32 @@ class _JoinRequestsPageState extends State<JoinRequestsPage> {
                             ],
                           ),
                         ),
+                      ),
+                    if (pages > 1)
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          IconButton(
+                            tooltip: 'common.previous'.tr,
+                            onPressed: _page > 1
+                                ? () => setState(() => _page--)
+                                : null,
+                            icon: const Icon(Icons.chevron_left),
+                          ),
+                          Text(
+                            'join.page'.trParams({
+                              'page': '$_page',
+                              'pages': '$pages',
+                            }),
+                          ),
+                          IconButton(
+                            tooltip: 'common.next'.tr,
+                            onPressed: _page < pages
+                                ? () => setState(() => _page++)
+                                : null,
+                            icon: const Icon(Icons.chevron_right),
+                          ),
+                        ],
                       ),
                   ],
                 );
