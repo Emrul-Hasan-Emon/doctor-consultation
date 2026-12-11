@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../core/api/api_client.dart';
+import '../../core/format/format.dart' as fmt;
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/async_body.dart';
 import '../appointments/appointment_parts.dart';
@@ -143,7 +144,16 @@ class _PatientListState extends State<PatientList> {
               ),
             ),
             title: Text(patientName(p)),
-            subtitle: Text('${p['mobile'] ?? ''}'),
+            subtitle: Text(
+              [
+                '${p['mobile'] ?? ''}',
+                fmt.pick(
+                  (p['district'] as Json?)?['name'] as String?,
+                  (p['district'] as Json?)?['nameBN'] as String?,
+                  isBangla,
+                ),
+              ].where((t) => t.isNotEmpty).join(' · '),
+            ),
             onTap: () async {
               if (widget.pick) {
                 Get.back<Json>(result: p);

@@ -3,11 +3,28 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../core/api/api_client.dart';
+import '../../core/format/format.dart';
 import '../../core/widgets/async_body.dart';
 import '../appointments/appointment_detail_page.dart';
 import '../appointments/appointment_parts.dart';
 import '../appointments/booking_page.dart';
 import '../documents/documents_panel.dart';
+
+String _place(Object? ref) {
+  final r = ref as Json?;
+  if (r == null) return '';
+  return pick(r['name'] as String?, r['nameBN'] as String?, isBangla);
+}
+
+/// The date part of a moment, as Dhaka saw it.
+String? _since(String? iso) {
+  if (iso == null) return null;
+  final at = DateTime.tryParse(iso);
+  if (at == null) return null;
+  final d = at.toUtc().add(const Duration(hours: 6));
+  return '${d.year}-${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+}
 
 class PatientDetailPage extends StatelessWidget {
   const PatientDetailPage({super.key, required this.patient});
@@ -16,15 +33,17 @@ class PatientDetailPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final division = (patient['division'] as Json?)?['name'] ?? '';
-    final district = (patient['district'] as Json?)?['name'] ?? '';
+    final active = patient['isActive'] != false;
     return Scaffold(
       appBar: AppBar(title: Text(patientName(patient))),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => Get.to<void>(() => BookingPage(patient: patient)),
-        icon: const Icon(Icons.event_available),
-        label: Text('booking.title'.tr),
-      ),
+      floatingActionButton: active
+          ? FloatingActionButton.extended(
+              onPressed: () =>
+                  Get.to<void>(() => BookingPage(patient: patient)),
+              icon: const Icon(Icons.event_available),
+              label: Text('booking.title'.tr),
+            )
+          : null,
       body: ListView(
         padding: const EdgeInsets.only(bottom: 90),
         children: [
@@ -52,8 +71,24 @@ class PatientDetailPage extends StatelessWidget {
                   ),
                 ],
               ),
-              InfoRow('patient.area'.tr, '$district, $division'),
-              InfoRow('patient.address'.tr, '${patient['address'] ?? ''}'),
+              InfoRow('patient.division'.tr, _place(patient['division'])),
+              InfoRow('patient.district'.tr, _place(patient['district'])),
+              InfoRow(
+                'patient.address'.tr,
+                pick(
+                  patient['address'] as String?,
+                  patient['addressBN'] as String?,
+                  isBangla,
+                ),
+              ),
+              InfoRow(
+                'patient.status'.tr,
+                active ? 'patient.active'.tr : 'patient.inactive'.tr,
+              ),
+              InfoRow(
+                'patient.since'.tr,
+                fmtDate(_since(patient['linkedAt'] as String?)),
+              ),
             ],
           ),
           Padding(
@@ -65,7 +100,7 @@ class PatientDetailPage extends StatelessWidget {
           ),
           SizedBox(
             height: 420,
-            child: AsyncBody<List<Json>>(
+            child: AsyncBody<Json>(
               load: () async {
                 final data = await Get.find<ApiClient>().get(
                   'doctor/appointment',
@@ -75,12 +110,20 @@ class PatientDetailPage extends StatelessWidget {
                     'order': 'desc',
                   },
                 ) as Json;
-                return (data['items'] as List).cast<Json>();
+                return data;
               },
-              builder: (context, items, reload) {
+              builder: (context, data, reload) {
+                final items = (data['items'] as List).cast<Json>();
                 if (items.isEmpty) return EmptyView(text: 'appt.none'.tr);
                 return ListView(
                   children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                      child: Text(
+                        '${'patient.visitCount'.tr}: '
+                        '${(data['meta'] as Json?)?['total'] ?? items.length}',
+                      ),
+                    ),
                     for (final a in items)
                       AppointmentTile(
                         item: a,
